@@ -11,6 +11,8 @@ import { envolver_echo } from '@/utils/canales_en_vivo'
 import { iniciar_diagnostico_conexion } from '@/utils/diagnostico_conexion'
 import { interceptor_cookie_xsrf_propia } from '@/utils/cookie_xsrf_propia'
 import { es_respuesta_de_actualizacion, mensaje_de_actualizacion } from '@/utils/actualizacion_del_sistema'
+import { es_respuesta_de_bloqueo, mensaje_de_bloqueo } from '@/utils/sistema_bloqueado'
+import { borrar_sesion } from '@/offline/sesion_sin_conexion'
 
 let diagnostico_de_conexion = null
 
@@ -399,6 +401,28 @@ function global_api_error_interceptor(error) {
     const is_authenticated = store.state.auth && store.state.auth.authenticated === true
 
     const { status, data } = response
+
+    /*
+     * Sistema bloqueado por cobranza (misión cobranza-sincronia-y-bloqueo, 30/11/2026): empresa-api contesta
+     * 403 `{error: 'sistema_bloqueado', message, whatsapp_soporte}` en toda ruta con sesión y en el login.
+     * Va ANTES de la rama de `prueba_vencida` (ambas son 403) y de la guarda de `is_authenticated`. Se
+     * guarda el texto y el contacto para la pantalla y se BORRA la sesión guardada en el equipo: sin eso el
+     * modo sin conexión dejaría seguir entrando a un sistema bloqueado. No se toca `authenticated` (mismo
+     * motivo que `prueba_vencida`: evitar la carrera con el watch de App.vue) y no hay toast: es un estado.
+     */
+    if (es_respuesta_de_bloqueo(error)) {
+        store.commit('sistema_bloqueado/set_bloqueado', {
+            mensaje: mensaje_de_bloqueo(error),
+            whatsapp_soporte: data.whatsapp_soporte || null,
+        })
+        store.commit('auth/setLoading', false)
+        store.commit('auth/setMessage', '')
+        borrar_sesion()
+        if (router.currentRoute.name !== 'sistemaBloqueado') {
+            router.replace({ name: 'sistemaBloqueado' }).catch(() => {})
+        }
+        return Promise.reject(error)
+    }
 
     /*
      * Prueba gratuita vencida (misión prueba-experiencia-empresa, 3/11/2026). La API contesta 403

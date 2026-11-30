@@ -139,6 +139,15 @@ const routes = [
         component: () => import('@/views/PruebaTerminada'),
     },
     {
+        /*
+            «Tu sistema fue bloqueado» (misión cobranza-sincronia-y-bloqueo, 30/11/2026): la pantalla a la que
+            manda el 403 `sistema_bloqueado` de la API. Pública: la sesión ya está cerrada (ver public_route_names).
+        */
+        path: '/sistema-bloqueado',
+        name: 'sistemaBloqueado',
+        component: () => import('@/views/SistemaBloqueado'),
+    },
+    {
         path: '/por-entregar/:view',
         name: 'por-entregar',
         component: () => import('@/views/PorEntregar')
@@ -302,7 +311,8 @@ router.beforeEach((to, from, next) => {
     // que la demo, la vista canjea su token por una sesión y maneja su propia autenticación;
     // sin esta entrada la guarda la rebotaría a `login` antes de que el canje termine.
     // 'pruebaTerminada' es la pantalla de la prueba gratuita vencida: la API ya cortó la sesión con 403.
-    const public_route_names = ['login', 'passwordReset', 'demoIngreso', 'informeCompartido', 'accesoSoporte', 'pruebaTerminada']
+    // 'sistemaBloqueado' es la pantalla del sistema bloqueado por cobranza: la API ya cortó la sesión con 403.
+    const public_route_names = ['login', 'passwordReset', 'demoIngreso', 'informeCompartido', 'accesoSoporte', 'pruebaTerminada', 'sistemaBloqueado']
 
     // Estado de sesión: `null` se trata como no autenticado (hasta que `auth/me` resuelva).
     const is_authenticated = store && store.state && store.state.auth && store.state.auth.authenticated
