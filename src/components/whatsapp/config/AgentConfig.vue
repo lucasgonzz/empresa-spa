@@ -55,10 +55,9 @@
 			maxlength="2000"
 			placeholder="Envío sin cargo en Córdoba capital con compras desde $80.000.&#10;En Córdoba capital, para compras de menos de $80.000, el envío cuesta $7.000.&#10;A La Calera, Villa Allende y Carlos Paz se suma el peaje."></b-form-textarea>
 			<small class="text-muted whatsapp-agent-config__hint">
-				Cuando un cliente pregunte por el envío, el sistema se lo manda al final de la
-				respuesta: copia estos renglones tal cual. Escribilo como querés que lo lea. Si lo
-				dejás vacío, el agente no informa costos de envío: le dice que se los confirman
-				ustedes.
+				Cuando un cliente pregunte por el envío, el sistema copia estos renglones tal cual
+				al final de la respuesta. Con la regla cargada, el agente no informa costos de envío
+				por su cuenta: si el cliente pide un caso puntual, se lo pasa al equipo.
 			</small>
 		</b-form-group>
 
