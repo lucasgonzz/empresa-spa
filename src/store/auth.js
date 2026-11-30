@@ -2,6 +2,7 @@ import axios from 'axios'
 import { env } from '@/runtime_config'
 import { set_canales_en_vivo } from '@/utils/canales_en_vivo'
 import { leer_sesion, es_falta_de_conexion } from '@/offline/sesion_sin_conexion'
+import { es_respuesta_de_bloqueo } from '@/utils/sistema_bloqueado'
 import Vue from 'vue'
 axios.defaults.withCredentials = true
 
@@ -347,6 +348,14 @@ export default {
 					*/
 					if (err && err.response && err.response.status === 403
 						&& err.response.data && err.response.data.error === 'prueba_vencida') {
+						return
+					}
+					/*
+						Sistema bloqueado por cobranza (misión cobranza-sincronia-y-bloqueo, 30/11/2026): el 403
+						`sistema_bloqueado` tampoco es "no hay sesión". El interceptor de main.js ya borró la copia
+						del equipo y mandó a «Tu sistema fue bloqueado»; no se toca `authenticated` por lo mismo.
+					*/
+					if (es_respuesta_de_bloqueo(err)) {
 						return
 					}
 
