@@ -41,6 +41,28 @@
 			</small>
 		</b-form-group>
 
+		<!-- Regla de envío del comercio (misión asistente-diario-20261128-envio): texto que el
+		agente copia tal cual cuando el cliente pregunta por el envío. Sin regla, el agente no
+		informa costos de envío. -->
+		<b-form-group
+		v-show="section === 'conocimiento'"
+		label="Regla de envío">
+			<b-form-textarea
+			id="whatsapp-agent-shipping-rule"
+			v-model="form.shipping_rule"
+			rows="4"
+			max-rows="8"
+			maxlength="2000"
+			placeholder="Envío sin cargo en Córdoba capital con compras desde $80.000.&#10;En Córdoba capital, para compras de menos de $80.000, el envío cuesta $7.000.&#10;A La Calera, Villa Allende y Carlos Paz se suma el peaje."></b-form-textarea>
+			<small class="text-muted whatsapp-agent-config__hint">
+				Escribí una regla por renglón, con el lugar y el monto. Cuando un cliente pregunta
+				por el envío, el agente copia estos renglones tal cual: no hace cuentas con el pedido
+				y, si la localidad del cliente no está nombrada, te lo deriva. Con una regla cargada,
+				cualquier otro costo de envío o total te lo deriva. Si lo dejás vacío, el agente no
+				informa costos de envío.
+			</small>
+		</b-form-group>
+
 		<!-- Objetivo de la conversación (misión objetivo-agente-whatsapp, 16/10/2026): lo que el
 		agente trata de lograr además de asesorar. Se guarda la CLAVE; el texto que lee el modelo lo
 		arma empresa-api con los datos reales del negocio, que son los que muestra el recuadro de
@@ -286,6 +308,9 @@ export default {
 				agent_personality_template: null,
 				// Es texto libre, igual que la personalidad: el rubro/vocabulario del negocio.
 				agent_skills: '',
+				// Regla de envío escrita por el dueño (hasta 2000 caracteres, igual que la API).
+				// Vacío = sin regla: el agente no informa costos de envío.
+				shipping_rule: '',
 				ai_enabled_default: true,
 				auto_send_sale_pdf: false,
 				ai_reply_delay_seconds: 0,
@@ -451,6 +476,8 @@ export default {
 				this.form.agent_personality = value.agent_personality || ''
 				this.form.agent_personality_template = value.agent_personality_template || null
 				this.form.agent_skills = value.agent_skills || ''
+				// API vieja sin la columna: undefined/null equivalen a sin regla.
+				this.form.shipping_rule = value.shipping_rule || ''
 				// Si todavía no está seteado en backend (registro viejo), se respeta el default true/false.
 				this.form.ai_enabled_default = value.ai_enabled_default === undefined || value.ai_enabled_default === null
 					? true
