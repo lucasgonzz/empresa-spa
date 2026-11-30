@@ -21,6 +21,11 @@ export function aviso_resultado_fiscal(datos) {
 		let ultimo = tickets.reduce((actual, ticket) => !actual || ticket.id > actual.id ? ticket : actual, null)
 		estado = ultimo && ultimo.cae ? 'emitida' : (ultimo && ultimo.resultado === 'R' ? 'rechazada' : 'pendiente_verificacion')
 	}
+	// Falta el certificado de ARCA en este sistema: la API manda un texto propio y cierto
+	// («No se envió nada a ARCA…»); se muestra tal cual en lugar del genérico de pendiente.
+	if (estado === 'pendiente_verificacion' && datos && datos.motivo === 'sin_certificado' && typeof datos.message === 'string' && datos.message.trim()) {
+		return datos.message
+	}
 	if (estado !== 'emitida' && estado !== 'rechazada') {
 		return 'El comprobante está pendiente de verificación. Consultá el comprobante de la venta antes de volver a emitir; todavía no se confirmó su autorización.'
 	}
