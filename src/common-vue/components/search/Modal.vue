@@ -531,7 +531,7 @@ export default {
 		},
 
 		/**
-		 * Identifica los consumidores con una ruta especializada que no acepta extra_filters.
+		 * Identifica los consumidores que deben conservar su ruta especializada.
 		 *
 		 * @returns {Boolean}
 		 */
@@ -540,12 +540,15 @@ export default {
 		},
 
 		/**
-		 * Los modales que consultan el catálogo general pueden aplicar los filtros de los atajos.
+		 * Pueden aplicar atajos el catálogo general y la búsqueda de artículos de Recetas y Balanza.
 		 *
 		 * @returns {Boolean}
 		 */
 		supports_fixed_filter_shortcuts() {
-			return !this.usa_route_to_search_propio && (!this.search_function || !!this.contexto || this.search_from_api)
+			if (this.usa_route_to_search_propio) {
+				return this.model_name === 'article' && this.prop.route_to_search === 'vender/buscar-articulo-por-nombre/1'
+			}
+			return !this.search_function || !!this.contexto || this.search_from_api
 		},
 		_placeholder() {
 			if (this.placeholder) {
@@ -1487,6 +1490,13 @@ export default {
 				query_value: this.query,
 			}
 
+			// Recetas y Balanza conservan su ruta y el contrato anterior cuando no se usan atajos.
+			const last_search = this.ultima_busqueda_buscador_general
+			if (this.supports_fixed_filter_shortcuts && last_search && typeof last_search.raw_query_value === 'string') {
+				info.query_value = last_search.query_value
+				info.extra_filters = last_search.extra_filters
+			}
+
 			let props_to_filter = []
 
 			if (this.props_to_filter.length) {
@@ -1563,6 +1573,12 @@ export default {
 			if (this.es_busqueda_de_compra && this.$store.state.auth.online) {
 				return true
 			}
+			// Sólo la API aplica los atajos, aun si el formulario suele usar un catálogo cacheado.
+			const last_search = this.ultima_busqueda_buscador_general
+			if (this.supports_fixed_filter_shortcuts && this.$store.state.auth.online
+				&& last_search && typeof last_search.raw_query_value === 'string') {
+				return true
+			}
 			if (this.search_from_api) {
 				return true
 			}
@@ -1571,12 +1587,6 @@ export default {
 			}
 			if (this.prop && (this.prop.search_from_api || this.prop.search_depends_on_from_api)) {
 				return true 
-			}
-			// El buscador en memoria no puede aplicar atajos. Usa global-search si está disponible.
-			const last_search = this.ultima_busqueda_buscador_general
-			if (this.supports_fixed_filter_shortcuts && this.$store.state.auth.online
-				&& last_search && typeof last_search.raw_query_value === 'string') {
-				return true
 			}
 			if (this.is_mobile && !this.downloadOnMobile(this.model_name) && !this.$store.state[this.model_name].models.length) {
 				return true 
