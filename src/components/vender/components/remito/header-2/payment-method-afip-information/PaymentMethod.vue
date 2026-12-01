@@ -664,13 +664,19 @@ export default {
 	&__select--expanded
 		max-height: 220px
 
-	&__select--account, option[value="__cuenta_corriente__"]
-		font-weight: 700
-
 	.input-group-append
 
 		button
 			border-radius: 0 5px 5px 0 !important
+
+/* El selector supera el peso de .custom-select de Bootstrap, con negrita sólo en Cuenta corriente. */
+select#vender_payment_method_id
+	&.cont-payment-methods__select--account,
+	option[value="__cuenta_corriente__"]
+		font-weight: 700
+
+	option:not([value="__cuenta_corriente__"])
+		font-weight: 400
 
 /* Prompt 266 (Fase 2, Capa 3): precio equivalente del metodo de pago elegido cuando el flag precio_base_incluye_tarjeta esta activo */
 .precio-metodo-pago-seleccionado
