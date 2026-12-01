@@ -21,17 +21,18 @@
 
 			<b-alert v-if="submit_error" show variant="danger" class="mt-3 mb-0">{{ submit_error }}</b-alert>
 
-			<section v-if="result" class="mt-3" aria-label="Resultado de la importación">
+			<section v-if="import_id" class="mt-3" aria-label="Resultado de la importación">
 				<div aria-live="polite">
-					<p class="mb-1 font-weight-bold">{{ status_text }}</p>
-					<p v-if="result.processed !== undefined" class="mb-2">
+					<p v-if="result" class="mb-1 font-weight-bold">{{ status_text }}</p>
+					<p v-else-if="checking" role="status" class="mb-2">Consultando la última importación…</p>
+					<p v-if="result && result.processed !== undefined" class="mb-2">
 						{{ result.processed }} filas procesadas · {{ result.imported }} importadas
 					</p>
 					<p v-if="status_error" class="mb-2 text-danger" role="alert">No se pudo consultar el estado de la importación.</p>
 				</div>
 				<b-button v-if="status_error" size="sm" variant="outline-primary" :disabled="checking"
 					@click="refresh_status">Reintentar consulta</b-button>
-				<ul v-if="result.errors && result.errors.length" class="mb-0 pl-4">
+				<ul v-if="result && result.errors && result.errors.length" class="mb-0 pl-4">
 					<li v-for="(error, index) in result.errors" :key="index">
 						<strong v-if="error.row !== null && error.row !== undefined">Fila {{ error.row }}:</strong>
 						{{ error.message }}
@@ -50,19 +51,28 @@ export default {
 	data() {
 		return {
 			file: null,
+			import_id: null,
 			result: null,
 			submitting: false,
 			checking: false,
 			submit_error: '',
 			status_error: false,
 			status_timer: null,
+			context_version: 0,
 			stopped: false,
 		}
 	},
 	computed: {
-		/* Impide duplicar un envío mientras la importación anterior está en curso. */
+		/* Cada usuario recupera sólo su último identificador en el comercio actual. */
+		storage_key() {
+			const user = this.user
+			return user && user.id
+				? 'cc:importacion-compatibilidad-vehiculos:' + (user.owner_id || user.id) + ':' + user.id
+				: null
+		},
+		/* Impide duplicar un envío mientras se recupera o procesa la importación anterior. */
 		active() {
-			return this.result && ['queued', 'processing'].includes(this.result.status)
+			return Boolean(this.import_id && (!this.result || ['queued', 'processing'].includes(this.result.status)))
 		},
 		/* Traduce el estado de la cola a un mensaje breve para el usuario. */
 		status_text() {
@@ -74,12 +84,70 @@ export default {
 			}[this.result.status]
 		},
 	},
+	watch: {
+		storage_key: {
+			immediate: true,
+			/* Recupera el estado sin arrastrar el archivo ni la información de otra sesión. */
+			handler(key) {
+				this.context_version++
+				clearTimeout(this.status_timer)
+				this.file = null
+				this.result = null
+				this.submitting = false
+				this.checking = false
+				this.submit_error = ''
+				this.status_error = false
+				this.import_id = this.read_import_id(key)
+				if (this.import_id) {
+					this.refresh_status()
+				}
+			},
+		},
+	},
 	/* Detiene las consultas si el usuario sale de Listado. */
 	beforeDestroy() {
 		this.stopped = true
 		clearTimeout(this.status_timer)
 	},
 	methods: {
+		/* Acepta únicamente identificadores positivos representables por el navegador. */
+		import_id_from(value) {
+			const id = Number(value)
+			return Number.isSafeInteger(id) && id > 0 ? id : null
+		},
+		/* Lee sólo el identificador. Con almacenamiento bloqueado la importación sigue funcionando. */
+		read_import_id(key) {
+			try {
+				return key ? this.import_id_from(window.localStorage.getItem(key)) : null
+			} catch {
+				return null
+			}
+		},
+		/* Registra el ID, incluso si la respuesta llega después de salir del Listado. */
+		remember_import(key, id) {
+			if (!key) {
+				return
+			}
+
+			try {
+				/* Una respuesta tardía de otra pestaña no reemplaza un trabajo más nuevo. */
+				if (id > this.read_import_id(key)) {
+					window.localStorage.setItem(key, String(id))
+				}
+			} catch {
+				// La API sigue disponible aunque no se pueda escribir en el navegador.
+			}
+		},
+		/* Deja de ofrecer un trabajo que ya no existe, sin borrar otro que se haya iniciado. */
+		forget_import(key, id) {
+			try {
+				if (key && this.read_import_id(key) === id) {
+					window.localStorage.removeItem(key)
+				}
+			} catch {
+				// La limpieza del estado en pantalla no depende del almacenamiento.
+			}
+		},
 		/* Valida el archivo y envía únicamente el campo multipart que recibe el importador. */
 		submit_import() {
 			if (!this.file || this.submitting || this.active) {
@@ -94,6 +162,8 @@ export default {
 
 			const body = new FormData()
 			body.append('file', this.file)
+			const key = this.storage_key
+			const version = this.context_version
 			this.submitting = true
 
 			return this.$api.post('vehicle-compatibility-imports', body, {
@@ -101,17 +171,34 @@ export default {
 				skip_global_error_event: true,
 			})
 				.then(({ data }) => {
-					this.submitting = false
-					if (this.stopped) {
+					const id = this.import_id_from(data && data.id)
+					if (!id) {
+						throw new Error('La respuesta no trajo el identificador de la importación.')
+					}
+
+					this.remember_import(key, id)
+					if (this.stopped || version !== this.context_version) {
 						return
 					}
 
+					this.submitting = false
 					this.file = null
 					this.status_error = false
+					this.import_id = id
 					this.result = data
+
+					/* Un fallo de despacho puede llegar ya terminal, con el motivo en el GET. */
+					if (!this.active) {
+						return this.refresh_status()
+					}
+
 					this.schedule_status()
 				})
 				.catch(error => {
+					if (this.stopped || version !== this.context_version) {
+						return
+					}
+
 					this.submitting = false
 					const response = error.response && error.response.data
 					const file_errors = response && response.errors && response.errors.file
@@ -127,24 +214,41 @@ export default {
 		},
 		/* Lee el resultado acumulado; ante un fallo permite consultar el mismo trabajo. */
 		refresh_status() {
-			if (!this.active || this.checking || this.stopped) {
+			if (!this.import_id || this.checking || this.stopped) {
 				return
 			}
 
+			const id = this.import_id
+			const key = this.storage_key
+			const version = this.context_version
 			clearTimeout(this.status_timer)
 			this.checking = true
 			this.status_error = false
 
-			return this.$api.get('vehicle-compatibility-imports/' + this.result.id, { skip_global_error_event: true })
+			return this.$api.get('vehicle-compatibility-imports/' + id, { skip_global_error_event: true })
 				.then(({ data }) => {
-					this.checking = false
-					if (!this.stopped) {
-						this.result = data
-						this.schedule_status()
+					if (this.stopped || version !== this.context_version || id !== this.import_id) {
+						return
 					}
-				})
-				.catch(() => {
+
 					this.checking = false
+					this.result = data
+					this.schedule_status()
+				})
+				.catch(error => {
+					if (this.stopped || version !== this.context_version || id !== this.import_id) {
+						return
+					}
+
+					this.checking = false
+					if (error.response && error.response.status === 404) {
+						this.forget_import(key, id)
+						this.import_id = null
+						this.result = null
+						this.submit_error = 'Esa importación ya no está disponible.'
+						return
+					}
+
 					this.status_error = true
 				})
 		},

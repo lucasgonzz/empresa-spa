@@ -6,6 +6,9 @@
 			<b-button size="sm" variant="outline-primary" @click="load_rows">Reintentar</b-button>
 		</div>
 		<div v-else-if="ready">
+			<p v-if="model.id && !revision && can('article.update')" class="text-muted" role="status">
+				Podés consultar las compatibilidades. Para editarlas, actualizá el sistema.
+			</p>
 			<p v-if="!rows.length" class="text-muted">Este artículo no tiene vehículos compatibles cargados.</p>
 			<fieldset v-for="(row, index) in rows" :key="index" class="border rounded p-2 mb-2">
 				<legend class="sr-only">Vehículo {{ index + 1 }}</legend>
@@ -65,13 +68,16 @@ export default {
 			loading: false,
 			load_failed: false,
 			ready: false,
+			revision: null,
 			load_version: 0,
 		}
 	},
 	computed: {
-		/* Usa los mismos permisos que el guardado de la ficha. */
+		/* Una ficha existente debe haber leído una revisión antes de permitir cambios. */
 		can_edit() {
-			return this.can(this.model.id ? 'article.update' : 'article.store')
+			return this.model.id
+				? Boolean(this.revision) && this.can('article.update')
+				: this.can('article.store')
 		},
 		/* El ERP admite modelos del próximo año. */
 		maximum_year() {
@@ -102,13 +108,20 @@ export default {
 			this.load_failed = false
 			this.loading = false
 			this.ready = !model.id
+			this.revision = null
 
-			/* Al cambiar de grupo el formulario recrea este editor con el mismo borrador. */
-			if (Array.isArray(model.vehicle_compatibilities)) {
+			/* Al cambiar de grupo el formulario recrea el editor con las filas y revisión del borrador. */
+			const draft_revision = model.vehicle_compatibilities_revision
+			if (Array.isArray(model.vehicle_compatibilities) && (!model.id || this.valid_revision(draft_revision))) {
 				this.rows = model.vehicle_compatibilities
+				this.revision = model.id ? draft_revision : null
 				this.ready = true
 				return
 			}
+
+			/* El formulario general envía el modelo entero. No arrastrar un token sin filas. */
+			this.$delete(model, 'vehicle_compatibilities_revision')
+			this.$delete(model, 'vehicle_compatibilities')
 
 			if (!model.id || !this.can('article.index')) {
 				return
@@ -126,6 +139,7 @@ export default {
 					}
 
 					this.rows = data.vehicle_compatibilities
+					this.revision = this.valid_revision(data.revision) ? data.revision : null
 					this.ready = true
 					this.loading = false
 				})
@@ -136,6 +150,10 @@ export default {
 					}
 				})
 		},
+		/* Trata la revisión como un valor opaco y rechaza una ausencia o un texto vacío. */
+		valid_revision(revision) {
+			return typeof revision === 'string' && Boolean(revision.trim())
+		},
 		/* Marca como editada sólo la ficha actual y envía las filas en su guardado habitual. */
 		replace_rows(rows) {
 			if (!this.ready || !this.can_edit) {
@@ -144,6 +162,9 @@ export default {
 
 			this.rows = rows
 			this.$set(this.model, 'vehicle_compatibilities', rows)
+			if (this.model.id) {
+				this.$set(this.model, 'vehicle_compatibilities_revision', this.revision)
+			}
 		},
 		/* Abre un renglón vacío para agregar una combinación. */
 		add_row() {

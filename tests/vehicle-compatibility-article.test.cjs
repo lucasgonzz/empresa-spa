@@ -14,10 +14,13 @@ function source(relative) {
 	return fs.readFileSync(path.join(__dirname, '..', 'src', relative), 'utf8')
 }
 
-function component(relative, api, props = {}, allowed = true) {
+function component(relative, api, props = {}, allowed = true, user = null) {
 	const definition = cargar(relative).default
 	return new Vue(Object.assign({}, definition, {
 		propsData: props,
+		data() {
+			return { ...definition.data.call(this), user }
+		},
 		beforeCreate() {
 			this.$api = api
 			this.can = () => allowed
@@ -47,12 +50,14 @@ test('una ficha existente no envía filas mientras carga y las elimina al quitar
 	}, { model: article })
 	assert.equal(vm.loading, true)
 	assert.equal(Object.hasOwn(article, 'vehicle_compatibilities'), false)
-	resolve({ data: { vehicle_compatibilities: [row] } })
+	resolve({ data: { vehicle_compatibilities: [row], revision: 'visible-revision' } })
 	await flush()
 	assert.deepEqual(vm.rows, [row])
 	assert.equal(Object.hasOwn(article, 'vehicle_compatibilities'), false)
+	assert.equal(Object.hasOwn(article, 'vehicle_compatibilities_revision'), false)
 	vm.remove_row(0)
 	assert.deepEqual(article.vehicle_compatibilities, [])
+	assert.equal(article.vehicle_compatibilities_revision, 'visible-revision')
 	vm.$destroy()
 })
 
@@ -65,7 +70,7 @@ test('un error o una API antigua conserva la ficha y habilita reintentar', async
 	vm.add_row()
 	assert.equal(vm.rows.length, 0)
 	assert.equal(Object.hasOwn(article, 'vehicle_compatibilities'), false)
-	vm.$api.get = () => Promise.resolve({ data: { vehicle_compatibilities: [row] } })
+	vm.$api.get = () => Promise.resolve({ data: { vehicle_compatibilities: [row], revision: 'visible-revision' } })
 	await vm.load_rows()
 	assert.equal(vm.load_failed, false)
 	assert.deepEqual(vm.rows, [row])
@@ -110,12 +115,146 @@ test('el importador envía el Excel como file y presenta los errores del procesa
 })
 
 test('cambiar de grupo y volver retoma el borrador en la misma ficha', () => {
-	const article = { id: 24, vehicle_compatibilities: [] }
+	const article = { id: 24, vehicle_compatibilities: [], vehicle_compatibilities_revision: 'draft-revision' }
 	const vm = component(editor, { get: () => assert.fail('No debe perder la edición') }, { model: article })
 	assert.equal(vm.ready, true)
 	assert.deepEqual(vm.rows, [])
 	vm.add_row()
 	vm.update_row(0, 'model', 'Focus')
 	assert.equal(article.vehicle_compatibilities[0].model, 'Focus')
+	assert.equal(article.vehicle_compatibilities_revision, 'draft-revision')
 	vm.$destroy()
+})
+
+test('el detalle anterior sin revisión es de lectura y nunca modifica el payload', async () => {
+	const article = { id: 25, vehicle_compatibilities_revision: 'token-sin-filas' }
+	const vm = component(editor, {
+		get: () => Promise.resolve({ data: { vehicle_compatibilities: [row] } }),
+	}, { model: article })
+	await flush()
+	assert.equal(vm.ready, true)
+	assert.equal(vm.can_edit, false)
+	vm.remove_row(0)
+	assert.deepEqual(vm.rows, [row])
+	assert.equal(Object.hasOwn(article, 'vehicle_compatibilities'), false)
+	assert.equal(Object.hasOwn(article, 'vehicle_compatibilities_revision'), false)
+	vm.$destroy()
+})
+
+test('guardar sin cerrar relee el nuevo modelo antes de enviar otra revisión', async () => {
+	const article = { id: 26 }
+	const pending = ['first-revision', 'fresh-revision']
+	const vm = component(editor, {
+		get: () => Promise.resolve({ data: { vehicle_compatibilities: [row], revision: pending.shift() } }),
+	}, { model: article })
+	await flush()
+	vm.update_row(0, 'brand', 'Peugeot')
+	assert.equal(article.vehicle_compatibilities_revision, 'first-revision')
+
+	const saved_article = { id: 26 }
+	vm.model = saved_article
+	await flush()
+	assert.equal(Object.hasOwn(saved_article, 'vehicle_compatibilities'), false)
+	assert.equal(Object.hasOwn(saved_article, 'vehicle_compatibilities_revision'), false)
+	vm.remove_row(0)
+	assert.deepEqual(saved_article.vehicle_compatibilities, [])
+	assert.equal(saved_article.vehicle_compatibilities_revision, 'fresh-revision')
+	vm.$destroy()
+})
+
+function mock_storage(t) {
+	const values = new Map()
+	const previous = globalThis.window
+	globalThis.window = {
+		localStorage: {
+			getItem: key => values.get(key) || null,
+			setItem: (key, value) => values.set(key, value),
+			removeItem: key => values.delete(key),
+		},
+	}
+	t.after(() => { globalThis.window = previous })
+	return values
+}
+
+test('la última importación vuelve al remontar, con el mismo comercio y usuario', async t => {
+	const values = mock_storage(t)
+	const user = { id: 15, owner_id: 10 }
+	const key = 'cc:importacion-compatibilidad-vehiculos:10:15'
+	const api = {
+		post: () => Promise.resolve({ data: { id: 28, status: 'queued' } }),
+		get: () => Promise.resolve({ data: { id: 28, status: 'processing', errors: [{ row: 2, message: 'Controlá el código.' }] } }),
+	}
+	const first = component(importer, api, {}, true, user)
+	first.file = new File(['example'], 'compatibilidades.xlsx')
+	await first.submit_import()
+	first.$destroy()
+	assert.deepEqual(Array.from(values), [[key, '28']])
+
+	const urls = []
+	const restored = component(importer, {
+		get(route) {
+			urls.push(route)
+			return api.get()
+		},
+	}, {}, true, user)
+	await flush()
+	assert.deepEqual(urls, ['vehicle-compatibility-imports/28'])
+	assert.equal(restored.result.status, 'processing')
+	assert.equal(restored.active, true)
+	assert.ok(restored.status_timer)
+	assert.equal(restored.file, null)
+	restored.$destroy()
+})
+
+test('cambiar usuario o comercio no usa el ID anterior ni muestra una respuesta tardía', async t => {
+	const values = mock_storage(t)
+	values.set('cc:importacion-compatibilidad-vehiculos:10:15', '28')
+	const urls = []
+	let resolve
+	const vm = component(importer, {
+		get(route) {
+			urls.push(route)
+			return new Promise(done => { resolve = done })
+		},
+	}, {}, true, { id: 15, owner_id: 10 })
+	await flush()
+	vm.user = { id: 16, owner_id: 10 }
+	await flush()
+	vm.user = { id: 15, owner_id: 11 }
+	await flush()
+	resolve({ data: { id: 28, status: 'completed', errors: [{ row: 2, message: 'Controlá el código.' }] } })
+	await flush()
+	assert.deepEqual(urls, ['vehicle-compatibility-imports/28'])
+	assert.equal(vm.import_id, null)
+	assert.equal(vm.result, null)
+	vm.$destroy()
+})
+
+test('un POST que termina en failed recupera el motivo y lo recupera otra vez al volver', async t => {
+	const values = mock_storage(t)
+	const user = { id: 10 }
+	const result = { id: 32, status: 'failed', errors: [{ row: null, message: 'No se pudo iniciar el trabajo.' }] }
+	const urls = []
+	const api = {
+		post: () => Promise.resolve({ data: { id: 32, status: 'failed' } }),
+		get(route) {
+			urls.push(route)
+			return Promise.resolve({ data: result })
+		},
+	}
+	const vm = component(importer, api, {}, true, user)
+	vm.file = new File(['example'], 'compatibilidades.xlsx')
+	await vm.submit_import()
+	assert.deepEqual(vm.result, result)
+	assert.equal(vm.active, false)
+	vm.$destroy()
+	assert.deepEqual(Array.from(values), [['cc:importacion-compatibilidad-vehiculos:10:10', '32']])
+
+	const restored = component(importer, api, {}, true, user)
+	await flush()
+	assert.deepEqual(restored.result, result)
+	assert.equal(restored.active, false)
+	assert.equal(restored.status_timer, null)
+	assert.deepEqual(urls, ['vehicle-compatibility-imports/32', 'vehicle-compatibility-imports/32'])
+	restored.$destroy()
 })
