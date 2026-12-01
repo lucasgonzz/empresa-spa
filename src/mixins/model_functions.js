@@ -1602,6 +1602,60 @@ export default {
             return null
         },
         /**
+         * `dynamic_options_function` del select «Descuento del cartel» de la plantilla de PDF de
+         * ofertas (src/models/article_pdf.js, misión soporte-t173-m52).
+         *
+         * Opciones: «Sin vincular» (value null, la API guarda NULL y el cartel usa los descuentos de
+         * los métodos de pago como siempre) y los descuentos GENERALES del store `discount`: sin
+         * cliente (`client_id` vacío) y con 0 < porcentaje < 100, o sea los mismos que la API acepta
+         * al guardar. Se respeta el orden del store. Si la plantilla trae un `discount_id` que ya no
+         * está entre las opciones (se borró o cambió), se agrega una opción al final para que el
+         * select no quede en blanco; al guardar, la API explica qué hacer.
+         *
+         * @param {object} prop El select (no se usa; firma común de dynamic_options_function).
+         * @param {object} model La plantilla de PDF que se está editando.
+         * @param {string} model_name Nombre del modelo (no se usa).
+         * @returns {Array<{value: (number|null), text: string}>}
+         */
+        descuentos_generales_para_cartel(prop, model, model_name) {
+            // Opciones a devolver; la primera es siempre «Sin vincular».
+            let opciones = [
+                { value: null, text: 'Sin vincular (usa los descuentos de los métodos de pago)' },
+            ]
+            // Descuentos cargados al iniciar sesión (puede no existir si el store aún no cargó).
+            let descuentos = (this.$store.state.discount && this.$store.state.discount.models) || []
+            descuentos.forEach(function (descuento) {
+                let porcentaje = Number(descuento.percentage)
+                // Sólo generales y con porcentaje válido para un cartel.
+                if (!descuento.client_id && porcentaje > 0 && porcentaje < 100) {
+                    // Porcentaje con coma decimal, como se lee en la app: 7,5.
+                    let texto_porcentaje = String(porcentaje).replace('.', ',')
+                    opciones.push({ value: descuento.id, text: descuento.name + ' (' + texto_porcentaje + ' %)' })
+                }
+            })
+            // Vínculo guardado que ya no figura entre las opciones: se muestra para no dejar el select vacío.
+            let vinculado = model ? model.discount_id : null
+            if (vinculado) {
+                let esta_en_las_opciones = opciones.filter(function (opcion) {
+                    return opcion.value == vinculado
+                }).length > 0
+                if (!esta_en_las_opciones) {
+                    opciones.push({ value: vinculado, text: 'Descuento que ya no está disponible: elegí otro' })
+                }
+            }
+            return opciones
+        },
+        /**
+         * `value_function` del select «Descuento del cartel» en una plantilla NUEVA. Sin esto el motor
+         * le pone 0 a todo select sin `value` (display.js::getSelectAndCheckboxProps) y no coincidiría
+         * con la opción «Sin vincular», que vale null.
+         *
+         * @returns {null}
+         */
+        descuento_del_cartel_inicial() {
+            return null
+        },
+        /**
          * `on_change` del select "Tipo" de un método de pago de la tienda: redibuja el formulario
          * para que "Método de pago de cuenta corriente" aparezca o desaparezca en el momento.
          *
