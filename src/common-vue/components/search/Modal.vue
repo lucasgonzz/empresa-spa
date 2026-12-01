@@ -36,6 +36,7 @@ body-class="search-modal-body"
 			-->
 			<buscador-general
 			:criterio_inicial="query"
+			:shortcuts_enabled="supports_fixed_filter_shortcuts"
 			:model_name="model_name"
 			modo="modal"
 			:input_id="_id+'-search-modal-input'"
@@ -515,6 +516,37 @@ export default {
 				this.$emit('setQuery', value)
 			}
 		},
+		/**
+		 * Texto libre de la búsqueda vigente. Los atajos se mantienen editables en query.
+		 *
+		 * @returns {String}
+		 */
+		search_text() {
+			// El criterio puede cambiar por fuera del buscador entre aperturas del modal.
+			const last_search = this.ultima_busqueda_buscador_general
+			if (last_search && typeof last_search.raw_query_value === 'string' && last_search.raw_query_value === this.query) {
+				return last_search.query_value
+			}
+			return this.query
+		},
+
+		/**
+		 * Identifica los consumidores con una ruta especializada que no acepta extra_filters.
+		 *
+		 * @returns {Boolean}
+		 */
+		usa_route_to_search_propio() {
+			return !!(this.prop && this.prop.route_to_search && !this.contexto && !this.es_busqueda_de_compra)
+		},
+
+		/**
+		 * Los modales que consultan el catálogo general pueden aplicar los filtros de los atajos.
+		 *
+		 * @returns {Boolean}
+		 */
+		supports_fixed_filter_shortcuts() {
+			return !this.usa_route_to_search_propio && (!this.search_function || !!this.contexto || this.search_from_api)
+		},
 		_placeholder() {
 			if (this.placeholder) {
 				return this.placeholder
@@ -526,7 +558,7 @@ export default {
 		 * CUIT normalizado: 11 dígitos; DNI: 7 u 8 (solo se cuentan dígitos del criterio).
 		 */
 		query_matches_client_afip_document_pattern() {
-			let digits_only = ('' + this.query).replace(/\D/g, '')
+			let digits_only = ('' + this.search_text).replace(/\D/g, '')
 			let len = digits_only.length
 			return len === 11 || (len >= 7 && len <= 8)
 		},
@@ -1217,7 +1249,7 @@ export default {
 			// ultima busqueda).
 			let criterio = criterio_para_buscar({
 				from_pagination: from_pagination,
-				query: '' + this.query,
+				query: '' + this.search_text,
 				query_value_ultima_busqueda: this.ultima_busqueda_buscador_general
 					? this.ultima_busqueda_buscador_general.query_value
 					: null,
@@ -1229,7 +1261,14 @@ export default {
 				&& this.ultima_busqueda_buscador_general.extra_filters.length
 			)
 
-			if (tiene_texto || (tiene_filtros_fijos && this.searchFromApi())) {
+			// Si queda sólo un atajo sin conexión, avisa sin ejecutar una búsqueda de todo el catálogo.
+			const usa_api = (tiene_texto || tiene_filtros_fijos) && this.searchFromApi()
+			if (!tiene_texto && tiene_filtros_fijos && !usa_api
+				&& typeof this.ultima_busqueda_buscador_general.raw_query_value === 'string') {
+				this.avisar_filtros_sin_conexion()
+			}
+
+			if (tiene_texto || (tiene_filtros_fijos && usa_api)) {
 				this.loading = true
 				let _results = []
 				this.searching = true
@@ -1241,7 +1280,7 @@ export default {
 
 				this.foco_en_input()
 
-				if (this.searchFromApi()) {
+				if (usa_api) {
 					console.log('enviando api')
 
 					if (!from_pagination || typeof from_pagination == 'object') {
@@ -1252,12 +1291,10 @@ export default {
 					// su propia route_to_search y NO declaro contexto, se sigue respetando esa ruta
 					// vieja tal cual (ej: road_map, production_batch, pedido a proveedor/receta que
 					// todavia no migraron). En cualquier otro caso se va por global-search.
-					let usa_route_to_search_propio = !!(this.prop && this.prop.route_to_search && !this.contexto && !this.es_busqueda_de_compra)
-
 					let route
 					let info
 
-					if (usa_route_to_search_propio) {
+					if (this.usa_route_to_search_propio) {
 						route = this.prop.route_to_search+'?page='+this.current_page
 						info = this.get_info_param()
 					} else {
@@ -1318,21 +1355,15 @@ export default {
 					// Offline con filtros fijos configurados (tarea 3, prompt 08 del grupo 179): los
 					// filtros fijos del buscador general no se aplican al filtrado en memoria, se
 					// avisa una sola vez y se sigue filtrando por texto como siempre.
-					if (
-						this.ultima_busqueda_buscador_general
-						&& this.ultima_busqueda_buscador_general.extra_filters
-						&& this.ultima_busqueda_buscador_general.extra_filters.length
-						&& !this.aviso_filtros_offline_mostrado
-					) {
-						this.$toast.info('Los filtros no se aplican sin conexión')
-						this.aviso_filtros_offline_mostrado = true
+					if (tiene_filtros_fijos) {
+						this.avisar_filtros_sin_conexion()
 					}
 
 					let results = []
 
 					if (this.search_function) {
 						console.log('BUSCANDO OFFLINE')
-						results = await this[this.search_function](this.query)
+						results = await this[this.search_function](criterio)
 						console.log('Listo')
 					} else {
 
@@ -1344,7 +1375,7 @@ export default {
 						_results = models_to_search.filter(model => {
 
 							let value = this.valor_para_buscar(model, this.prop_to_filter.key)
-							let query_array = this.query.toLowerCase().split(' ')
+							let query_array = criterio.toLowerCase().split(' ')
 
 							let coincide = query_array.every((palabra) =>
 								value.toLowerCase().includes(palabra)
@@ -1523,6 +1554,12 @@ export default {
 			if (this.prop && (this.prop.search_from_api || this.prop.search_depends_on_from_api)) {
 				return true 
 			}
+			// El buscador en memoria no puede aplicar atajos. Usa global-search si está disponible.
+			const last_search = this.ultima_busqueda_buscador_general
+			if (this.supports_fixed_filter_shortcuts && this.$store.state.auth.online
+				&& last_search && typeof last_search.raw_query_value === 'string') {
+				return true
+			}
 			if (this.is_mobile && !this.downloadOnMobile(this.model_name) && !this.$store.state[this.model_name].models.length) {
 				return true 
 			}
@@ -1530,6 +1567,17 @@ export default {
 				return true 
 			}
 			return false
+		},
+		/**
+		 * Informa una vez por modal que la búsqueda en memoria sólo aplica el texto libre.
+		 *
+		 * @returns {void}
+		 */
+		avisar_filtros_sin_conexion() {
+			if (!this.aviso_filtros_offline_mostrado) {
+				this.$toast.info('Los filtros no se aplican sin conexión')
+				this.aviso_filtros_offline_mostrado = true
+			}
 		},
 		finishSearch() {
 			console.log('finishSearch')
@@ -1706,12 +1754,12 @@ export default {
 		 * (que search()/pulso_enter siguen leyendo) con lo tipeado, y delega en pulso_enter la
 		 * MISMA logica de siempre (crear el modelo al vuelo, consultar AFIP en el segundo Enter).
 		 *
-		 * @param {Object} payload { query_value, props, relation_props, extra_filters, conector }
+		 * @param {Object} payload Criterios de búsqueda y texto editable si se usaron atajos.
 		 * @return {void}
 		 */
 		onBuscarDesdeBuscadorGeneral(payload) {
 			this.ultima_busqueda_buscador_general = payload
-			this.query = payload.query_value
+			this.query = typeof payload.raw_query_value === 'string' ? payload.raw_query_value : payload.query_value
 
 			// La lupa busca siempre. El atajo del segundo Enter --que en vez de buscar selecciona el
 			// resultado-- es del teclado y solo del teclado: un boton que dice "Buscar" y a veces
@@ -1750,15 +1798,15 @@ export default {
 				if (this.selected_index != -1 && this.results.length) {
 					// this.$emit('setSelected', this.results[this.selected_index])
 					this.emitSetSelected(this.results[this.selected_index], this.modal_visible)
-				} else if (this.save_if_not_exist) {
+				} else if (this.save_if_not_exist && ('' + this.search_text).trim()) {
 					if (
 						this.tax_id_afip_lookup_on_second_enter
 						&& this.model_name === 'client'
 						&& this.query_matches_client_afip_document_pattern
 					) {
-						let normalized_digits = ('' + this.query).replace(/\D/g, '')
+						let normalized_digits = ('' + this.search_text).replace(/\D/g, '')
 						this.$emit('requestClientAfipLookup', {
-							query: this.query,
+							query: this.search_text,
 							normalized_digits: normalized_digits,
 						})
 						return
@@ -1798,7 +1846,7 @@ export default {
 					value: this.model[this.prop.is_between.parent_model_prop+'_id'],
 				})
 			}
-			this.$api.post(`search/save-if-not-exist/${this.model_name}/${property_to_send}/${this.query}`, {
+			this.$api.post(`search/save-if-not-exist/${this.model_name}/${property_to_send}/${this.search_text}`, {
 				properties_to_set
 			})
 			.then(res => {
