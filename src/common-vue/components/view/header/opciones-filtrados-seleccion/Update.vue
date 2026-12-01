@@ -788,6 +788,17 @@ export default {
 				return
 			}
 
+			// Con listas, las tarjetas globales de margen y precio manual no corresponden: showProperty
+			// las deja pasar (devuelve can() antes de mirar las extensiones) y quedarian junto a las de
+			// cada lista. Se sacan aca; la lista «Precio final» (D4) vuelve a sumar las suyas abajo,
+			// con su etiqueta, una sola vez cada una.
+			for (let indice = form_field_cards.length - 1; indice >= 0; indice--) {
+				let clave_tarjeta = form_field_cards[indice].prop_key
+				if (clave_tarjeta == 'percentage_gain' || clave_tarjeta == 'price') {
+					form_field_cards.splice(indice, 1)
+				}
+			}
+
 			// El margen requiere el permiso que ya pide la propiedad global.
 			let puede_margen = this.can('article.percentage_gain')
 
