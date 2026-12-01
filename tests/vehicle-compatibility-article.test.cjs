@@ -108,3 +108,14 @@ test('el importador envía el Excel como file y presenta los errores del procesa
 	assert.deepEqual(vm.result.errors, [{ row: 3, message: 'Código inexistente.' }])
 	vm.$destroy()
 })
+
+test('cambiar de grupo y volver retoma el borrador en la misma ficha', () => {
+	const article = { id: 24, vehicle_compatibilities: [] }
+	const vm = component(editor, { get: () => assert.fail('No debe perder la edición') }, { model: article })
+	assert.equal(vm.ready, true)
+	assert.deepEqual(vm.rows, [])
+	vm.add_row()
+	vm.update_row(0, 'model', 'Focus')
+	assert.equal(article.vehicle_compatibilities[0].model, 'Focus')
+	vm.$destroy()
+})

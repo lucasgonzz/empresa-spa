@@ -5,6 +5,9 @@
 		<articles-pre-imports></articles-pre-imports>
 		<articles-pre-imports></articles-pre-imports>
 
+		<vehicle-compatibility-import
+		v-if="hasExtencion('compatibilidad_vehiculos') && can('article.update')"></vehicle-compatibility-import>
+
 		<filter-history-options></filter-history-options>
 	</div>
 </template>
@@ -14,6 +17,7 @@ export default {
 		// ExcelParaClientes: () => import('@/components/listado/components/excel-dropdown-options/ExcelParaClientes'),
 		ExcelPriceTypes: () => import('@/components/listado/components/excel-dropdown-options/ExcelPriceTypes'),
 		ArticlesPreImports: () => import('@/components/listado/components/excel-dropdown-options/ArticlesPreImports'),
+		VehicleCompatibilityImport: () => import('@/components/listado/components/excel-dropdown-options/VehicleCompatibilityImport'),
 		FilterHistoryOptions: () => import('@/components/listado/components/excel-dropdown-options/FilterHistoryOptions'),
 	}
 }
