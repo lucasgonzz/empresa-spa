@@ -9,6 +9,16 @@ export function is_fixed_filter_shortcut(shortcut) {
 }
 
 /**
+ * Detecta tokens que podrían ser atajos antes de conocer las preferencias.
+ *
+ * @param {String} query Texto ingresado.
+ * @returns {Boolean} Hay un símbolo al comienzo de una palabra con valor.
+ */
+export function has_potential_fixed_filter_shortcut(query) {
+	return /(?:^|\s)[\p{P}\p{S}]\S/u.test(query)
+}
+
+/**
  * Separa los atajos del texto sin modificar el valor editable del buscador.
  *
  * @param {String} query Texto ingresado.

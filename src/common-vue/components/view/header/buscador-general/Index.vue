@@ -171,7 +171,7 @@
 <script>
 import { global_search_default_keys } from '@/common-vue/config/global_search_defaults'
 import { aviso_busqueda_pendiente, hay_busqueda_pendiente, TEXTO_BUSCADOR_VACIO } from '@/utils/textos_busqueda'
-import { parse_fixed_filter_shortcuts } from './fixed_filter_shortcuts'
+import { has_potential_fixed_filter_shortcut, parse_fixed_filter_shortcuts } from './fixed_filter_shortcuts'
 
 export default {
 	/**
@@ -353,6 +353,11 @@ export default {
 			// armar el PUT de persistFiltrosFijos() sin perder la configuracion de una columna que
 			// se quito (visible: false), no se usa para el render.
 			filtros_historial: {},
+			// La primera búsqueda con atajos puede llegar antes de la carga sin caché.
+			loading_fixed_filter_preferences: false,
+			// Último Enter o clic que necesita las preferencias, y límite para esa espera.
+			pending_fixed_filter_search: null,
+			pending_fixed_filter_search_timer: null,
 			// Sólo se guarda una configuración de filtros fijos a la vez.
 			persist_fixed_filters_in_flight: false,
 			// Si se editó durante el guardado, se vuelve a guardar con el estado más reciente.
@@ -872,6 +877,7 @@ export default {
 		this.loadFiltrosFijos()
 	},
 	beforeDestroy() {
+		this.cancel_pending_fixed_filter_search()
 		// Si quedo un debounce de persistSelection() pendiente (el usuario tildo algo y salio del
 		// modulo antes de que se cumplieran los 400ms), se cancela el timer y se persiste una
 		// ultima vez para no perder el cambio (prompt 01 del grupo 199). Fire and forget: no
@@ -1131,6 +1137,7 @@ export default {
 				this.applyFiltrosFijosFromColumns(cached)
 				return
 			}
+			this.loading_fixed_filter_preferences = true
 			this.$api.get('table-column-preference/' + this.model_name + '/global_search_filters')
 			.then(res => {
 				if (this.filtros_touched) {
@@ -1150,6 +1157,37 @@ export default {
 				// se deja vacio, no se siembra nada para no persistir en falso ante una falla real
 				// de conexion. Se vuelve a intentar en el proximo montaje del componente.
 			})
+			.then(() => {
+				this.loading_fixed_filter_preferences = false
+				this.run_pending_fixed_filter_search()
+			})
+		},
+
+		/**
+		 * Retoma una búsqueda si el usuario mantiene el texto que pidió buscar.
+		 *
+		 * @returns {void}
+		 */
+		run_pending_fixed_filter_search() {
+			// Copia local antes de soltar la espera, tanto por respuesta como por tiempo límite.
+			const pending = this.pending_fixed_filter_search
+			this.cancel_pending_fixed_filter_search()
+			if (pending && pending.query === this.query_value) {
+				this.buscar(pending.origin, false)
+			}
+		},
+
+		/**
+		 * Descarta una búsqueda pendiente y cancela su tiempo límite.
+		 *
+		 * @returns {void}
+		 */
+		cancel_pending_fixed_filter_search() {
+			this.pending_fixed_filter_search = null
+			if (this.pending_fixed_filter_search_timer !== null) {
+				clearTimeout(this.pending_fixed_filter_search_timer)
+				this.pending_fixed_filter_search_timer = null
+			}
 		},
 
 		/**
@@ -1551,9 +1589,22 @@ export default {
 		 * @param {String} [origen] 'enter' | 'lupa'. Viaja en el payload del modo modal para que
 		 *                          Modal.vue sepa si puede aplicar el atajo del segundo Enter: la
 		 *                          lupa dice "buscar" y tiene que buscar siempre.
+		 * @param {Boolean} [wait_for_filters] Esperar preferencias si la búsqueda parece tener atajos.
 		 * @return {void}
 		 */
-		buscar(origen) {
+		buscar(origen, wait_for_filters = true) {
+			// Un símbolo podría ser texto o un atajo. Espera sólo si falta el GET que lo distingue.
+			if (wait_for_filters && this.loading_fixed_filter_preferences && !this.filtros_touched
+				&& this.shortcuts_enabled !== false && has_potential_fixed_filter_shortcut(this.query_value)) {
+				this.pending_fixed_filter_search = { query: this.query_value, origin: origen }
+				if (this.pending_fixed_filter_search_timer === null) {
+					// Si la red demora, usa lo que se conoce sin cancelar la carga de preferencias.
+					this.pending_fixed_filter_search_timer = setTimeout(() => this.run_pending_fixed_filter_search(), 3000)
+				}
+				return
+			}
+			this.cancel_pending_fixed_filter_search()
+
 			// El texto editable puede tener sólo atajos. En ese caso se buscan los filtros solos.
 			const query_text = this.parsed_shortcuts.text
 			// Si hay extra_filters activos (del modulo y/o filtros fijos del usuario ya
@@ -1848,6 +1899,7 @@ export default {
 		 * @return {void}
 		 */
 		limpiar() {
+			this.cancel_pending_fixed_filter_search()
 			this.query_value = ''
 			this.criterio_buscado = ''
 			this.resetear_valores_de_filtros_fijos()
