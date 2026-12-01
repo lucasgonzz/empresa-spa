@@ -278,7 +278,10 @@ test('CA11 (mismo token): las transiciones hacia adelante sí se aceptan (espera
 
 test('CA11 (mismo token): una espera o una generación vieja NO revive un turno que ya se limpió', () => {
 	const util = cargar_util()
-	const limpio = chat_base({ ai_schedule_token: 5, ai_progress: null })
+	// El chat ya recibió el evento de cierre del turno, igual que en la bandeja.
+	const generando = chat_generando(3)
+	const cierre = { id: 1, ai_schedule_token: 5, ai_progress: null, ai_progress_remaining: null }
+	const limpio = Object.assign({}, generando, util.aplicar_progreso_ia(generando, cierre, T0))
 	const tardios = [
 		{ id: 1, ai_schedule_token: 5, ai_progress: 'esperando', ai_progress_remaining: 12 },
 		{ id: 1, ai_schedule_token: 5, ai_progress: 'generando', ai_progress_remaining: null },
