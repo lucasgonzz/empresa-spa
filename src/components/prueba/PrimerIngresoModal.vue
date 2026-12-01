@@ -1,101 +1,146 @@
 <template>
-	<b-modal
-	id="prueba-primer-ingreso"
-	title="¡Bienvenido a tu sistema!"
-	size="lg"
-	dialog-class="prueba-primer-ingreso__dialog"
-	content-class="prueba-modal"
-	centered
-	scrollable
-	hide-footer
-	no-close-on-backdrop
-	@hidden="marcar_visto">
-		<template #modal-title>
-			<span class="prueba-modal__encabezado">
-				<i class="bi bi-stars prueba-modal__insignia" aria-hidden="true"></i>
-				<span>
-					<span class="prueba-modal__etiqueta">Prueba gratuita</span>
-					¡Bienvenido a tu sistema!
+	<div>
+		<primer-recorrido-modal
+		v-if="recorrido"
+		:key="clave_recorrido"
+		:recorrido="recorrido"
+		:clave_de_sesion="clave_recorrido"
+		@progreso="actualizar_recorrido"></primer-recorrido-modal>
+		<b-modal
+		id="prueba-primer-ingreso"
+		title="¡Bienvenido a tu sistema!"
+		size="lg"
+		dialog-class="prueba-primer-ingreso__dialog"
+		content-class="prueba-modal"
+		centered
+		scrollable
+		hide-footer
+		no-close-on-backdrop
+		@hidden="al_ocultar_invitacion">
+			<template #modal-title>
+				<span class="prueba-modal__encabezado">
+					<i class="bi bi-stars prueba-modal__insignia" aria-hidden="true"></i>
+					<span>
+						<span class="prueba-modal__etiqueta">Prueba gratuita</span>
+						{{ recorrido && recorrido.posicion_ms > 0 ? 'Continuá tu primer recorrido' : '¡Bienvenido a tu sistema!' }}
+					</span>
 				</span>
-			</span>
-		</template>
-		<!--
-			Modal de primer ingreso de la prueba gratuita (misión prueba-experiencia-empresa, 3/11/2026). Se
-			muestra UNA sola vez por negocio (el flag `modal_visto` vive en la API, no en el navegador: un F5
-			o entrar desde otro equipo no lo repiten). Trae el video de bienvenida que mandó el admin y la
-			pregunta de la decisión de Lucas: importar la información ahora (abre Importar con IA) o más
-			adelante (queda el botón «Importar mi información» en el Listado mientras haya datos de ejemplo).
-		-->
-		<div class="prueba-primer-ingreso">
-			<div
-			v-if="video_url"
-			class="prueba-primer-ingreso__video">
-				<iframe
-				v-if="url_embed"
-				:src="url_embed"
-				title="Video de bienvenida"
-				frameborder="0"
-				allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
-				allowfullscreen></iframe>
-				<video
-				v-else
-				:src="video_url"
-				controls
-				playsinline
-				preload="metadata"></video>
-			</div>
-
-			<h6 class="prueba-primer-ingreso__pregunta">
-				¿Querés importar tu información ahora?
-			</h6>
-			<div class="prueba-primer-ingreso__opciones">
-				<div class="prueba-modal__bloque">
-					<i class="bi bi-file-earmark-spreadsheet prueba-modal__icono" aria-hidden="true"></i>
-					<div>
-						<strong>Empezá con tus artículos</strong>
-						<p>Subí {{ prueba_permite_pdf ? 'tu Excel o PDF' : 'tu Excel' }} y cargá los artículos con ayuda de la IA. Al importar se eliminan los datos de ejemplo.</p>
-					</div>
-				</div>
-				<div class="prueba-modal__bloque">
-					<i class="bi bi-box-seam prueba-modal__icono" aria-hidden="true"></i>
-					<div>
-						<strong>Recorré el sistema primero</strong>
-						<p>Probalo con artículos, clientes, proveedores y ventas de ejemplo. Podés importar más adelante.</p>
-					</div>
+			</template>
+			<!--
+				Modal de primer ingreso de la prueba gratuita (misión prueba-experiencia-empresa, 3/11/2026). Se
+				muestra UNA sola vez por negocio (el flag `modal_visto` vive en la API, no en el navegador: un F5
+				o entrar desde otro equipo no lo repiten). Trae el video de bienvenida que mandó el admin y la
+				pregunta de la decisión de Lucas: importar la información ahora (abre Importar con IA) o más
+				adelante (queda el botón «Importar mi información» en el Listado mientras haya datos de ejemplo).
+			-->
+			<div v-if="recorrido" class="prueba-primer-ingreso">
+				<h6 class="prueba-primer-ingreso__pregunta">ComercioCity: Primer recorrido</h6>
+				<p class="mb-0" v-if="recorrido.posicion_ms > 0">
+					Retomá desde {{ tiempo_visible(posicion_recorrido) }}.
+				</p>
+				<p class="mb-0" v-else>Conocé el sistema y elegí qué capítulos querés ver.</p>
+				<div class="prueba-primer-ingreso__botones">
+					<b-button variant="primary" class="prueba-primer-ingreso__boton" @click="abrir_recorrido">
+						<i class="bi bi-play-fill" aria-hidden="true"></i>
+						{{ recorrido.posicion_ms > 0 ? 'Continuar el primer recorrido' : 'Ver el primer recorrido' }}
+					</b-button>
+					<b-button variant="outline-secondary" class="prueba-primer-ingreso__boton" @click="posponer_recorrido">
+						Más adelante
+					</b-button>
 				</div>
 			</div>
+			<div v-else class="prueba-primer-ingreso">
+				<div
+				v-if="video_url"
+				class="prueba-primer-ingreso__video">
+					<iframe
+					v-if="url_embed"
+					:src="url_embed"
+					title="Video de bienvenida"
+					frameborder="0"
+					allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
+					allowfullscreen></iframe>
+					<video
+					v-else
+					:src="video_url"
+					controls
+					playsinline
+					preload="metadata"></video>
+				</div>
 
-			<div class="prueba-primer-ingreso__botones">
-				<b-button
-				variant="primary"
-				class="prueba-primer-ingreso__boton"
-				@click="importar_ahora">
-					<i class="bi bi-file-earmark-arrow-up" aria-hidden="true"></i>
-					Importar mi información ahora
-				</b-button>
-				<b-button
-				variant="outline-secondary"
-				class="prueba-primer-ingreso__boton"
-				@click="mas_adelante">
-					<i class="bi bi-clock" aria-hidden="true"></i>
-					Más adelante
-				</b-button>
+				<h6 class="prueba-primer-ingreso__pregunta">
+					¿Querés importar tu información ahora?
+				</h6>
+				<div class="prueba-primer-ingreso__opciones">
+					<div class="prueba-modal__bloque">
+						<i class="bi bi-file-earmark-spreadsheet prueba-modal__icono" aria-hidden="true"></i>
+						<div>
+							<strong>Empezá con tus artículos</strong>
+							<p>Subí {{ prueba_permite_pdf ? 'tu Excel o PDF' : 'tu Excel' }} y cargá los artículos con ayuda de la IA. Al importar se eliminan los datos de ejemplo.</p>
+						</div>
+					</div>
+					<div class="prueba-modal__bloque">
+						<i class="bi bi-box-seam prueba-modal__icono" aria-hidden="true"></i>
+						<div>
+							<strong>Recorré el sistema primero</strong>
+							<p>Probalo con artículos, clientes, proveedores y ventas de ejemplo. Podés importar más adelante.</p>
+						</div>
+					</div>
+				</div>
+
+				<div class="prueba-primer-ingreso__botones">
+					<b-button
+					variant="primary"
+					class="prueba-primer-ingreso__boton"
+					@click="importar_ahora">
+						<i class="bi bi-file-earmark-arrow-up" aria-hidden="true"></i>
+						Importar mi información ahora
+					</b-button>
+					<b-button
+					variant="outline-secondary"
+					class="prueba-primer-ingreso__boton"
+					@click="mas_adelante">
+						<i class="bi bi-clock" aria-hidden="true"></i>
+						Más adelante
+					</b-button>
+				</div>
 			</div>
-		</div>
-	</b-modal>
+		</b-modal>
+	</div>
 </template>
 <script>
 import prueba from '@/mixins/prueba'
+import PrimerRecorridoModal from '@/components/prueba/PrimerRecorridoModal'
+import {
+	recorrido_del_dueno, invitar_al_recorrido, posicion_para_retomar, tiempo_visible, clave_del_recorrido,
+} from '@/components/prueba/primer-recorrido'
+
 export default {
 	name: 'PruebaPrimerIngresoModal',
+	components: { PrimerRecorridoModal },
 	mixins: [prueba],
 	data() {
 		return {
 			/* Se marca una sola vez por montaje: @hidden también dispara después de cualquiera de los botones. */
 			marcado: false,
+			/* El nuevo recorrido vuelve a ofrecerse al comenzar otra sesión. */
+			recorrido_pospuesto: false,
+			abrir_reproductor_al_cerrar: false,
 		}
 	},
 	computed: {
+		/** Recorrido habilitado por el servidor para este dueño. */
+		recorrido() {
+			return recorrido_del_dueno(this.$store.state.auth.user)
+		},
+		/** Reinicia el reproductor si la sesión autenticada cambia de cuenta o de video. */
+		clave_recorrido() {
+			return clave_del_recorrido(this.$store.state.auth.user)
+		},
+		/** Punto confirmado desde el que se abrirá el reproductor. */
+		posicion_recorrido() {
+			return posicion_para_retomar(this.recorrido)
+		},
 		video_url() {
 			return this.prueba_del_usuario ? this.prueba_del_usuario.video_url : null
 		},
@@ -127,6 +172,9 @@ export default {
 		 * @returns {boolean}
 		 */
 		debe_mostrarse() {
+			const ruta = this.$route && this.$route.name
+			if (ruta === 'login' || ruta === 'pruebaTerminada') return false
+			if (this.recorrido) return invitar_al_recorrido(this.recorrido, this.recorrido_pospuesto)
 			return this.prueba_con_semilla && !this.prueba_del_usuario.modal_visto && !this.llego_por_un_link_de_importacion
 		},
 		/**
@@ -141,7 +189,7 @@ export default {
 		},
 		/** @returns {boolean} */
 		hay_que_marcar_por_el_link() {
-			return this.llego_por_un_link_de_importacion && this.prueba_con_semilla && !this.prueba_del_usuario.modal_visto
+			return !this.recorrido && this.llego_por_un_link_de_importacion && this.prueba_con_semilla && !this.prueba_del_usuario.modal_visto
 		},
 	},
 	watch: {
@@ -149,6 +197,8 @@ export default {
 		debe_mostrarse(valor) {
 			if (valor) {
 				this.mostrar()
+			} else if (this.recorrido && this.recorrido.completo) {
+				this.$bvModal.hide('prueba-primer-ingreso')
 			}
 		},
 		/* Mismo motivo: el usuario (y su `prueba`) puede llegar después del montaje. */
@@ -162,6 +212,31 @@ export default {
 		},
 	},
 	methods: {
+		tiempo_visible,
+		/** Cierra la invitación antes de abrir el reproductor para mantener un solo modal. */
+		abrir_recorrido() {
+			this.abrir_reproductor_al_cerrar = true
+			this.$bvModal.hide('prueba-primer-ingreso')
+		},
+		/** La persona puede continuar usando el sistema y retomar desde Soporte. */
+		posponer_recorrido() {
+			this.$bvModal.hide('prueba-primer-ingreso')
+		},
+		/** Distingue la invitación por sesión del estado de bienvenida de las pruebas anteriores. */
+		al_ocultar_invitacion() {
+			if (!this.recorrido) return this.marcar_visto()
+
+			this.recorrido_pospuesto = true
+			if (this.abrir_reproductor_al_cerrar) {
+				this.abrir_reproductor_al_cerrar = false
+				this.$bvModal.show('prueba-primer-recorrido')
+			}
+		},
+		/** Publica el avance confirmado para que la invitación y la bandeja muestren la misma posición. */
+		actualizar_recorrido(recorrido) {
+			if (!this.recorrido || this.recorrido.video_id !== recorrido.video_id) return
+			this.$store.commit('auth/setPrueba', Object.assign({}, this.prueba_del_usuario, { primer_recorrido: recorrido }))
+		},
 		mostrar() {
 			let self = this
 			/* Nunca encima de «Tu prueba terminó» ni del login. */

@@ -1,6 +1,9 @@
 import axios from 'axios'
 axios.defaults.withCredentials = true
 
+/* El reproductor vive en App.vue y queda disponible para el guardado final de la sesión. */
+let guardador_recorrido = null
+
 /**
  * Estado de la prueba gratuita de 7 días (misión prueba-experiencia-empresa, 3/11/2026).
  *
@@ -51,6 +54,25 @@ export default {
 		},
 	},
 	actions: {
+		/** Registra el guardado del reproductor del dueño actual. */
+		registrar_guardador_recorrido(context, guardador) {
+			guardador_recorrido = guardador
+		},
+		/** Retira solamente el reproductor que se está desmontando. */
+		quitar_guardador_recorrido(context, guardador) {
+			if (guardador_recorrido === guardador) guardador_recorrido = null
+		},
+		/** Da tiempo a guardar el avance antes de que el servidor cierre la sesión. */
+		guardar_recorrido_antes_de_salir() {
+			if (!guardador_recorrido) return Promise.resolve()
+
+			let temporizador = null
+			const limite = new Promise(resolver => {
+				temporizador = setTimeout(resolver, 2500)
+			})
+			return Promise.race([Promise.resolve().then(guardador_recorrido), limite])
+				.finally(() => clearTimeout(temporizador))
+		},
 		/**
 		 * Vuelve a pedir el estado de la prueba y lo deja en `user.prueba`. Nunca rechaza: un fallo acá no
 		 * puede romper la pantalla que lo pidió.
