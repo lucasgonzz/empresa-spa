@@ -7,6 +7,7 @@
 	-->
 	<b-input-group
 	class="cont-payment-methods"
+	:class="{ 'cont-payment-methods--account-mode': show_account_option }"
 	data-tour="vender.selector_metodo_pago"
 	prepend="Mét. pago">
 		
@@ -678,8 +679,23 @@ select#vender_payment_method_id
 	option:not([value="__cuenta_corriente__"])
 		font-weight: 400
 
-/* En el ancho intermedio la etiqueta y el botón de reparto dejan menos espacio al texto. */
+/* En tablet la etiqueta queda arriba para darle todo el ancho al selector y al reparto. */
 @media (min-width: 768px) and (max-width: 1024px)
+	.cont-payment-methods.cont-payment-methods--account-mode
+		flex-wrap: wrap
+
+		> .input-group-prepend
+			flex: 0 0 100%
+			margin-right: 0
+
+			> .input-group-text
+				flex: 1
+				border-radius: 0.25rem 0.25rem 0 0
+
+		> select#vender_payment_method_id
+			border-top-left-radius: 0
+			border-bottom-left-radius: 0.25rem
+
 	select#vender_payment_method_id.cont-payment-methods__select--account
 		font-size: 0.75rem
 		padding-inline-start: 0.375rem
