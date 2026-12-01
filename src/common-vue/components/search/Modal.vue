@@ -416,6 +416,7 @@ export default {
 				this.busqueda_realizada = false
 				this.loading = false
 				this.searching = false
+				this.no_hacer_seleccion = false
 			}
 		},
 		preview_results() {
@@ -820,6 +821,12 @@ export default {
 		 * vacio su input y sus filtros; acá se limpia lo del modal y se vuelve al estado inicial.
 		 */
 		onLimpiarDesdeBuscadorGeneral() {
+			// Invalida respuestas y autoselecciones que siguen en curso al limpiar.
+			this.generacion_busqueda++
+			this.loading = false
+			this.searching = false
+			this.ya_se_busco = false
+			this.no_hacer_seleccion = false
 			this.query = ''
 			this.results = []
 			this.total_results = 0
@@ -1241,6 +1248,7 @@ export default {
 
 			// Comparar solo el proveedor no alcanza: A → B → A puede dejar una respuesta vieja de A en vuelo.
 			let generacion_de_esta_busqueda = ++this.generacion_busqueda
+			this.no_hacer_seleccion = false
 
 			// Sin minimo de caracteres (Lucas, 23/7/2026). Se busca con lo que haya: alcanza con que
 			// exista criterio de texto, o con que el buscador general haya mandado filtros fijos
@@ -1676,10 +1684,18 @@ export default {
 				return
 			}
 			this.no_hacer_seleccion = true
+			// Los temporizadores sólo pueden modificar la lista con la que se programaron.
+			const generation = this.generacion_busqueda
 			setTimeout(() => {
+				if (generation !== this.generacion_busqueda) {
+					return
+				}
 				console.log('this.selected_index = -1')
 				this.selected_index = -1
 				setTimeout(() => {
+					if (generation !== this.generacion_busqueda) {
+						return
+					}
 					this.selected_index = 0
 					console.log('se autoselecciono la primer fila')
 					this.no_hacer_seleccion = false
