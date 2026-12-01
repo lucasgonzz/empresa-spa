@@ -384,6 +384,10 @@ export default {
 		 * @returns {string|null}
 		 */
 		payment_method_summary() {
+			/* Cuenta corriente se elige en Vender y no tiene un ID en el catálogo. */
+			if (this.$store.getters['vender/cuenta_corriente_elegida']) {
+				return 'Cuenta corriente'
+			}
 			/* Caso método único: mostrar su nombre */
 			if (this.selected_payment_method) {
 				return this.selected_payment_method.name

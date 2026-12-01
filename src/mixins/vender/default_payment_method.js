@@ -50,6 +50,10 @@ export default {
             if (!force_reset && (this.$store.getters['vender/previus_sales/editando_venta_previa'] || !!this.$store.state.vender.budget)) {
                 return
             }
+            // Un ID 0 con Cuenta corriente elegida representa una decisión, no un medio faltante.
+            if (this.$store.getters['vender/cuenta_corriente_elegida']) {
+                return
+            }
             // Sin forzar: conservar la selección del usuario al volver a Vender desde otro módulo
             if (!force_reset && this.current_acount_payment_method_id) {
                 return

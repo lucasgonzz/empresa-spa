@@ -663,7 +663,10 @@ export default {
 				this.$store.commit('vender/set_forzar_total_monto', null)
 			}
 
-			// this.$store.commit('vender/setTotal')
+			// Una venta guardada a cuenta nunca hereda datos de cobros directos de la edición anterior.
+			if (this.$store.getters['vender/cuenta_corriente_elegida']) {
+				this.elegir_cuenta_corriente_como_medio()
+			}
 			this.setTotal()
 			// Log limpio solo para cambios posteriores a la carga de la venta a editar.
 			this.$store.commit('vender/init_sale_log')
@@ -838,7 +841,7 @@ export default {
 				moneda_id: moneda_enviada,
 				valor_dolar: valor_dolar_enviado,
 				observations_ocultas: this.$store.state.vender.observations_ocultas,
-				aplicar_recargos_directo_a_items: this.$store.state.vender.aplicar_recargos_directo_a_items,
+				aplicar_recargos_directo_a_items: this.$store.getters['vender/recargos_en_precios_efectivos'] ?? this.$store.state.vender.aplicar_recargos_directo_a_items,
 				/*
 					El flag EFECTIVO de los descuentos adentro del precio, no el crudo: el porque esta en el
 					POST de store/vender/vender.js. Viaja siempre, tambien en 0.
@@ -1228,9 +1231,19 @@ export default {
 			}
 			return item.pivot.price_type_personalizado_id
 		},
+		/**
+		 * Valida el cobro de la edición. El selector nuevo permite cambiar entre cuenta corriente y contado.
+		 *
+		 * @returns {Boolean} Si la edición puede guardarse con la selección actual.
+		 */
 		checkear_metodos_de_pago_en_previus_sale() {
-			// Venta a cuenta corriente: no exige método de pago de contado
-			if (this.previus_sale.client_id && !this.previus_sale.omitir_en_cuenta_corriente) {
+			// En el modo nuevo importa lo que se va a guardar, incluso si se quitó el cliente.
+			const usa_selector_nuevo = this.$store.getters['vender/cuenta_corriente_habilitada_como_medio']
+			const venta_en_edicion = this.$store.state.vender
+			const queda_a_cuenta = usa_selector_nuevo
+				? venta_en_edicion.client && !Number(venta_en_edicion.omitir_en_cuenta_corriente)
+				: this.previus_sale.client_id && !this.previus_sale.omitir_en_cuenta_corriente
+			if (queda_a_cuenta) {
 				return true
 			}
 			// Método de pago único seleccionado

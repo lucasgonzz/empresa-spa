@@ -141,7 +141,7 @@
 					</p>
 
 					<vender-toggle
-					:disabled="desactivar_descuentos_a_precios_de_articulos"
+					:disabled="desactivar_descuentos_a_precios_de_articulos || ajustes_directos_por_precio_personalizado"
 					v-model="descuentos_en_precios_prendidos"
 					input_id="aplicar_descuentos_directo_a_items"
 					row_class="vender-toggle-row--multiline">
@@ -317,6 +317,9 @@ export default {
 				*/
 				if (this.desactivar_descuentos_a_precios_de_articulos && !this.legado_de_descuentos && !this.legado_de_recargos) {
 					return 0
+				}
+				if (this.ajustes_directos_por_precio_personalizado && this.descuentos_en_precios_efectivos) {
+					return 1
 				}
 				return Number(this.aplicar_descuentos_directo_a_items) ? 1 : 0
 			},

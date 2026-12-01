@@ -11,7 +11,7 @@
 	:title="modal_title"
 	hide-footer>
 
-		<!-- Caso 1: relacion (ej Categoria, Proveedor, Bodega). No hay nada que configurar. -->
+		<!-- Caso 1: relacion (ej Categoria, Proveedor, Bodega). -->
 		<div v-if="tipo_de_filtro === 'relation'" class="filtro-fijo-modal__section">
 			<p class="filtro-fijo-modal__text">
 				Se va a agregar un selector de <strong>{{ property_text }}</strong> al lado del buscador,
@@ -85,6 +85,21 @@
 			</p>
 		</div>
 
+		<div v-if="shortcuts_enabled && tipo_de_filtro !== 'no_soportado'" class="filtro-fijo-modal__section">
+			<label class="filtro-fijo-modal__label" :for="modal_id + '-shortcut'">Atajo (opcional)</label>
+			<b-form-input
+			:id="modal_id + '-shortcut'"
+			v-model="shortcut"
+			:state="shortcut_error ? false : null"
+			:aria-describedby="modal_id + '-shortcut-description'"
+			autocomplete="off"
+			placeholder="*"
+			data-testid="filtro-fijo-atajo"></b-form-input>
+			<small :id="modal_id + '-shortcut-description'" :class="shortcut_error ? 'text-danger' : 'text-muted'">
+				{{ shortcut_error || 'Elegí un símbolo y escribilo junto al valor que querés filtrar. Por ejemplo, *fertotal.' }}
+			</small>
+		</div>
+
 		<!-- Footer propio (hide-footer arriba) para poder ocultar "Agregar"/"Quitar" segun el caso -->
 		<div class="filtro-fijo-modal__footer">
 			<b-button variant="link" @click="cancelar">Cancelar</b-button>
@@ -98,6 +113,7 @@
 			v-if="tipo_de_filtro !== 'no_soportado'"
 			variant="primary"
 			data-testid="filtro-fijo-agregar"
+			:disabled="!!shortcut_error"
 			@click="agregar">
 				{{ ya_agregada ? 'Guardar cambios' : 'Agregar al buscador' }}
 			</b-button>
@@ -105,6 +121,8 @@
 	</b-modal>
 </template>
 <script>
+import { is_fixed_filter_shortcut } from './fixed_filter_shortcuts'
+
 export default {
 	/**
 	 * FiltroFijoModal — configuracion de un "filtro fijo" (control propio a la par del input del
@@ -133,11 +151,27 @@ export default {
 
 		/**
 		 * Configuracion ya guardada de esa propiedad como filtro fijo, si existia:
-		 * { filter_kind, operator, default_value }. null si todavia no estaba agregada.
+		 * { filter_kind, operator, default_value, shortcut }. null si todavia no estaba agregada.
 		 */
 		config_actual: {
 			type: Object,
 			default: null,
+		},
+
+		/**
+		 * Oculta la edición del atajo si el consumidor tiene una búsqueda especializada.
+		 */
+		shortcuts_enabled: {
+			type: Boolean,
+			default: true,
+		},
+
+		/**
+		 * Símbolos asignados a los demás filtros fijos visibles.
+		 */
+		shortcuts_in_use: {
+			type: Array,
+			default: function () { return [] },
 		},
 	},
 	data() {
@@ -149,6 +183,8 @@ export default {
 			operator: '>',
 			// Valor inicial del control: numero (comparacion) o 'todos'/'con_valor'/'positivo' (presencia).
 			default_value: null,
+			// Símbolo opcional tal como se escribe en el formulario.
+			shortcut: '',
 		}
 	},
 	computed: {
@@ -213,6 +249,23 @@ export default {
 		},
 
 		/**
+		 * Devuelve el error de formato o duplicado, o null para un símbolo válido u omitido.
+		 *
+		 * @returns {String|null}
+		 */
+		shortcut_error() {
+			if (this.shortcuts_enabled === false || !this.shortcut) {
+				return null
+			}
+			if (!is_fixed_filter_shortcut(this.shortcut)) {
+				return 'Ingresá un solo símbolo, sin letras, números ni espacios.'
+			}
+			return this.shortcuts_in_use.includes(this.shortcut)
+				? 'Ese símbolo ya está asignado a otro filtro.'
+				: null
+		},
+
+		/**
 		 * Options del select de operador de comparacion numerica.
 		 *
 		 * @returns {Array}
@@ -251,12 +304,13 @@ export default {
 	},
 	methods: {
 		/**
-		 * Inicializa filter_kind / operator / default_value desde config_actual (si la propiedad
+		 * Inicializa filter_kind / operator / default_value / shortcut desde config_actual (si la propiedad
 		 * ya estaba agregada como filtro fijo) o con los defaults del tipo de filtro.
 		 *
 		 * @return {void}
 		 */
 		inicializarEstado() {
+			this.shortcut = this.config_actual && this.config_actual.shortcut ? this.config_actual.shortcut : ''
 			if (this.config_actual) {
 				this.filter_kind = this.config_actual.filter_kind || null
 				this.operator = this.config_actual.operator || '>'
@@ -284,13 +338,12 @@ export default {
 		},
 
 		/**
-		 * Emite 'agregar' con la configuracion elegida y cierra el modal. Para relacion no hay
-		 * nada que configurar mas alla del filter_kind fijo.
+		 * Emite 'agregar' con la configuración elegida y cierra el modal.
 		 *
 		 * @return {void}
 		 */
 		agregar() {
-			if (!this.property) {
+			if (!this.property || this.shortcut_error) {
 				return
 			}
 			this.$emit('agregar', {
@@ -298,6 +351,7 @@ export default {
 				filter_kind: this.filter_kind,
 				operator: this.filter_kind === 'numeric_comparison' ? this.operator : null,
 				default_value: this.default_value,
+				shortcut: this.shortcut || null,
 			})
 			this.$bvModal.hide(this.modal_id)
 		},

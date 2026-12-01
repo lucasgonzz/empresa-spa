@@ -24,7 +24,7 @@ import {
 
 // import mixin_vender from '@/mixins/vender'
 import model_functions from '@/mixins/model_functions'
-import { descuentos_en_precios_efectivos } from '@/utils/descuentos_en_precios'
+import { ajustes_directos_por_precio_personalizado, descuentos_en_precios_efectivos } from '@/utils/descuentos_en_precios'
 
 /**
  * Obtiene una copia segura en JSON para evitar referencias reactivas.
@@ -239,6 +239,18 @@ function append_sale_log_entry(state, log_data) {
 	state.sale_log.push(log_entry)
 	state.last_sale_log_dedupe_key = dedupe_key
 	state.last_sale_log_dedupe_ms = now_ms
+}
+
+/**
+ * Resuelve el dueño como en la sesión del vendedor, incluso cuando ingresó un empleado.
+ *
+ * @param {Object} root_state Estado raíz de Vuex.
+ * @returns {Object|null}
+ */
+function business_owner(root_state) {
+	// Las preferencias vienen en el usuario dueño o en el dueño asociado al empleado.
+	const user = root_state.auth && root_state.auth.user
+	return user ? (user.owner_id ? user.owner : user) : null
 }
 
 export default {
@@ -618,6 +630,29 @@ export default {
 		en_modo_presupuesto: state => {
 			return !!state.guardar_como_presupuesto || !!state.budget
 		},
+		cuenta_corriente_habilitada_como_medio: (state, getters, rootState) => {
+			// La preferencia organiza el cobro de ventas. Los presupuestos y devoluciones tienen su propio flujo.
+			const owner = business_owner(rootState)
+			return Boolean(owner && owner.cuenta_corriente_como_medio_de_pago && !getters.en_modo_presupuesto && !Number(state.save_nota_credito))
+		},
+		/**
+		 * Determina si se está usando el selector de cuenta corriente en esta venta.
+		 */
+		mostrar_cuenta_corriente_como_medio: (state, getters) => {
+			return getters.cuenta_corriente_habilitada_como_medio && Boolean(state.client)
+		},
+		/**
+		 * Mantiene el contrato existente sin guardar un ID de pago ficticio.
+		 */
+		cuenta_corriente_elegida: (state, getters) => {
+			return getters.mostrar_cuenta_corriente_como_medio && !Number(state.omitir_en_cuenta_corriente)
+		},
+		/**
+		 * Un cobro QR vinculado o en curso debe completarse o desvincularse antes de cambiar el medio.
+		 */
+		cobro_qr_en_curso_o_vinculado: state => {
+			return Boolean(state.mercado_pago_qr_cobro_en_curso || state.mercado_pago_qr_cobro_id)
+		},
 		/*
 			Si los descuentos de venta van EFECTIVAMENTE adentro del precio de los renglones (el flag,
 			mas descuentos elegidos con factor positivo, o un comprobante legado de descuentos, cuyos
@@ -627,7 +662,21 @@ export default {
 			componentes, y los payloads de la venta tienen que mandar este valor y no el flag crudo.
 		*/
 		descuentos_en_precios_efectivos: (state, getters, rootState) => {
-			return descuentos_en_precios_efectivos(state, rootState.discount.models)
+			return descuentos_en_precios_efectivos(state, rootState.discount.models, getters.ajustes_directos_por_precio_personalizado)
+		},
+		/**
+		 * Conserva el flag del comprobante y declara los recargos llevados al precio por preferencia.
+		 */
+		recargos_en_precios_efectivos: (state, getters) => {
+			return getters.ajustes_directos_por_precio_personalizado && state.surchages_id.length
+				? 1
+				: state.aplicar_recargos_directo_a_items
+		},
+		/**
+		 * Aplica el criterio de los ajustes directos al preparar el comprobante para guardar.
+		 */
+		ajustes_directos_por_precio_personalizado: (state, getters, rootState) => {
+			return ajustes_directos_por_precio_personalizado(state, business_owner(rootState))
 		},
 	},
 	mutations: {
@@ -1523,7 +1572,7 @@ export default {
 				created_at: fecha,
 				incoterms: state.incoterms,
 				observations_ocultas: state.observations_ocultas,
-				aplicar_recargos_directo_a_items: state.aplicar_recargos_directo_a_items,
+				aplicar_recargos_directo_a_items: getters.recargos_en_precios_efectivos,
 				/*
 					🔴 Viaja el flag EFECTIVO y no state.aplicar_descuentos_directo_a_items a secas: con un
 					descuento del 100% (o sin descuentos elegidos) el flag crudo sigue prendido pero los

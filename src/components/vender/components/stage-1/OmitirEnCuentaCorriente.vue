@@ -15,7 +15,7 @@
 	olvida prendido--, pero ya no dice que "va siempre a la cuenta corriente", que es falso.
 	Refleja el valor del store: 1 si es un presupuesto de contado que se reabrio. -->
 	<div
-	v-if="client"
+	v-if="client && !$store.getters['vender/mostrar_cuenta_corriente_como_medio']"
 	data-tour="vender.toggle_omitir_cuenta_corriente"
 	class="vender-toggle-row">
 

@@ -364,6 +364,18 @@ export default {
 			],
 		},
 		{
+			text: 'Aplicar recargos y descuentos de la venta también a los precios personalizados',
+			key: 'recargos_en_precios_personalizados',
+			type: 'checkbox',
+			v_if_function: 'is_owner_v_if_function',
+		},
+		{
+			text: 'Elegir la cuenta corriente como un medio de pago',
+			key: 'cuenta_corriente_como_medio_de_pago',
+			type: 'checkbox',
+			v_if_function: 'is_owner_v_if_function',
+		},
+		{
 			text: 'Omitir siempre las ventas en la c/c de los clientes',
 			key: 'siempre_omitir_en_cuenta_corriente',
 			type: 'checkbox',
