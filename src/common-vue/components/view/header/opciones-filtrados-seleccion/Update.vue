@@ -22,6 +22,18 @@
 		</p>
 
 		<!--
+			Mision precios-masivos-listas: aviso del grupo Precio para las cuentas donde no se ofrecen
+			tarjetas por lista (listas por categoria o precios por moneda). Ver aviso_de_precios_por_lista.
+			Solo se ve en el grupo Precio; en cualquier otra cuenta el computed es null y no se pinta.
+		-->
+		<p
+		v-if="aviso_de_precios_por_lista && selected_group_title == 'Precio'"
+		data-testid="masiva-aviso-precios-por-lista"
+		class="update-field-card__hint text-muted m-b-15">
+			{{ aviso_de_precios_por_lista }}
+		</p>
+
+		<!--
 			Los `data-testid` de esta pantalla se arman con `field_card.prop_key`, que es la
 			identidad estable del campo. NO con `field_card.uid`, que es un identificador generado
 			y cambia entre renders: un testid que cambia solo no sirve para nada.
@@ -34,6 +46,13 @@
 
 			<p class="update-field-card__title m-b-10">
 				{{ field_card.label }}
+			</p>
+
+			<!-- Ayuda opcional bajo el titulo (hoy solo las tarjetas de precio por lista). -->
+			<p
+			v-if="field_card.hint"
+			class="update-field-card__hint text-muted m-b-10">
+				{{ field_card.hint }}
 			</p>
 
 			<!-- Número: disminuir %, aumentar % o setear valor -->
@@ -223,6 +242,31 @@ export default {
 		BtnLoader: () => import('@/common-vue/components/BtnLoader'),
 	},
 	computed: {
+		/**
+		 * Aviso del grupo Precio para las cuentas donde la masiva NO ofrece tarjetas de margen y
+		 * precio manual por lista (mision precios-masivos-listas, decisiones D2 y D3 del plan).
+		 *
+		 * - Listas por categoria (sin listas visibles): el margen de cada lista sale de la categoria
+		 *   del articulo, asi que se cambia desde Categorias.
+		 * - Listas con precios por moneda (`ventas_en_dolares`): el precio de cada lista vive en otra
+		 *   tabla (lista x moneda) y se cambia desde la ficha del articulo.
+		 *
+		 * Solo aplica al modelo article; con cualquier otro modelo o cuenta devuelve null.
+		 *
+		 * @returns {String|null}
+		 */
+		aviso_de_precios_por_lista() {
+			if (this.model_name != 'article') {
+				return null
+			}
+			if (this.muestra_listas && this.hasExtencion('ventas_en_dolares')) {
+				return 'En tu cuenta los precios de cada lista se cargan por moneda: el margen y el precio manual por lista se cambian desde la ficha del artículo.'
+			}
+			if (!this.muestra_listas && this.hasExtencion('lista_de_precios_por_categoria')) {
+				return 'Tus márgenes por lista salen de la categoría de cada artículo: se cambian desde Categorías.'
+			}
+			return null
+		},
 		/**
 		 * Propiedades del modelo marcadas para actualización masiva.
 		 *
@@ -665,6 +709,9 @@ export default {
 			// la extension online y listas restringidas. Ver agregar_tarjetas_visible_en_tienda.
 			this.agregar_tarjetas_visible_en_tienda(form_field_cards)
 
+			// Bloque ADITIVO (mision precios-masivos-listas): margen y precio manual por cada lista.
+			this.agregar_tarjetas_precio_por_lista(form_field_cards)
+
 			this.form_field_cards = form_field_cards
 		},
 		/**
@@ -716,6 +763,89 @@ export default {
 					value: '',
 				})
 			})
+		},
+		/**
+		 * Suma las tarjetas de "Margen de ganancia" y "Precio manual" POR LISTA de precios
+		 * (mision precios-masivos-listas, 1/12/2026).
+		 *
+		 * Con listas, las tarjetas globales de margen y precio estan escondidas (if_has_not_extencions
+		 * en src/models/article.js) y la masiva no dejaba tocar ninguno. Cada tarjeta sale del store de
+		 * listas y usa la clave `percentage_gain_lista_<id>` / `price_lista_<id>`; build_flat_form las
+		 * convierte en `decrement_/increment_/set_` + clave, que la API enruta por lista.
+		 *
+		 * Excepcion (decision D4): la lista «Precio final» escribe en el propio articulo, asi que sus
+		 * tarjetas usan las claves globales `percentage_gain` y `price`.
+		 *
+		 * 🔴 Compatibilidad: este archivo es de common-vue y lo usa la masiva de TODOS los modelos.
+		 * Para cualquier modelo que no sea article, una cuenta sin listas o con precios en dolares no
+		 * agrega nada y el formulario queda identico al de siempre.
+		 *
+		 * @param {Array} form_field_cards Tarjetas que esta armando set_form (se modifica en el lugar).
+		 * @returns {void}
+		 */
+		agregar_tarjetas_precio_por_lista(form_field_cards) {
+			if (this.model_name != 'article' || !this.muestra_listas || this.hasExtencion('ventas_en_dolares')) {
+				return
+			}
+
+			// Con listas, las tarjetas globales de margen y precio manual no corresponden: showProperty
+			// las deja pasar (devuelve can() antes de mirar las extensiones) y quedarian junto a las de
+			// cada lista. Se sacan aca; la lista «Precio final» (D4) vuelve a sumar las suyas abajo,
+			// con su etiqueta, una sola vez cada una.
+			for (let indice = form_field_cards.length - 1; indice >= 0; indice--) {
+				let clave_tarjeta = form_field_cards[indice].prop_key
+				if (clave_tarjeta == 'percentage_gain' || clave_tarjeta == 'price') {
+					form_field_cards.splice(indice, 1)
+				}
+			}
+
+			// El margen requiere el permiso que ya pide la propiedad global.
+			let puede_margen = this.can('article.percentage_gain')
+
+			this.listas_visibles.forEach(price_type => {
+				// Comparacion SUELTA: la columna llega como 0/1, null o "1".
+				let es_precio_final = price_type.es_precio_final == 1
+				let sufijo = es_precio_final ? '' : '_lista_'+price_type.id
+
+				if (puede_margen) {
+					form_field_cards.push(this.armar_tarjeta_de_precio_por_lista(
+						'percentage_gain'+sufijo,
+						'Margen de ganancia — lista '+price_type.name,
+						'Cambia el margen de esta lista y los artículos pasan a calcular su precio con margen. Aumentar y Disminuir se aplican sobre el margen actual (30 % + 10 % = 33 %). Si cargás también el precio manual de esta lista, gana el precio manual.'
+					))
+				}
+				form_field_cards.push(this.armar_tarjeta_de_precio_por_lista(
+					'price'+sufijo,
+					'Precio manual — lista '+price_type.name,
+					'Fija el precio de esta lista sin usar el margen. Aumentar y Disminuir solo cambian los artículos que ya tienen precio manual en esta lista.'
+				))
+			})
+		},
+		/**
+		 * Arma una tarjeta numerica del grupo Precio con su ayuda (hint).
+		 *
+		 * @param {String} prop_key Clave del campo (sin el prefijo decrement_/increment_/set_).
+		 * @param {String} label Titulo de la tarjeta.
+		 * @param {String} hint Texto de ayuda bajo el titulo.
+		 * @returns {Object}
+		 */
+		armar_tarjeta_de_precio_por_lista(prop_key, label, hint) {
+			return {
+				uid: 'number-'+prop_key,
+				kind: 'number',
+				prop_key: prop_key,
+				label: label,
+				hint: hint,
+				group_title: 'Precio',
+				active_mode: '',
+				decrement_value: '',
+				increment_value: '',
+				set_value: '',
+				round_decrement: 0,
+				round_increment: 0,
+				selector_neto_bruto: false,
+				cost_incluye_iva: false,
+			}
 		},
 		/**
 		 * Actualiza el grupo activo desde `GroupPorps`.
@@ -806,6 +936,12 @@ export default {
 					&& this.get_group_title_for_prop(prop) == group_title
 					&& this.showProperty(prop)
 				) {
+					has_visible_fields = true
+				}
+			})
+			// Tarjetas armadas a mano (por lista): cuentan aunque ninguna prop del modelo se vea.
+			this.form_field_cards.forEach(field_card => {
+				if (field_card.group_title == group_title) {
 					has_visible_fields = true
 				}
 			})
