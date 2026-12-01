@@ -12,7 +12,10 @@
 	<div class="buscador-general">
 		<div
 		class="buscador-general__row"
-		:class="{ 'buscador-general__row--con-atajos': modo !== 'modal' && has_fixed_filter_shortcuts }">
+		:class="{
+			'buscador-general__row--con-atajos': has_fixed_filter_shortcuts,
+			'buscador-general__row--modal': modo === 'modal'
+		}">
 
 			<!-- Pill unico: icono de propiedades + input + limpiar + lupa -->
 			<div class="buscador-general__pill">
@@ -695,7 +698,7 @@ export default {
 		},
 
 		/**
-		 * Reserva espacio para escribir los atajos cuando hay alguno configurado en el encabezado.
+		 * Reserva espacio para escribir los atajos cuando hay alguno configurado.
 		 *
 		 * @returns {Boolean}
 		 */
@@ -2065,6 +2068,13 @@ export default {
 
 		.buscador-general__pill
 			flex-basis: min(17.5rem, 100%)
+
+		&.buscador-general__row--modal
+			@media (min-width: 576px)
+				flex-wrap: nowrap
+
+				.buscador-general__pill
+					flex-basis: auto
 
 	// Pill unico y blanco, todos los bordes redondeados
 	.buscador-general__pill
