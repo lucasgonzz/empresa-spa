@@ -10,7 +10,9 @@
 		romper su diseno.
 	-->
 	<div class="buscador-general">
-		<div class="buscador-general__row">
+		<div
+		class="buscador-general__row"
+		:class="{ 'buscador-general__row--con-atajos': modo !== 'modal' && has_fixed_filter_shortcuts }">
 
 			<!-- Pill unico: icono de propiedades + input + limpiar + lupa -->
 			<div class="buscador-general__pill">
@@ -351,6 +353,10 @@ export default {
 			// armar el PUT de persistFiltrosFijos() sin perder la configuracion de una columna que
 			// se quito (visible: false), no se usa para el render.
 			filtros_historial: {},
+			// Sólo se guarda una configuración de filtros fijos a la vez.
+			persist_fixed_filters_in_flight: false,
+			// Si se editó durante el guardado, se vuelve a guardar con el estado más reciente.
+			persist_fixed_filters_pending: false,
 			// Id del setTimeout del debounce de persistSelection() (prompt 01 del grupo 199): se
 			// agenda en cada cambio de la seleccion del desplegable (tildar, modo, presets,
 			// conector, todas/ninguna) para que se guarde sola sin necesidad de buscar.
@@ -681,6 +687,17 @@ export default {
 				}
 			})
 			return shortcuts
+		},
+
+		/**
+		 * Reserva espacio para escribir los atajos cuando hay alguno configurado en el encabezado.
+		 *
+		 * @returns {Boolean}
+		 */
+		has_fixed_filter_shortcuts() {
+			return this.shortcuts_enabled && this.filtros_fijos.some(function (filter) {
+				return !!filter.shortcut
+			})
 		},
 
 		/**
@@ -1745,12 +1762,18 @@ export default {
 		 * Persiste la configuracion de filtros fijos (preference_type global_search_filters), por
 		 * usuario y modelo. Manda las columnas activas (filtros_fijos, visible:true) mas las que
 		 * el usuario desactivo en algun momento (visible:false, desde filtros_historial) para no
-		 * perder su configuracion previa. Fire and forget: no bloquea la busqueda. Mismo criterio
-		 * exacto que persistSelection().
+		 * perder su configuracion previa. Como persistSelection(), serializa los PUT para que
+		 * una respuesta tardía no deje una edición anterior como última configuración.
 		 *
 		 * @return {void}
 		 */
 		persistFiltrosFijos() {
+			if (this.persist_fixed_filters_in_flight) {
+				this.persist_fixed_filters_pending = true
+				return
+			}
+			this.persist_fixed_filters_in_flight = true
+
 			let columns = []
 			let order = 0
 
@@ -1803,6 +1826,13 @@ export default {
 			})
 			.catch(err => {
 				console.log('buscador-general: no se pudo guardar la configuracion de filtros fijos', err)
+			})
+			.then(() => {
+				this.persist_fixed_filters_in_flight = false
+				if (this.persist_fixed_filters_pending) {
+					this.persist_fixed_filters_pending = false
+					this.persistFiltrosFijos()
+				}
 			})
 		},
 
@@ -1976,6 +2006,13 @@ export default {
 		align-items: center
 		gap: 10px
 		width: 100%
+
+	// Con atajos, los controles pueden bajar de línea antes de comprimir el texto del buscador.
+	.buscador-general__row--con-atajos
+		flex-wrap: wrap
+
+		.buscador-general__pill
+			flex-basis: min(17.5rem, 100%)
 
 	// Pill unico y blanco, todos los bordes redondeados
 	.buscador-general__pill
