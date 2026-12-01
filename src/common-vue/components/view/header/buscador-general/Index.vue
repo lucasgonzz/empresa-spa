@@ -10,7 +10,12 @@
 		romper su diseno.
 	-->
 	<div class="buscador-general">
-		<div class="buscador-general__row">
+		<div
+		class="buscador-general__row"
+		:class="{
+			'buscador-general__row--con-atajos': has_fixed_filter_shortcuts,
+			'buscador-general__row--modal': modo === 'modal'
+		}">
 
 			<!-- Pill unico: icono de propiedades + input + limpiar + lupa -->
 			<div class="buscador-general__pill">
@@ -64,9 +69,9 @@
 					Enter ↵
 				</span>
 
-				<!-- Limpiar: solo cuando hay una busqueda del buscador general activa -->
+				<!-- En el modal también permite vaciar los atajos escritos en el campo. -->
 				<button
-				v-if="is_filtered_by_buscador"
+				v-if="is_filtered_by_buscador || (modo === 'modal' && parsed_shortcuts.shortcuts.length)"
 				type="button"
 				class="buscador-general__icon-btn"
 				title="Limpiar busqueda"
@@ -109,6 +114,19 @@
 			</div>
 		</div>
 
+		<ul
+		v-if="parsed_shortcuts.shortcuts.length"
+		class="buscador-general__atajos"
+		data-testid="buscador-general-atajos"
+		aria-label="Atajos de filtro">
+			<li
+			v-for="(shortcut, index) in parsed_shortcuts.shortcuts"
+			:key="index"
+			class="buscador-general__atajo">
+				<span>{{ shortcut.label }}:</span> {{ shortcut.entry.value }}
+			</li>
+		</ul>
+
 		<!--
 			Aviso de «falta apretar Enter» (ronda 6 de la prueba gratuita, 15/11/2026). Este buscador
 			busca recien con Enter (o la lupa) y NO se cambia eso; lo que faltaba era decirlo: el dueño
@@ -136,6 +154,8 @@
 		:model_name="model_name"
 		:property="property_en_configuracion"
 		:config_actual="config_actual_en_edicion"
+		:shortcuts_enabled="shortcuts_enabled"
+		:shortcuts_in_use="shortcuts_in_use"
 		@agregar="onAgregarFiltroFijo"
 		@quitar="onQuitarFiltroFijo"></filtro-fijo-modal>
 
@@ -154,6 +174,7 @@
 <script>
 import { global_search_default_keys } from '@/common-vue/config/global_search_defaults'
 import { aviso_busqueda_pendiente, hay_busqueda_pendiente, TEXTO_BUSCADOR_VACIO } from '@/utils/textos_busqueda'
+import { has_potential_fixed_filter_shortcut, parse_fixed_filter_shortcuts } from './fixed_filter_shortcuts'
 
 export default {
 	/**
@@ -179,6 +200,14 @@ export default {
 		model_name: {
 			type: String,
 			required: true,
+		},
+
+		/**
+		 * El consumidor puede desactivar los atajos cuando su ruta propia no admite extra_filters.
+		 */
+		shortcuts_enabled: {
+			type: Boolean,
+			default: true,
 		},
 
 		/**
@@ -313,7 +342,7 @@ export default {
 			property_en_configuracion: null,
 			// Filtros fijos agregados hasta ahora, ya reconstruidos desde la preferencia guardada
 			// (o desde lo que el usuario agrego a mano en esta sesion):
-			// [{ key, text, type, filter_kind, operator, default_value }].
+			// [{ key, text, type, filter_kind, operator, default_value, shortcut }].
 			filtros_fijos: [],
 			// Valor actual elegido para cada filtro fijo, keyeado por `key`. Se inicializa con el
 			// default_value (o el valor neutro) al cargar/agregar cada filtro.
@@ -327,6 +356,15 @@ export default {
 			// armar el PUT de persistFiltrosFijos() sin perder la configuracion de una columna que
 			// se quito (visible: false), no se usa para el render.
 			filtros_historial: {},
+			// La primera búsqueda con atajos puede llegar antes de la carga sin caché.
+			loading_fixed_filter_preferences: false,
+			// Último Enter o clic que necesita las preferencias, y límite para esa espera.
+			pending_fixed_filter_search: null,
+			pending_fixed_filter_search_timer: null,
+			// Sólo se guarda una configuración de filtros fijos a la vez.
+			persist_fixed_filters_in_flight: false,
+			// Si se editó durante el guardado, se vuelve a guardar con el estado más reciente.
+			persist_fixed_filters_pending: false,
 			// Id del setTimeout del debounce de persistSelection() (prompt 01 del grupo 199): se
 			// agenda en cada cambio de la seleccion del desplegable (tildar, modo, presets,
 			// conector, todas/ninguna) para que se guarde sola sin necesidad de buscar.
@@ -643,6 +681,43 @@ export default {
 		},
 
 		/**
+		 * Atajos asignados a otros filtros visibles del mismo buscador.
+		 *
+		 * @returns {Array} Símbolos que el formulario no puede volver a asignar.
+		 */
+		shortcuts_in_use() {
+			// El atajo del filtro que se edita se puede conservar.
+			const editing_key = this.property_en_configuracion && this.property_en_configuracion.key
+			const shortcuts = []
+			this.filtros_fijos.forEach(function (filter) {
+				if (filter.key !== editing_key && filter.shortcut) {
+					shortcuts.push(filter.shortcut)
+				}
+			})
+			return shortcuts
+		},
+
+		/**
+		 * Reserva espacio para escribir los atajos cuando hay alguno configurado.
+		 *
+		 * @returns {Boolean}
+		 */
+		has_fixed_filter_shortcuts() {
+			return this.shortcuts_enabled && this.filtros_fijos.some(function (filter) {
+				return !!filter.shortcut
+			})
+		},
+
+		/**
+		 * Calcula una vez los atajos visibles y el texto que se enviará al buscar.
+		 *
+		 * @returns {Object} Texto libre y atajos con sus valores.
+		 */
+		parsed_shortcuts() {
+			return parse_fixed_filter_shortcuts(this.query_value, this.shortcuts_enabled === false ? [] : this.filtros_fijos)
+		},
+
+		/**
 		 * True solo si entre las props tildadas (propias + relaciones) hay al menos una en modo
 		 * 'alguna' y al menos una en 'todas' (prompt 07 del grupo 179). El conector solo tiene
 		 * sentido cuando hay una mezcla de los dos modos; si son todas iguales, no hay nada que
@@ -677,6 +752,7 @@ export default {
 		 * usuario activo un filtro con la misma `key` que uno del modulo, el del usuario
 		 * reemplaza al del modulo (no se manda la misma columna dos veces). Los filtros fijos
 		 * "sin valor" (select en la opcion neutra, comparacion sin numero cargado) no se agregan.
+		 * Los atajos se suman como condiciones independientes, aun si repiten una propiedad.
 		 *
 		 * @returns {Array} [{ key, operator, value }]
 		 */
@@ -705,6 +781,9 @@ export default {
 				} else {
 					combinados.splice(index, 1, entrada)
 				}
+			})
+			this.parsed_shortcuts.shortcuts.forEach(function (shortcut) {
+				combinados.push(shortcut.entry)
 			})
 			return combinados
 		},
@@ -801,6 +880,7 @@ export default {
 		this.loadFiltrosFijos()
 	},
 	beforeDestroy() {
+		this.cancel_pending_fixed_filter_search()
 		// Si quedo un debounce de persistSelection() pendiente (el usuario tildo algo y salio del
 		// modulo antes de que se cumplieran los 400ms), se cancela el timer y se persiste una
 		// ultima vez para no perder el cambio (prompt 01 del grupo 199). Fire and forget: no
@@ -1060,6 +1140,7 @@ export default {
 				this.applyFiltrosFijosFromColumns(cached)
 				return
 			}
+			this.loading_fixed_filter_preferences = true
 			this.$api.get('table-column-preference/' + this.model_name + '/global_search_filters')
 			.then(res => {
 				if (this.filtros_touched) {
@@ -1079,6 +1160,37 @@ export default {
 				// se deja vacio, no se siembra nada para no persistir en falso ante una falla real
 				// de conexion. Se vuelve a intentar en el proximo montaje del componente.
 			})
+			.then(() => {
+				this.loading_fixed_filter_preferences = false
+				this.run_pending_fixed_filter_search()
+			})
+		},
+
+		/**
+		 * Retoma una búsqueda si el usuario mantiene el texto que pidió buscar.
+		 *
+		 * @returns {void}
+		 */
+		run_pending_fixed_filter_search() {
+			// Copia local antes de soltar la espera, tanto por respuesta como por tiempo límite.
+			const pending = this.pending_fixed_filter_search
+			this.cancel_pending_fixed_filter_search()
+			if (pending && pending.query === this.query_value) {
+				this.buscar(pending.origin, false)
+			}
+		},
+
+		/**
+		 * Descarta una búsqueda pendiente y cancela su tiempo límite.
+		 *
+		 * @returns {void}
+		 */
+		cancel_pending_fixed_filter_search() {
+			this.pending_fixed_filter_search = null
+			if (this.pending_fixed_filter_search_timer !== null) {
+				clearTimeout(this.pending_fixed_filter_search_timer)
+				this.pending_fixed_filter_search_timer = null
+			}
 		},
 
 		/**
@@ -1159,6 +1271,7 @@ export default {
 					filter_kind: column.filter_kind,
 					operator: column.operator,
 					default_value: column.default_value,
+					shortcut: column.shortcut || null,
 				}
 				filtros.push(filtro)
 				values[column.key] = self.valorInicialDeFiltro(filtro)
@@ -1274,7 +1387,7 @@ export default {
 		 * guarda (o actualiza) la configuracion del filtro fijo, inicializa su valor, marca que el
 		 * usuario toco la configuracion y la persiste contra el backend.
 		 *
-		 * @param {Object} config { key, filter_kind, operator, default_value }
+		 * @param {Object} config { key, filter_kind, operator, default_value, shortcut }
 		 * @return {void}
 		 */
 		onAgregarFiltroFijo(config) {
@@ -1291,6 +1404,7 @@ export default {
 				filter_kind: config.filter_kind,
 				operator: config.operator,
 				default_value: config.default_value,
+				shortcut: config.shortcut || null,
 			}
 
 			let index = -1
@@ -1314,6 +1428,7 @@ export default {
 				filter_kind: filtro.filter_kind,
 				operator: filtro.operator,
 				default_value: filtro.default_value,
+				shortcut: filtro.shortcut,
 			}
 			this.persistFiltrosFijos()
 		},
@@ -1342,12 +1457,12 @@ export default {
 			this.$delete(this.filtros_values, payload.key)
 			this.avisarCambioDeCriterios()
 
-			// Guarda en el historial como visible:false, conservando la configuracion previa que
-			// ya tuviera (filter_kind/operator/default_value) para no perderla.
+			// Conserva la configuración del control y libera el símbolo para otro filtro.
 			let historial_previo = this.filtros_historial[payload.key] || {}
 			this.filtros_historial[payload.key] = Object.assign({}, historial_previo, {
 				key: payload.key,
 				visible: false,
+				shortcut: null,
 			})
 			this.persistFiltrosFijos()
 		},
@@ -1477,9 +1592,24 @@ export default {
 		 * @param {String} [origen] 'enter' | 'lupa'. Viaja en el payload del modo modal para que
 		 *                          Modal.vue sepa si puede aplicar el atajo del segundo Enter: la
 		 *                          lupa dice "buscar" y tiene que buscar siempre.
+		 * @param {Boolean} [wait_for_filters] Esperar preferencias si la búsqueda parece tener atajos.
 		 * @return {void}
 		 */
-		buscar(origen) {
+		buscar(origen, wait_for_filters = true) {
+			// Un símbolo podría ser texto o un atajo. Espera sólo si falta el GET que lo distingue.
+			if (wait_for_filters && this.loading_fixed_filter_preferences && !this.filtros_touched
+				&& this.shortcuts_enabled !== false && has_potential_fixed_filter_shortcut(this.query_value)) {
+				this.pending_fixed_filter_search = { query: this.query_value, origin: origen }
+				if (this.pending_fixed_filter_search_timer === null) {
+					// Si la red demora, usa lo que se conoce sin cancelar la carga de preferencias.
+					this.pending_fixed_filter_search_timer = setTimeout(() => this.run_pending_fixed_filter_search(), 3000)
+				}
+				return
+			}
+			this.cancel_pending_fixed_filter_search()
+
+			// El texto editable puede tener sólo atajos. En ese caso se buscan los filtros solos.
+			const query_text = this.parsed_shortcuts.text
 			// Si hay extra_filters activos (del modulo y/o filtros fijos del usuario ya
 			// combinados), se permite buscar sin texto (ej: solo por categoria).
 			let has_extra_filters = this.extra_filters_finales && this.extra_filters_finales.length > 0
@@ -1487,7 +1617,7 @@ export default {
 			// Sin criterio de texto y sin filtros fijos no hay nada que buscar. Antes el minimo era de
 			// 2 caracteres; Lucas lo saco a proposito el 23/7/2026: se busca con una sola letra y con
 			// todas las palabras que haga falta, sin minimo ni maximo.
-			if (this.query_value.trim().length === 0 && !has_extra_filters) {
+			if (query_text.trim().length === 0 && !has_extra_filters) {
 				if (this.modo !== 'modal') {
 					this.$toast.info(TEXTO_BUSCADOR_VACIO)
 					return
@@ -1542,7 +1672,7 @@ export default {
 			let payload = {
 				// Se llama `query_value`, no `query`: en el backend `$request->query` es el
 				// InputBag de Symfony y no el input del mismo nombre.
-				query_value: this.query_value,
+				query_value: query_text,
 				props: props_payload,
 				relation_props: relation_props_payload,
 				// Conector a nivel modelo ('or'/'and'): une el grupo de props en modo 'todas' con
@@ -1563,9 +1693,14 @@ export default {
 				//
 				// Se normaliza en vez de confiar en el argumento: un `@keyup.enter="buscar"`
 				// enganchado sin parentesis pasaria su KeyboardEvent, y un evento no es un origen.
-				this.$emit('buscar', Object.assign({}, payload, {
+				// El modal usa el texto crudo al reabrir. Al servidor le llega el texto sin tokens.
+				const modal_payload = Object.assign({}, payload, {
 					origen: origen === 'lupa' ? 'lupa' : 'enter',
-				}))
+				})
+				if (this.parsed_shortcuts.shortcuts.length) {
+					modal_payload.raw_query_value = this.query_value
+				}
+				this.$emit('buscar', modal_payload)
 			} else {
 				payload.page = 1
 				// Exclusion mutua con los filtros de columna (Lucas, 28/8/2026): "o busca por el
@@ -1681,12 +1816,18 @@ export default {
 		 * Persiste la configuracion de filtros fijos (preference_type global_search_filters), por
 		 * usuario y modelo. Manda las columnas activas (filtros_fijos, visible:true) mas las que
 		 * el usuario desactivo en algun momento (visible:false, desde filtros_historial) para no
-		 * perder su configuracion previa. Fire and forget: no bloquea la busqueda. Mismo criterio
-		 * exacto que persistSelection().
+		 * perder su configuracion previa. Como persistSelection(), serializa los PUT para que
+		 * una respuesta tardía no deje una edición anterior como última configuración.
 		 *
 		 * @return {void}
 		 */
 		persistFiltrosFijos() {
+			if (this.persist_fixed_filters_in_flight) {
+				this.persist_fixed_filters_pending = true
+				return
+			}
+			this.persist_fixed_filters_in_flight = true
+
 			let columns = []
 			let order = 0
 
@@ -1699,6 +1840,7 @@ export default {
 					filter_kind: filtro.filter_kind,
 					operator: filtro.operator,
 					default_value: filtro.default_value,
+					shortcut: filtro.shortcut || null,
 				})
 				order++
 			})
@@ -1727,11 +1869,24 @@ export default {
 			})
 
 			this.$api.put('table-column-preference/' + this.model_name + '/global_search_filters', { columns: columns })
-			.then(() => {
-				this.$store.dispatch('table_column_preference/getModels')
+			.then(response => {
+				// La siguiente instancia del buscador debe abrir ya con la configuración guardada.
+				const saved = response && response.data && response.data.model
+				if (saved) {
+					this.$store.commit('table_column_preference/add', saved)
+				} else {
+					this.$store.dispatch('table_column_preference/getModels')
+				}
 			})
 			.catch(err => {
 				console.log('buscador-general: no se pudo guardar la configuracion de filtros fijos', err)
+			})
+			.then(() => {
+				this.persist_fixed_filters_in_flight = false
+				if (this.persist_fixed_filters_pending) {
+					this.persist_fixed_filters_pending = false
+					this.persistFiltrosFijos()
+				}
 			})
 		},
 
@@ -1747,6 +1902,7 @@ export default {
 		 * @return {void}
 		 */
 		limpiar() {
+			this.cancel_pending_fixed_filter_search()
 			this.query_value = ''
 			this.criterio_buscado = ''
 			this.resetear_valores_de_filtros_fijos()
@@ -1816,6 +1972,27 @@ export default {
 <style lang="sass">
 // Estetica Apple: pill blanco, minimalista, sin ancho fijo (lo define el contenedor).
 .buscador-general
+	.buscador-general__atajos
+		display: flex
+		flex-wrap: wrap
+		gap: 4px 6px
+		list-style: none
+		margin: 6px 0 0
+		padding: 0
+
+	.buscador-general__atajo
+		max-width: 100%
+		overflow-wrap: anywhere
+		border: 1px solid var(--color-border)
+		border-radius: 999px
+		background: var(--bg-card)
+		color: var(--color-text-primary)
+		padding: 2px 8px
+		font-size: 0.78rem
+
+		span
+			font-weight: 600
+
 	width: 100%
 	// Aviso de busqueda pendiente (ronda 6 de la prueba gratuita): corto, visible y sin texto
 	// largo. Mismo lenguaje que el hint «ENTER» del estado vacio del modal de busqueda.
@@ -1884,6 +2061,20 @@ export default {
 		align-items: center
 		gap: 10px
 		width: 100%
+
+	// Con atajos, los controles pueden bajar de línea antes de comprimir el texto del buscador.
+	.buscador-general__row--con-atajos
+		flex-wrap: wrap
+
+		.buscador-general__pill
+			flex-basis: min(17.5rem, 100%)
+
+		&.buscador-general__row--modal
+			@media (min-width: 576px)
+				flex-wrap: nowrap
+
+				.buscador-general__pill
+					flex-basis: auto
 
 	// Pill unico y blanco, todos los bordes redondeados
 	.buscador-general__pill
