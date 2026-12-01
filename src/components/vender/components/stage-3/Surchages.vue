@@ -123,8 +123,8 @@
 					</p>
 
 					<vender-toggle
-					:disabled="desactivar_recargos_a_precios_de_articulos"
-					v-model="aplicar_recargos_directo_a_items"
+					:disabled="desactivar_recargos_a_precios_de_articulos || ajustes_directos_por_precio_personalizado"
+					v-model="recargos_en_precios_prendidos"
 					input_id="aplicar_recargos_directo_a_items"
 					row_class="vender-toggle-row--multiline">
 						Aplicar los recargos de esta venta directamente a los precios de los artículos, en lugar de sumarlos al total. (Para que no aparezcan discriminados en el comprobante)
@@ -132,7 +132,7 @@
 
 					<!-- Aclaración de alcance: esta opción no gobierna los recargos de método de pago ni de cuotas -->
 					<p class="vender-rate-panel__section-hint">
-						Solo afecta a los recargos de venta seleccionados arriba. Los recargos y descuentos por método de pago y por cantidad de cuotas se aplican siempre al precio de los artículos, sin importar esta opción.
+						Este control afecta a los recargos generales seleccionados. Los ajustes por medio de pago y cuotas siguen la configuración del negocio para los precios personalizados.
 					</p>
 				</div>
 
@@ -223,6 +223,18 @@ export default {
 				return true
 			}
 			return this.sin_recargos_seleccionados
+		},
+		/** Refleja la preferencia del negocio sin cambiar el interruptor propio del comprobante. */
+		recargos_en_precios_prendidos: {
+			get() {
+				if (this.ajustes_directos_por_precio_personalizado && !this.sin_recargos_seleccionados) {
+					return 1
+				}
+				return this.aplicar_recargos_directo_a_items
+			},
+			set(value) {
+				this.aplicar_recargos_directo_a_items = value
+			},
 		},
 		surchages() {
 			return this.$store.state.surchage.models

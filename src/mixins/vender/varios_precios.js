@@ -77,9 +77,10 @@ export default {
 		 *        (set_items_prices.js) le suma el recargo en su propia clave.
 		 * @param {Number|String} [cantidad=''] Cantidad de la fila. Vacia cuenta como 1 (en la SPA y en
 		 *        la API), que es lo que deja el Enter.
+		 * @param {Boolean} [es_precio_personalizado=false] Si el vendedor escribió el precio en Personalizado.
 		 * @returns {void} No hace nada si el precio es undefined o null.
 		 */
-		agregar_otro_precio(item, precio, cantidad = '') {
+		agregar_otro_precio(item, precio, cantidad = '', es_precio_personalizado = false) {
 
 			/*
 				🔴 Sin precio no hay fila (mision panchito-venta-price-vender, 1/11/2026). Un precio
@@ -102,11 +103,17 @@ export default {
 				item.varios_precios = []
 			}
 
-			item.varios_precios.unshift(copiar_cotizacion(item, {
+			// Sólo un precio escrito recibe el ajuste de cobro. El importe de balanza u otra fila
+			// trasladada puede venir fijado o ya ajustado.
+			const row = {
 				price_vender: precio,
 				amount: cantidad,
 				id: siguiente_id_de_otro_precio(item.varios_precios),
-			}))
+			}
+			if (es_precio_personalizado) {
+				row.es_precio_personalizado = true
+			}
+			item.varios_precios.unshift(copiar_cotizacion(item, row))
 			if (item.cotizacion_origen) item.varios_precios[0].moneda_base_precio = moneda_normalizada(this.$store.state.vender.moneda_id)
 
 			this.recalcular_varios_precios(item)

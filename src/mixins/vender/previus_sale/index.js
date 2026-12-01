@@ -663,7 +663,10 @@ export default {
 				this.$store.commit('vender/set_forzar_total_monto', null)
 			}
 
-			// this.$store.commit('vender/setTotal')
+			// Una venta guardada a cuenta nunca hereda datos de cobros directos de la edición anterior.
+			if (this.$store.getters['vender/cuenta_corriente_elegida']) {
+				this.elegir_cuenta_corriente_como_medio()
+			}
 			this.setTotal()
 			// Log limpio solo para cambios posteriores a la carga de la venta a editar.
 			this.$store.commit('vender/init_sale_log')
@@ -838,7 +841,7 @@ export default {
 				moneda_id: moneda_enviada,
 				valor_dolar: valor_dolar_enviado,
 				observations_ocultas: this.$store.state.vender.observations_ocultas,
-				aplicar_recargos_directo_a_items: this.$store.state.vender.aplicar_recargos_directo_a_items,
+				aplicar_recargos_directo_a_items: this.$store.getters['vender/recargos_en_precios_efectivos'] ?? this.$store.state.vender.aplicar_recargos_directo_a_items,
 				/*
 					El flag EFECTIVO de los descuentos adentro del precio, no el crudo: el porque esta en el
 					POST de store/vender/vender.js. Viaja siempre, tambien en 0.

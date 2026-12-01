@@ -13,6 +13,8 @@ import { factor_de_recargos, renglon_lleva_recargos_de_venta, precio_sin_recargo
 	descuentos-aplicar-al-precio-del-articulo, 8/10/2026). El predicado "efectivo" vive ahi.
 */
 import {
+    ajustes_directos_por_precio_personalizado,
+    permitir_ajustes_en_precio_personalizado,
     factor_de_descuentos_de_venta,
     descuentos_en_precios_efectivos as calcular_descuentos_en_precios_efectivos,
     renglon_lleva_descuentos_de_venta,
@@ -191,7 +193,27 @@ export default {
          * @returns {Boolean}
          */
         descuentos_en_precios_efectivos() {
-            return calcular_descuentos_en_precios_efectivos(this.$store.state.vender, this.$store.state.discount.models)
+            return calcular_descuentos_en_precios_efectivos(
+                this.$store.state.vender,
+                this.$store.state.discount.models,
+                this.ajustes_directos_por_precio_personalizado
+            )
+        },
+        /**
+         * Indica si esta venta permite ajustar el precio personalizado por método de pago y cuotas.
+         *
+         * @returns {Boolean}
+         */
+        permite_ajustes_en_precio_personalizado() {
+            return permitir_ajustes_en_precio_personalizado(this.$store.state.vender, this.owner)
+        },
+        /**
+         * Indica si esta venta pone los ajustes generales en precios por tener un precio personalizado.
+         *
+         * @returns {Boolean}
+         */
+        ajustes_directos_por_precio_personalizado() {
+            return ajustes_directos_por_precio_personalizado(this.$store.state.vender, this.owner)
         },
     },
     methods: {
@@ -858,6 +880,9 @@ export default {
             */
             let price_desde_pivot = false
 
+            // Los ajustes de cobro de un precio manual nuevo se redondean como su pivot persistido.
+            let pago_ajusto_precio_personalizado = false
+
             // Array de descripción del proceso de cálculo del precio para este item
             let item_des = []
 
@@ -1028,8 +1053,30 @@ export default {
                     El descuento de venta tampoco se saltea: con la opcion apagada se le resta al pie, asi
                     que con la opcion prendida va adentro (la opcion decide DONDE, nunca SI).
                 */
+                // La reapertura hidrata el pivot; este campo sólo existe si se escribió un precio nuevo.
+                let admite_ajustes_de_pago = permitir_ajustes_en_precio_personalizado(estado_cotizacion, this.owner)
+                if (admite_ajustes_de_pago) {
+                    // El método se aplica antes de los ajustes generales, igual que en el catálogo.
+                    let precio_sin_ajuste_del_metodo = price
+                    price = this.aplicar_descuento_metodo_de_pago(item, price)
+                    if (Number(price) !== Number(precio_sin_ajuste_del_metodo)) {
+                        pago_ajusto_precio_personalizado = true
+                        item_des.push('Ajuste por método de pago: ' + this.price(precio_sin_ajuste_del_metodo) + ' -> ' + this.price(price))
+                    }
+                }
+
                 price = descontar(price)
                 price = recargar(price)
+
+                if (admite_ajustes_de_pago) {
+                    // Las cuotas actúan después de descuentos y recargos generales, y antes del IVA.
+                    let precio_sin_cuotas = price
+                    price = this.check_cuotas(item, price)
+                    if (Number(price) !== Number(precio_sin_cuotas)) {
+                        pago_ajusto_precio_personalizado = true
+                        item_des.push('Cuotas aplicadas: ' + this.price(precio_sin_cuotas) + ' -> ' + this.price(price))
+                    }
+                }
 
                 // Ajuste IVA sobre el precio personalizado
                 let price_before_iva = price
@@ -1376,6 +1423,10 @@ export default {
             } else {
                 item.price_vender_sin_descuentos = null
                 item.price_vender_original = null
+            }
+
+            if (pago_ajusto_precio_personalizado && !hubo_descuentos && !hubo_recargos) {
+                price = redondear_a_centavos(price)
             }
 
             // Precio final del item después de todas las transformaciones
@@ -1746,7 +1797,7 @@ export default {
         factor_recargos_de_venta(item) {
 
             if (
-                !this.$store.state.vender.aplicar_recargos_directo_a_items
+                !(this.$store.state.vender.aplicar_recargos_directo_a_items || this.ajustes_directos_por_precio_personalizado)
                 || !this.surcahges_models_vender.length
             ) {
                 return null
@@ -1788,7 +1839,12 @@ export default {
          */
         factor_descuentos_de_venta(item) {
 
-            let factor = factor_de_descuentos_de_venta(this.$store.state.vender, this.$store.state.discount.models)
+            // El cálculo por renglón y el total comparten la misma decisión.
+            let factor = factor_de_descuentos_de_venta(
+                this.$store.state.vender,
+                this.$store.state.discount.models,
+                this.ajustes_directos_por_precio_personalizado
+            )
 
             if (factor === null) {
                 return null
