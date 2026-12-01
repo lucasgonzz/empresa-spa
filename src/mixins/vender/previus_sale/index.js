@@ -1231,9 +1231,19 @@ export default {
 			}
 			return item.pivot.price_type_personalizado_id
 		},
+		/**
+		 * Valida el cobro de la edición. El selector nuevo permite cambiar entre cuenta corriente y contado.
+		 *
+		 * @returns {Boolean} Si la edición puede guardarse con la selección actual.
+		 */
 		checkear_metodos_de_pago_en_previus_sale() {
-			// Venta a cuenta corriente: no exige método de pago de contado
-			if (this.previus_sale.client_id && !this.previus_sale.omitir_en_cuenta_corriente) {
+			// En el modo nuevo importa lo que se va a guardar, incluso si se quitó el cliente.
+			const usa_selector_nuevo = this.$store.getters['vender/cuenta_corriente_habilitada_como_medio']
+			const venta_en_edicion = this.$store.state.vender
+			const queda_a_cuenta = usa_selector_nuevo
+				? venta_en_edicion.client && !Number(venta_en_edicion.omitir_en_cuenta_corriente)
+				: this.previus_sale.client_id && !this.previus_sale.omitir_en_cuenta_corriente
+			if (queda_a_cuenta) {
 				return true
 			}
 			// Método de pago único seleccionado

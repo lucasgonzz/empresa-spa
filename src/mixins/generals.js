@@ -15,6 +15,7 @@ import { factor_de_recargos, renglon_lleva_recargos_de_venta, precio_sin_recargo
 import {
     ajustes_directos_por_precio_personalizado,
     permitir_ajustes_en_precio_personalizado,
+    precio_unitario_con_cuotas,
     factor_de_descuentos_de_venta,
     descuentos_en_precios_efectivos as calcular_descuentos_en_precios_efectivos,
     renglon_lleva_descuentos_de_venta,
@@ -1071,7 +1072,7 @@ export default {
                 if (admite_ajustes_de_pago) {
                     // Las cuotas actúan después de descuentos y recargos generales, y antes del IVA.
                     let precio_sin_cuotas = price
-                    price = this.check_cuotas(item, price)
+                    price = this.ajustar_cuotas_en_precio_personalizado(price)
                     if (Number(price) !== Number(precio_sin_cuotas)) {
                         pago_ajusto_precio_personalizado = true
                         item_des.push('Cuotas aplicadas: ' + this.price(precio_sin_cuotas) + ' -> ' + this.price(price))
@@ -1928,6 +1929,21 @@ export default {
                 price = this.aplicar_monto_descuento(price, this.current_acount_payment_method_id)
             }
             return price
+        },
+        /**
+         * Cobra las cuotas del precio manual usando el cálculo unitario. El mixin del total
+         * tiene un método distinto con el mismo nombre que el cálculo histórico de cuotas.
+         *
+         * @param {Number|String} price Precio antes de las cuotas.
+         * @returns {Number|String}
+         */
+        ajustar_cuotas_en_precio_personalizado(price) {
+            // Sin tarjeta de crédito no corresponde ajustar este precio.
+            const payment_method_id = this.current_acount_payment_method_id
+            if (!payment_method_id || !this.es_credito(payment_method_id)) {
+                return price
+            }
+            return precio_unitario_con_cuotas(price, this.cuota_descuento, this.cuota_recargo)
         },
         check_cuotas(item, price) {
             if (this.current_acount_payment_method_id) {

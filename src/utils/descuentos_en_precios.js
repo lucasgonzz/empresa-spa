@@ -220,6 +220,24 @@ export function descuentos_en_precios_efectivos(vender_state, discount_models, a
 }
 
 /**
+ * Calcula el ajuste por cuotas sobre un precio unitario, con prioridad para el descuento.
+ * El llamador comprueba que el medio seleccionado corresponde a tarjeta de crédito.
+ *
+ * @param {Number|String} price Precio de un renglón antes de las cuotas.
+ * @param {Number|String|null} discount Porcentaje de descuento por cuotas.
+ * @param {Number|String|null} surcharge Porcentaje de recargo por cuotas.
+ * @returns {Number}
+ */
+export function precio_unitario_con_cuotas(price, discount, surcharge) {
+	// La base es el precio unitario y se mantiene independiente del monto total del cobro.
+	const base_price = Number(price)
+	if (discount) {
+		return base_price - base_price * Number(discount) / 100
+	}
+	return surcharge ? base_price + base_price * Number(surcharge) / 100 : base_price
+}
+
+/**
  * Indica si el negocio habilitó los ajustes en precios personalizados para la venta en curso.
  * El presupuesto mantiene su circuito de cobro y sus propios controles de ajuste.
  *

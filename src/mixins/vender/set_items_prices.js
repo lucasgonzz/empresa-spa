@@ -205,7 +205,7 @@ export default {
 				// Las cuotas actúan por encima de ambos ajustes generales, como en un renglón suelto.
 				let hubo_ajuste_de_pago = Number(precio_base) !== precio_original
 				if (aplicar_ajustes_de_pago) {
-					const precio_con_cuotas = this.check_cuotas(item, precio)
+					const precio_con_cuotas = this.ajustar_cuotas_en_precio_personalizado(precio)
 					if (precio_con_cuotas !== precio) {
 						precio = precio_con_cuotas
 						hubo_ajuste_de_pago = true
