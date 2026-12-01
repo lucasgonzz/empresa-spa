@@ -61,6 +61,24 @@
 			</small>
 		</b-form-group>
 
+		<!-- Regla de venta del comercio (misión agente-regla-de-venta): texto libre que el sistema
+		copia tal cual cuando el cliente pregunta cómo se vende (por unidad, por caja, mínimos).
+		Vacío = el agente lo sigue consultando con el dueño. -->
+		<b-form-group
+		v-show="section === 'conocimiento'"
+		label="Regla de venta">
+			<b-form-textarea
+			id="whatsapp-agent-sales-rule"
+			v-model="form.sales_rule"
+			rows="3"
+			max-rows="8"
+			maxlength="2000"
+			placeholder="Vinos y espumantes: por caja cerrada únicamente.&#10;El resto de los productos, por unidad."></b-form-textarea>
+			<small class="text-muted whatsapp-agent-config__hint">
+				Cuando un cliente pregunte cómo vendés (por unidad, por caja o bulto, mínimos de compra), el sistema copia este texto tal cual al final de la respuesta. Si lo dejás vacío, el agente lo sigue consultando con vos.
+			</small>
+		</b-form-group>
+
 		<!-- Objetivo de la conversación (misión objetivo-agente-whatsapp, 16/10/2026): lo que el
 		agente trata de lograr además de asesorar. Se guarda la CLAVE; el texto que lee el modelo lo
 		arma empresa-api con los datos reales del negocio, que son los que muestra el recuadro de
@@ -309,6 +327,9 @@ export default {
 				// Regla de envío escrita por el dueño (hasta 2000 caracteres, igual que la API).
 				// Vacío = sin regla: el agente no informa costos de envío.
 				shipping_rule: '',
+				// Regla de venta escrita por el dueño (hasta 2000 caracteres, igual que la API).
+				// Vacío = sin regla: el agente consulta con el dueño como hasta ahora.
+				sales_rule: '',
 				ai_enabled_default: true,
 				auto_send_sale_pdf: false,
 				ai_reply_delay_seconds: 0,
@@ -476,6 +497,8 @@ export default {
 				this.form.agent_skills = value.agent_skills || ''
 				// API vieja sin la columna: undefined/null equivalen a sin regla.
 				this.form.shipping_rule = value.shipping_rule || ''
+				// Igual que la de envío: API vieja sin la columna equivale a sin regla.
+				this.form.sales_rule = value.sales_rule || ''
 				// Si todavía no está seteado en backend (registro viejo), se respeta el default true/false.
 				this.form.ai_enabled_default = value.ai_enabled_default === undefined || value.ai_enabled_default === null
 					? true

@@ -110,6 +110,7 @@ export default __base_store({
 		 * @param {boolean} payload.ai_vision_enabled Si el agente interpreta las fotos que llegan.
 		 * @param {boolean} payload.chat_simulation_enabled Si se puede simular un mensaje del cliente desde la conversación.
 		 * @param {string} payload.shipping_rule Regla de envío del comercio (texto libre; vacío viaja como null).
+		 * @param {string} payload.sales_rule Regla de venta del comercio (texto libre; vacío viaja como null).
 		 * @param {string|null} payload.agent_objective Clave del objetivo (`visit_branch`, `buy_online`, `order_by_whatsapp`, `custom`) o null = sin objetivo.
 		 * @param {string} payload.agent_objective_detail Indicaciones libres del dueño para el objetivo (en `custom`, el objetivo mismo).
 		 * @returns {Promise}
@@ -123,6 +124,10 @@ export default __base_store({
 			// Regla de envío recortada; vacía viaja como null (sin regla). Igual que el objetivo,
 			// viaja SOLO desde acá y nunca desde `updateConnectionConfig`.
 			let shipping_rule = (payload.shipping_rule || '').trim()
+
+			// Regla de venta recortada; vacía viaja como null. Igual que la de envío, viaja SOLO
+			// desde acá y nunca desde `updateConnectionConfig`.
+			let sales_rule = (payload.sales_rule || '').trim()
 
 			return axios.put('/api/' + state.route_string, {
 				agent_personality: payload.agent_personality,
@@ -151,6 +156,7 @@ export default __base_store({
 				agent_objective: payload.agent_objective || null,
 				agent_objective_detail: objective_detail.length ? objective_detail : null,
 				shipping_rule: shipping_rule.length ? shipping_rule : null,
+				sales_rule: sales_rule.length ? sales_rule : null,
 			})
 				.then(res => {
 					// Refleja el modelo guardado (incluye los campos técnicos que ya tenía).
