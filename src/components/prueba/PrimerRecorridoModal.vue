@@ -278,6 +278,7 @@ export default {
 	max-height: calc(100vh - 7rem)
 	aspect-ratio: 16 / 9
 	background: #000
+	object-fit: contain
 
 .prueba-recorrido__capitulos
 	display: flex
@@ -304,4 +305,10 @@ export default {
 		&:focus-visible
 			outline: 2px solid #a2d6ff
 			outline-offset: 2px
+
+@media (max-width: 767.98px)
+	.prueba-recorrido__video
+		height: calc(100vh - 5.5rem)
+		height: calc(100dvh - 5.5rem)
+		max-height: none
 </style>
