@@ -49,6 +49,7 @@ import { env } from '@/runtime_config'
 /* Coincide con el máximo de tramos del endpoint. */
 const MAX_TRAMOS = 120
 const INTERVALO_GUARDADO = 12000
+const ALMACENES_COLA = ['localStorage', 'sessionStorage']
 
 export default {
 	name: 'PruebaPrimerRecorridoModal',
@@ -214,24 +215,35 @@ export default {
 		},
 		/** Recupera el último lote del equipo al volver a abrir la aplicación. */
 		leer_pendiente_local() {
-			try {
-				const datos = JSON.parse(window.localStorage.getItem(this.clave_guardado))
-				if (datos && Array.isArray(datos.tramos)) this.pendiente = datos
-			} catch (error) {
-				/* Puede estar deshabilitado el almacenamiento local. El envío periódico sigue disponible. */
-			}
+			ALMACENES_COLA.forEach(nombre => {
+				try {
+					const datos = JSON.parse(window[nombre].getItem(this.clave_guardado))
+					if (!datos || !Array.isArray(datos.tramos)) return
+					const anterior = this.pendiente
+					const reciente = anterior && anterior.observado_en_ms > datos.observado_en_ms ? anterior : datos
+					this.pendiente = Object.assign({}, reciente, {
+						tramos: fusionar_tramos((anterior ? anterior.tramos : []).concat(datos.tramos)),
+					})
+				} catch (error) {
+					/* El navegador puede deshabilitar alguno de los dos almacenes. */
+				}
+			})
 		},
 		/** Persiste solo lotes pendientes de la cuenta actual hasta confirmar su recepción. */
 		persistir_pendiente_local() {
-			try {
-				if (this.pendiente) {
-					window.localStorage.setItem(this.clave_guardado, JSON.stringify(this.pendiente))
-				} else {
-					window.localStorage.removeItem(this.clave_guardado)
+			/* El almacén local permite cerrar la pestaña. El de la pestaña sobrevive al borrado del almacén
+			 * local al cerrar sesión, por si el último guardado quedó sin confirmar. */
+			ALMACENES_COLA.forEach(nombre => {
+				try {
+					if (this.pendiente) {
+						window[nombre].setItem(this.clave_guardado, JSON.stringify(this.pendiente))
+					} else {
+						window[nombre].removeItem(this.clave_guardado)
+					}
+				} catch (error) {
+					/* Si el navegador no admite guardado local, el lote sigue pendiente en memoria. */
 				}
-			} catch (error) {
-				/* Si el navegador no admite guardado local, el lote sigue pendiente en memoria. */
-			}
+			})
 		},
 	},
 }

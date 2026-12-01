@@ -35,26 +35,6 @@ export function clave_del_recorrido(user) {
 	return recorrido ? user.id + ':' + recorrido.video_id : null
 }
 
-/** Lee si esta pestaña ya mostró la invitación durante la sesión actual. */
-export function invitacion_pospuesta(clave) {
-	try {
-		return window.sessionStorage.getItem('prueba:invitacion:' + clave) === '1'
-	} catch (error) {
-		return false
-	}
-}
-
-/** Retiene el cierre tras una recarga y lo elimina cuando termina la sesión. */
-export function registrar_invitacion_pospuesta(clave, pospuesta) {
-	try {
-		const llave = 'prueba:invitacion:' + clave
-		if (pospuesta) window.sessionStorage.setItem(llave, '1')
-		else window.sessionStorage.removeItem(llave)
-	} catch (error) {
-		/* El estado en memoria mantiene el comportamiento al navegar dentro de la SPA. */
-	}
-}
-
 /** Identifica el hilo de bienvenida, incluso después de que Soporte lo haya cerrado. */
 export function ticket_del_recorrido(tickets) {
 	const disponibles = (tickets || []).filter(ticket => ticket && ticket.id != null)

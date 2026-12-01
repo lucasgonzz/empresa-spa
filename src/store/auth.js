@@ -3,7 +3,7 @@ import { env } from '@/runtime_config'
 import { set_canales_en_vivo } from '@/utils/canales_en_vivo'
 import { leer_sesion, es_falta_de_conexion } from '@/offline/sesion_sin_conexion'
 import { es_respuesta_de_bloqueo } from '@/utils/sistema_bloqueado'
-import { clave_del_recorrido, registrar_invitacion_pospuesta } from '@/components/prueba/primer-recorrido'
+import { recorrido_del_dueno } from '@/components/prueba/primer-recorrido'
 import Vue from 'vue'
 axios.defaults.withCredentials = true
 
@@ -187,8 +187,6 @@ export default {
 				window.localStorage.setItem('user_id', user.id)
 			}
 			if (!user) {
-				const clave_recorrido = clave_del_recorrido(state.user)
-				if (clave_recorrido) registrar_invitacion_pospuesta(clave_recorrido, false)
 				window.localStorage.clear()
 				/*
 					Sin usuario no hay sesión restaurada (misión ingreso-sin-internet): si se cerró
@@ -523,7 +521,7 @@ export default {
 					console.log(err)
 				})
 				.then(() => {
-					if (state && clave_del_recorrido(state.user)) {
+					if (state && recorrido_del_dueno(state.user)) {
 						return dispatch('prueba/guardar_recorrido_antes_de_salir', null, { root: true })
 					}
 				})

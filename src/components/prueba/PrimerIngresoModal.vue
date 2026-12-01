@@ -113,7 +113,6 @@ import prueba from '@/mixins/prueba'
 import PrimerRecorridoModal from '@/components/prueba/PrimerRecorridoModal'
 import {
 	recorrido_del_dueno, invitar_al_recorrido, posicion_para_retomar, tiempo_visible, clave_del_recorrido,
-	invitacion_pospuesta, registrar_invitacion_pospuesta,
 } from '@/components/prueba/primer-recorrido'
 
 export default {
@@ -175,7 +174,7 @@ export default {
 		debe_mostrarse() {
 			const ruta = this.$route && this.$route.name
 			if (ruta === 'login' || ruta === 'pruebaTerminada') return false
-			if (this.recorrido) return invitar_al_recorrido(this.recorrido, this.recorrido_pospuesto || invitacion_pospuesta(this.clave_recorrido))
+			if (this.recorrido) return invitar_al_recorrido(this.recorrido, this.recorrido_pospuesto)
 			return this.prueba_con_semilla && !this.prueba_del_usuario.modal_visto && !this.llego_por_un_link_de_importacion
 		},
 		/**
@@ -228,7 +227,6 @@ export default {
 			if (!this.recorrido) return this.marcar_visto()
 
 			this.recorrido_pospuesto = true
-			registrar_invitacion_pospuesta(this.clave_recorrido, true)
 			if (this.abrir_reproductor_al_cerrar) {
 				this.abrir_reproductor_al_cerrar = false
 				this.$bvModal.show('prueba-primer-recorrido')

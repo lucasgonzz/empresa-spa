@@ -35,6 +35,26 @@ test('la tarjeta identifica el hilo de la prueba aunque esté cerrado y otro ten
 	assert.equal(ticket_del_recorrido([hilo, reutilizado]), reutilizado, 'preferir el hilo compartido que marcó Soporte')
 })
 
+test('Soporte conserva el acceso en el hilo marcado incluso si el video ya se vio completo', () => {
+	const componente = cargar('components/asistente-ia/Soporte.vue', {
+		'@/common-vue/components/support-chat/Conversation': {},
+		'@/common-vue/components/support-chat/MessageInput': {},
+		'@/components/asistente-ia/Icono': {},
+		'@/components/asistente-ia/traspaso': {},
+	}).default
+	const ticket = { id: 12, name: 'Consultas del comercio', status: 'open', origen: 'whatsapp', primer_recorrido: true }
+	const vm = {
+		recorrido: { ...recorrido, completo: true },
+		tickets: [ticket, { id: 28, status: 'open', origen: 'erp' }],
+		seleccionado_id: 12,
+	}
+	assert.equal(componente.computed.mostrar_recorrido.call(vm), true)
+	assert.equal(componente.computed.texto_recorrido.call(vm), 'Volver a ver el primer recorrido')
+	assert.equal(componente.computed.ticket_abierto.call(vm), ticket)
+	vm.seleccionado_id = 28
+	assert.equal(componente.computed.mostrar_recorrido.call(vm), false)
+})
+
 test('los 12 capítulos tienen los tiempos originales y los saltos no cuentan como reproducción', () => {
 	const { CAPITULOS, tramos_reproducidos, fusionar_tramos, restar_tramos } = cargar('components/prueba/primer-recorrido.js')
 	assert.deepEqual(CAPITULOS.map(capitulo => capitulo.ms), [
@@ -110,24 +130,34 @@ test('la invitación abre el mismo reproductor que la tarjeta y deja de mostrar 
 	assert.equal(modal.computed.debe_mostrarse.call(Object.assign({}, vm, modal.data())), true, 'nueva sesión')
 })
 
-test('posponer persiste al recargar la pestaña y el cierre de sesión deja volver a mostrar la invitación', () => {
-	const { clave_del_recorrido, invitacion_pospuesta, registrar_invitacion_pospuesta } = cargar('components/prueba/primer-recorrido.js')
+test('un avance pendiente sobrevive al vaciado de localStorage al salir y se recupera para el mismo dueño', () => {
+	const modal = cargar('components/prueba/PrimerRecorridoModal.vue').default
 	const previo = global.window
-	const datos = new Map()
-	global.window = {
-		sessionStorage: {
+	const almacenamiento = () => {
+		const datos = new Map()
+		return {
 			getItem: clave => datos.get(clave),
 			setItem: (clave, valor) => datos.set(clave, valor),
 			removeItem: clave => datos.delete(clave),
-		},
+			clear: () => datos.clear(),
+		}
+	}
+	global.window = {
+		localStorage: almacenamiento(),
+		sessionStorage: almacenamiento(),
 	}
 	try {
-		const clave = clave_del_recorrido(dueno)
-		registrar_invitacion_pospuesta(clave, true)
-		assert.equal(invitacion_pospuesta(clave), true)
-		assert.equal(invitacion_pospuesta(clave_del_recorrido({ ...dueno, id: 3 })), false)
-		registrar_invitacion_pospuesta(clave, false)
-		assert.equal(invitacion_pospuesta(clave), false)
+		const pendiente = { posicion_ms: 60000, observado_en_ms: 100, tramos: [[0, 60000]] }
+		const vm = Object.assign(modal.data(), modal.methods, { pendiente, clave_guardado: 'instancia:2:video' })
+		vm.persistir_pendiente_local()
+		window.localStorage.clear()
+		vm.pendiente = null
+		vm.leer_pendiente_local()
+		assert.deepEqual(vm.pendiente, pendiente)
+		vm.pendiente = null
+		vm.clave_guardado = 'instancia:3:video'
+		vm.leer_pendiente_local()
+		assert.equal(vm.pendiente, null)
 	} finally {
 		if (previo === undefined) delete global.window
 		else global.window = previo

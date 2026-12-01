@@ -110,6 +110,10 @@ export default {
 		/** Usa el punto confirmado también cuando se vuelve después de saltar hasta el final. */
 		posicion_recorrido() { return posicion_para_retomar(this.recorrido) },
 		ticket_abierto() {
+			/* En la prueba, «Continuar conversación» vuelve al mismo hilo que usa Martín por WhatsApp. */
+			const bienvenida = this.recorrido && ticket_del_recorrido(this.tickets)
+			if (bienvenida && bienvenida.status === 'open') return bienvenida
+
 			return this.tickets.reduce((abierto, ticket) => {
 				if (ticket.status === 'open' && ticket.origen !== 'whatsapp' && (!abierto || ticket.id > abierto.id)) return ticket
 				return abierto
