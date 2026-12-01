@@ -53,6 +53,17 @@
 			:new_ticket_label="ticket_abierto ? 'Continuar conversación' : undefined"
 			@retry-message="reintentar"
 			@start-new-ticket="iniciar_consulta"></conversation>
+			<button
+			v-if="mostrar_recorrido"
+			v-b-modal.prueba-primer-recorrido
+			type="button"
+			class="agentes-soporte__recorrido">
+				<i class="bi bi-play-circle-fill" aria-hidden="true"></i>
+				<span>
+					<strong>{{ texto_recorrido }}</strong>
+					<small v-if="recorrido.posicion_ms > 0 && !recorrido.completo">Retomá desde {{ tiempo_visible(posicion_recorrido) }}</small>
+				</span>
+			</button>
 			<message-input ref="compositor" en_agentes :can_send="puede_enviar" :clave_borrador="clave_borrador" :preparar_envio="preparar_envio" @send="enviar"></message-input>
 		</div>
 	</div>
@@ -64,6 +75,7 @@ import MessageInput from '@/common-vue/components/support-chat/MessageInput'
 import Icono from '@/components/asistente-ia/Icono'
 import { confirmar_traspaso } from '@/components/asistente-ia/traspaso'
 import { abre_sola_la_conversacion, conversacion_de_la_prueba } from '@/components/asistente-ia/prueba_en_soporte'
+import { recorrido_del_dueno, ticket_del_recorrido, posicion_para_retomar, tiempo_visible } from '@/components/prueba/primer-recorrido'
 
 export default {
 	components: { Conversation, MessageInput, Icono },
@@ -83,6 +95,20 @@ export default {
 		seleccionado_id() { return this.$store.state.support_message.active_ticket_id },
 		clave_borrador() { return this.seleccionado_id == null ? 'nuevo' : 'ticket:' + this.seleccionado_id },
 		seleccionado() { return this.tickets.find(ticket => ticket.id == this.seleccionado_id) },
+		/** Datos compartidos con la invitación y el reproductor del ingreso. */
+		recorrido() { return recorrido_del_dueno(this.$store.state.auth.user) },
+		/** El acceso queda en el hilo de bienvenida, aunque esté cerrado o ya se haya completado el video. */
+		mostrar_recorrido() {
+			const ticket = this.recorrido && ticket_del_recorrido(this.tickets)
+			return Boolean(ticket && ticket.id == this.seleccionado_id)
+		},
+		/** Relaciona la acción con el estado guardado sin ocultar el acceso para volver a verla. */
+		texto_recorrido() {
+			if (this.recorrido.completo) return 'Volver a ver el primer recorrido'
+			return this.recorrido.posicion_ms > 0 ? 'Continuar el primer recorrido' : 'Ver el primer recorrido'
+		},
+		/** Usa el punto confirmado también cuando se vuelve después de saltar hasta el final. */
+		posicion_recorrido() { return posicion_para_retomar(this.recorrido) },
 		ticket_abierto() {
 			return this.tickets.reduce((abierto, ticket) => {
 				if (ticket.status === 'open' && ticket.origen !== 'whatsapp' && (!abierto || ticket.id > abierto.id)) return ticket
@@ -108,6 +134,7 @@ export default {
 		tickets() { this.abrir_conversacion_de_la_prueba() },
 	},
 	methods: {
+		tiempo_visible,
 		/**
 		 * Con la prueba gratuita vigente, Soporte no arranca en la pantalla vacía: abre sola la conversación
 		 * de la prueba, donde están la bienvenida y los videos (misión prueba-e2e-campana-imperio,
@@ -130,7 +157,8 @@ export default {
 			const ocupada = this.seleccionado_id != null || this.messages.length > 0 || this.enviando || this.messages_loading
 				|| Boolean(compositor && compositor.tiene_borrador_en_curso)
 				|| Boolean(typeof document !== 'undefined' && document.querySelector('.driver-popover.tour-soporte'))
-			const ticket = ocupada ? null : conversacion_de_la_prueba(this.tickets)
+			const preferido = this.recorrido && ticket_del_recorrido(this.tickets)
+			const ticket = ocupada ? null : preferido || conversacion_de_la_prueba(this.tickets)
 			if (!ocupada && !ticket) return
 			this.prueba_resuelta = true
 			if (ticket) this.seleccionar(ticket.id)
@@ -230,6 +258,29 @@ export default {
 			margin: 12px 0 6px
 		p
 			font-size: .85rem
+			color: var(--ia-texto-2)
+	&__recorrido
+		display: flex
+		flex-shrink: 0
+		align-items: center
+		gap: .65rem
+		align-self: center
+		width: calc(100% - 1.5rem)
+		max-width: 50.5rem
+		padding: .6rem .75rem
+		margin: 0 .75rem .5rem
+		border: 1px solid var(--ia-borde)
+		border-radius: 10px
+		background: var(--ia-bg-activo)
+		color: var(--ia-texto)
+		text-align: left
+		&:hover, &:focus-visible
+			border-color: currentColor
+		i
+			font-size: 1.3rem
+		strong, small
+			display: block
+		small
 			color: var(--ia-texto-2)
 	.support-conversation
 		min-height: 0

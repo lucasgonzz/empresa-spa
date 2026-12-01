@@ -31,6 +31,8 @@ test('la tarjeta identifica el hilo de la prueba aunque esté cerrado y otro ten
 	const otro = { id: 28, name: 'Consulta por stock', status: 'open', unread_messages_count: 4 }
 	assert.equal(ticket_del_recorrido([otro, hilo]), hilo)
 	assert.equal(ticket_del_recorrido([otro]), null)
+	const reutilizado = { ...otro, primer_recorrido: true }
+	assert.equal(ticket_del_recorrido([hilo, reutilizado]), reutilizado, 'preferir el hilo compartido que marcó Soporte')
 })
 
 test('los 12 capítulos tienen los tiempos originales y los saltos no cuentan como reproducción', () => {
@@ -45,4 +47,89 @@ test('los 12 capítulos tienen los tiempos originales y los saltos no cuentan co
 	assert.deepEqual(restar_tramos([[0, 60000], [1800000, 1840000]], [[0, 40000], [1810000, 1820000]]), [
 		[40000, 60000], [1800000, 1810000], [1820000, 1840000],
 	])
+})
+
+test('el punto de reanudación prioriza el avance observado más reciente y los capítulos omitidos al final', () => {
+	const { DURACION_MS, posicion_para_retomar } = cargar('components/prueba/primer-recorrido.js')
+	const sin_terminar = { ...recorrido, posicion_ms: DURACION_MS, observado_en_ms: 100, reanudar_ms: 60000 }
+	assert.equal(posicion_para_retomar(sin_terminar), 60000)
+	assert.equal(posicion_para_retomar(sin_terminar, { posicion_ms: 20000, observado_en_ms: 10 }), 60000)
+	assert.equal(posicion_para_retomar(sin_terminar, { posicion_ms: 20000, observado_en_ms: 110 }), 20000)
+	assert.equal(posicion_para_retomar({ ...sin_terminar, completo: true }), 0)
+})
+
+test('el reproductor reintenta los tramos de un envío fallido sin contar el salto como visto', () => {
+	const modal = cargar('components/prueba/PrimerRecorridoModal.vue').default
+	const rangos = [[0, 60]]
+	const llamadas = []
+	const vm = Object.assign(modal.data(), modal.methods, {
+		recorrido,
+		ultima_posicion: 0,
+		$refs: { video: {
+			currentTime: 1800,
+			played: { get length() { return rangos.length }, start: i => rangos[i][0], end: i => rangos[i][1] },
+		} },
+		$emit() {},
+		$api: { post(url, cuerpo) {
+			llamadas.push({ url, cuerpo })
+			return llamadas.length === 1
+				? Promise.reject(new Error('Conexión interrumpida'))
+				: Promise.resolve({ data: { primer_recorrido: { ...recorrido, posicion_ms: cuerpo.posicion_ms } } })
+		} },
+	})
+	return vm.guardar().then(() => {
+		assert.deepEqual(vm.pendiente.tramos, [[0, 60000]])
+		assert.equal(llamadas[0].url, 'prueba/primer-recorrido/progreso')
+		assert.equal(llamadas[0].cuerpo.posicion_ms, 1800000)
+		rangos.push([1800, 1840])
+		vm.$refs.video.currentTime = 1840
+		return vm.guardar()
+	}).then(() => {
+		assert.deepEqual(llamadas[1].cuerpo.tramos, [[0, 60000], [1800000, 1840000]])
+		assert.equal(vm.pendiente, null)
+		assert.equal(vm.guardar(), undefined)
+		assert.equal(llamadas.length, 2)
+	})
+})
+
+test('la invitación abre el mismo reproductor que la tarjeta y deja de mostrar el video al posponer en esta sesión', () => {
+	const modal = cargar('components/prueba/PrimerIngresoModal.vue', { '@/mixins/prueba': {} }).default
+	const llamadas = []
+	const vm = Object.assign(modal.data(), modal.methods, {
+		recorrido,
+		$bvModal: {
+			hide: id => llamadas.push(['cerrar', id]),
+			show: id => llamadas.push(['abrir', id]),
+		},
+	})
+	assert.equal(modal.computed.debe_mostrarse.call(vm), true)
+	vm.abrir_recorrido()
+	vm.al_ocultar_invitacion()
+	assert.deepEqual(llamadas, [['cerrar', 'prueba-primer-ingreso'], ['abrir', 'prueba-primer-recorrido']])
+	assert.equal(modal.computed.debe_mostrarse.call(vm), false)
+	assert.equal(modal.computed.debe_mostrarse.call(Object.assign({}, vm, modal.data())), true, 'nueva sesión')
+})
+
+test('posponer persiste al recargar la pestaña y el cierre de sesión deja volver a mostrar la invitación', () => {
+	const { clave_del_recorrido, invitacion_pospuesta, registrar_invitacion_pospuesta } = cargar('components/prueba/primer-recorrido.js')
+	const previo = global.window
+	const datos = new Map()
+	global.window = {
+		sessionStorage: {
+			getItem: clave => datos.get(clave),
+			setItem: (clave, valor) => datos.set(clave, valor),
+			removeItem: clave => datos.delete(clave),
+		},
+	}
+	try {
+		const clave = clave_del_recorrido(dueno)
+		registrar_invitacion_pospuesta(clave, true)
+		assert.equal(invitacion_pospuesta(clave), true)
+		assert.equal(invitacion_pospuesta(clave_del_recorrido({ ...dueno, id: 3 })), false)
+		registrar_invitacion_pospuesta(clave, false)
+		assert.equal(invitacion_pospuesta(clave), false)
+	} finally {
+		if (previo === undefined) delete global.window
+		else global.window = previo
+	}
 })
