@@ -7,6 +7,7 @@
 	-->
 	<b-input-group
 	class="cont-payment-methods"
+	:class="{ 'cont-payment-methods--account-mode': show_account_option }"
 	data-tour="vender.selector_metodo_pago"
 	prepend="Mét. pago">
 		
@@ -15,9 +16,12 @@
 		:disabled="disabled"
 		data-testid="venta-metodo-pago"
 		id="vender_payment_method_id"
-		v-model="current_acount_payment_method_id"
+		v-model="selected_payment_option"
 		:select-size="payment_method_select_expanded ? expanded_select_size : 0"
-		:class="{ 'cont-payment-methods__select--expanded': payment_method_select_expanded }"
+		:class="{
+			'cont-payment-methods__select--expanded': payment_method_select_expanded,
+			'cont-payment-methods__select--account': paying_to_account,
+		}"
 		@change="on_payment_method_change"
 		@blur="on_payment_method_blur"
 		@keydown.native="on_payment_method_keydown"
@@ -33,7 +37,7 @@
 				de cobrar.
 			-->
 			<b-button
-			:disabled="disabled"
+			:disabled="disabled || paying_to_account"
 			variant="success"
 			data-testid="venta-btn-metodos-pago"
 			id="btn_set_payment_methods"
@@ -121,9 +125,14 @@
 import select_payment_methods from '@/mixins/vender/select_payment_methods'
 /* Estado (y boton manual) de la recuperacion de este catalogo si su pedido del arranque fallo. */
 import payment_methods_recovery from '@/mixins/vender/payment_methods_recovery'
+import omitir_en_cuenta_corriente from '@/mixins/vender/omitir_en_cuenta_corriente'
+import { cobrado_del_debito_de_la_venta, venta_es_a_cuenta_corriente } from '@/mixins/vender/previus_sale/aviso_cambio_de_cuenta'
 import { aviso_venta_a_cuenta_corriente } from '@/utils/aviso_cuenta_corriente'
+/* La opción virtual sólo existe en este selector, nunca en Vuex ni en el catálogo. */
+const ACCOUNT_PAYMENT_OPTION = '__cuenta_corriente__'
+
 export default {
-	mixins: [select_payment_methods, payment_methods_recovery],
+	mixins: [select_payment_methods, payment_methods_recovery, omitir_en_cuenta_corriente],
 	components: {
 		TotalInfo: () => import('@/components/vender/components/remito/header-2/payment-method-afip-information/total-info/Index'),
 		Cuotas: () => import('@/components/vender/components/remito/header-2/payment-method-afip-information/Cuotas'),
@@ -160,11 +169,44 @@ export default {
 				this.$store.commit('vender/setCurrentAcountPaymentMethodId', value)
 			},
 		},
+		/**
+		 * Expone el medio virtual al selector y conserva en Vuex sólo IDs de medios reales.
+		 */
+		selected_payment_option: {
+			get() {
+				return this.paying_to_account ? ACCOUNT_PAYMENT_OPTION : this.current_acount_payment_method_id
+			},
+			set(value) {
+				if (this.show_account_option) {
+					if (this.disabled) {
+						return
+					}
+					if (value === ACCOUNT_PAYMENT_OPTION) {
+						this.elegir_cuenta_corriente_como_medio()
+						return
+					}
+					this.$store.commit('vender/set_omitir_en_cuenta_corriente', 1)
+				}
+				this.current_acount_payment_method_id = value
+			},
+		},
+		/** El medio virtual aparece sólo en Vender, con la preferencia y el cliente elegidos. */
+		show_account_option() {
+			return this.$store.getters['vender/mostrar_cuenta_corriente_como_medio']
+		},
+		/** Cuenta corriente es una elección exclusiva de la venta. */
+		paying_to_account() {
+			return this.$store.getters['vender/cuenta_corriente_elegida']
+		},
 		options() {
 			let options = [{
 				text: 'Seleccione metodo de pago',
 				value: 0,
 			}]
+
+			if (this.show_account_option) {
+				options.unshift({ text: 'Cuenta corriente', value: ACCOUNT_PAYMENT_OPTION })
+			}
 
 			/*
 				🔴 LA RETENCION NO SE OFRECE EN UNA VENTA, Y ESTE FILTRO VA ACA ADEMAS DE EN
@@ -222,6 +264,19 @@ export default {
 			if (this.en_modo_presupuesto) {
 				return true
 			}
+			if (this.show_account_option) {
+				if (this.$store.getters['vender/cobro_qr_en_curso_o_vinculado']) {
+					return true
+				}
+
+				// Una deuda editada no se convierte a contado si ya tuvo cobros o requeriría una caja.
+				const saved_sale = this.previus_sale
+				const caja_catalog = this.$store.state.caja
+				return venta_es_a_cuenta_corriente(saved_sale) && (
+					cobrado_del_debito_de_la_venta(saved_sale.current_acount) > 0
+					|| Boolean(caja_catalog && caja_catalog.models.length)
+				)
+			}
 			if (
 				this.client 
 				&& (
@@ -243,6 +298,18 @@ export default {
 		aviso_cuenta_corriente() {
 			if (!this.client || this.omitir_en_cuenta_corriente || this.en_modo_presupuesto || this.budget) {
 				return null
+			}
+			if (this.paying_to_account) {
+				// La deuda sigue la política de verificación y facturación del negocio.
+				const sale = this.$store.state.vender
+				if (sale.to_check && !sale.checked) {
+					return 'La venta entrará a la cuenta corriente cuando esté verificada.'
+				}
+				if (typeof this.hasExtencion == 'function'
+					&& this.hasExtencion('guardad_cuenta_corriente_despues_de_facturar')
+					&& !this.client.pasar_ventas_a_la_cuenta_corriente_sin_esperar_a_facturar) {
+					return 'La venta entrará a la cuenta corriente cuando se facture.'
+				}
 			}
 			return aviso_venta_a_cuenta_corriente(this.client)
 		},
@@ -409,6 +476,10 @@ export default {
 		 */
 		on_payment_method_change() {
 			this.collapse_payment_method_select()
+			if (this.paying_to_account) {
+				this.setTotal()
+				return
+			}
 			this.set_payment_methods_null()
 		},
 
@@ -418,6 +489,9 @@ export default {
 		 * @returns {Array}
 		 */
 		get_payment_method_models() {
+			if (this.show_account_option) {
+				return this.options.filter(option => option.value !== ACCOUNT_PAYMENT_OPTION && option.value !== 0)
+			}
 			return this.$store.state.current_acount_payment_method.models || []
 		},
 
@@ -434,6 +508,11 @@ export default {
 				return
 			}
 
+			if (this.show_account_option) {
+				this.selected_payment_option = payment_method.value
+				this.on_payment_method_change()
+				return
+			}
 			this.$store.commit('vender/setCurrentAcountPaymentMethodId', payment_method.id)
 			this.set_payment_methods_null()
 			this.collapse_payment_method_select()
@@ -464,6 +543,14 @@ export default {
 			const key = event.key
 
 			if (!/^[0-9]$/.test(key)) {
+				return
+			}
+
+			// El 0 elige cuenta corriente sin renumerar los atajos de contado.
+			if (key === '0' && !this.payment_method_number_buffer && this.show_account_option) {
+				event.preventDefault()
+				this.selected_payment_option = ACCOUNT_PAYMENT_OPTION
+				this.on_payment_method_change()
 				return
 			}
 
@@ -503,6 +590,10 @@ export default {
 
 		set_payment_methods() {
 
+			// El reparto sólo cobra la venta cuando se eligió un medio de contado.
+			if (this.paying_to_account) {
+				return
+			}
 			if (this.sobrante_a_repartir != 0) {
 
 				this.$store.commit('vender/setCurrentAcountPaymentMethodId', 0)
@@ -578,6 +669,38 @@ export default {
 
 		button
 			border-radius: 0 5px 5px 0 !important
+
+/* El selector supera el peso de .custom-select de Bootstrap, con negrita sólo en Cuenta corriente. */
+select#vender_payment_method_id
+	&.cont-payment-methods__select--account,
+	option[value="__cuenta_corriente__"]
+		font-weight: 700
+
+	option:not([value="__cuenta_corriente__"])
+		font-weight: 400
+
+/* En tablet la etiqueta queda arriba para darle todo el ancho al selector y al reparto. */
+@media (min-width: 768px) and (max-width: 1024px)
+	.cont-payment-methods.cont-payment-methods--account-mode
+		flex-wrap: wrap
+
+		> .input-group-prepend
+			flex: 0 0 100%
+			margin-right: 0
+
+			> .input-group-text
+				flex: 1
+				border-radius: 0.25rem 0.25rem 0 0
+
+		> select#vender_payment_method_id
+			border-top-left-radius: 0
+			border-bottom-left-radius: 0.25rem
+
+	select#vender_payment_method_id.cont-payment-methods__select--account
+		font-size: 0.75rem
+		padding-inline-start: 0.375rem
+		padding-inline-end: 1.125rem
+		background-position: right 0.375rem center
 
 /* Prompt 266 (Fase 2, Capa 3): precio equivalente del metodo de pago elegido cuando el flag precio_base_incluye_tarjeta esta activo */
 .precio-metodo-pago-seleccionado

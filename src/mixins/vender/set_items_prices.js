@@ -1,4 +1,5 @@
 import { redondear_a_centavos } from '@/utils/recargos_en_precios'
+import { permitir_ajustes_en_precio_personalizado } from '@/utils/descuentos_en_precios'
 export default {
 	computed: {
 		vender_items() {
@@ -125,6 +126,9 @@ export default {
 
 			let calculated_price_vender = 0
 
+			// Las subfilas de catálogo, balanza o comprobante ya traen su importe.
+			const admite_ajustes_de_pago = permitir_ajustes_en_precio_personalizado(this.$store.state.vender, this.owner)
+
 			item.varios_precios.forEach(otro_precio => {
 
 				let amount = 1
@@ -167,7 +171,13 @@ export default {
 					capa de abajo) y despues los recargos (la de arriba), o tal cual si no hay factor.
 					Con recargos solos la cuenta es la de siempre: original × fr.
 				*/
-				let precio = precio_original
+				// El precio ingresado sigue siendo la base editable. Los ajustes viven en el importe final.
+				const aplicar_ajustes_de_pago = admite_ajustes_de_pago
+					&& otro_precio.es_precio_personalizado && !otro_precio.desde_comprobante_guardado
+				const precio_base = aplicar_ajustes_de_pago
+					? this.aplicar_descuento_metodo_de_pago(item, precio_original)
+					: precio_original
+				let precio = precio_base
 
 				if (factor_descuentos !== null) {
 					precio = precio * factor_descuentos
@@ -187,10 +197,26 @@ export default {
 				let base_sin_recargos = null
 
 				if (factor_de_la_fila !== null) {
-					base_sin_recargos = factor_descuentos === null ? precio_original : precio_original * factor_descuentos
+					base_sin_recargos = factor_descuentos === null ? precio_base : precio_base * factor_descuentos
 				}
 
-				let base_sin_descuentos = factor_descuentos === null ? null : precio_original
+				let base_sin_descuentos = factor_descuentos === null ? null : precio_base
+
+				// Las cuotas actúan por encima de ambos ajustes generales, como en un renglón suelto.
+				let hubo_ajuste_de_pago = Number(precio_base) !== precio_original
+				if (aplicar_ajustes_de_pago) {
+					const precio_con_cuotas = this.ajustar_cuotas_en_precio_personalizado(precio)
+					if (precio_con_cuotas !== precio) {
+						precio = precio_con_cuotas
+						hubo_ajuste_de_pago = true
+						if (factor_de_la_fila !== null) {
+							base_sin_recargos = precio / factor_de_la_fila
+						}
+						if (factor_descuentos !== null) {
+							base_sin_descuentos = precio / (factor_descuentos * (factor_de_la_fila === null ? 1 : factor_de_la_fila))
+						}
+					}
+				}
 
 				/*
 					🔴 IVA DE LA FILA QUE VIENE DEL COMPROBANTE GUARDADO (mision
@@ -241,7 +267,7 @@ export default {
 					redondea a centavos si hubo CUALQUIERA de los dos factores, por lo mismo que en
 					getPriceVender(): la API guarda cada renglon con 2 decimales.
 				*/
-				if (factor_de_la_fila === null && factor_descuentos === null) {
+				if (factor_de_la_fila === null && factor_descuentos === null && !hubo_ajuste_de_pago) {
 					otro_precio.price_vender_con_recargos = precio
 				} else {
 					otro_precio.price_vender_con_recargos = redondear_a_centavos(precio)

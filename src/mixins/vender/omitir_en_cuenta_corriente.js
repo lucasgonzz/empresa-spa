@@ -8,6 +8,29 @@ export default {
     },
 	methods: {
         /**
+         * Elige cuenta corriente y limpia todo estado de cobro de la venta.
+         * El caller recalcula el total cuando termina de cambiar el cliente o el medio.
+         */
+        elegir_cuenta_corriente_como_medio() {
+            this.$store.commit('vender/set_omitir_en_cuenta_corriente', 0)
+            this.$store.commit('vender/setCurrentAcountPaymentMethodId', 0)
+            this.$store.commit('vender/setSelectedPaymentMethods', [])
+            this.$store.commit('vender/set_payment_method_discount_percentage', null)
+            this.$store.commit('vender/set_payment_method_discount_amount', null)
+            this.$store.commit('vender/set_modal_payment_methods', [])
+            this.$store.commit('vender/current_acount_payment_methods/set_payment_methods', [])
+            this.$store.commit('vender/current_acount_payment_methods_with_discounts/set_payment_methods', [])
+            this.$store.commit('vender/set_caja_id', 0)
+            this.$store.commit('vender/set_cuota_id', 0)
+            this.$store.commit('vender/set_monto_credito', 0)
+            this.$store.commit('vender/set_monto_credito_real', null)
+            this.$store.commit('vender/set_cantidad_cuotas', 0)
+            this.$store.commit('vender/set_cuota_descuento', null)
+            this.$store.commit('vender/set_cuota_recargo', null)
+            this.$store.commit('vender/set_cuota_monto_descuento', null)
+            this.$store.commit('vender/set_cuota_monto_recargo', null)
+        },
+        /**
          * Aplica siempre_omitir_en_cuenta_corriente del comercio a una venta NUEVA.
          *
          * @param {boolean} force_reset true: es una accion explicita (limpiar, guardar) y aplica
@@ -25,6 +48,10 @@ export default {
                 segundos.
             */
             if (!force_reset && (this.$store.getters['vender/previus_sales/editando_venta_previa'] || !!this.$store.state.vender.budget)) {
+                return
+            }
+            // La selección explícita de cobro en el modo nuevo no se pisa con el default.
+            if (!force_reset && this.$store.getters['vender/mostrar_cuenta_corriente_como_medio']) {
                 return
             }
             if (this.authenticated) {

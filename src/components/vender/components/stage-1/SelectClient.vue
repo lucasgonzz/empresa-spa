@@ -81,6 +81,7 @@ import vender_set_total from '@/mixins/vender_set_total'
 import price_types from '@/mixins/vender/price_types'
 import computed from '@/mixins/vender/computed'
 import default_payment_method from '@/mixins/vender/default_payment_method'
+import omitir_en_cuenta_corriente from '@/mixins/vender/omitir_en_cuenta_corriente'
 import set_afip_tipo_comprobante from '@/mixins/vender/set_afip_tipo_comprobante'
 import ajustes_del_cliente from '@/mixins/vender/ajustes_del_cliente'
 /*
@@ -89,7 +90,7 @@ import ajustes_del_cliente from '@/mixins/vender/ajustes_del_cliente'
 */
 import { venta_es_a_cuenta_corriente } from '@/mixins/vender/previus_sale/aviso_cambio_de_cuenta'
 export default {
-	mixins: [price_types, vender_set_total, computed, default_payment_method, set_afip_tipo_comprobante, ajustes_del_cliente],
+	mixins: [price_types, vender_set_total, computed, default_payment_method, omitir_en_cuenta_corriente, set_afip_tipo_comprobante, ajustes_del_cliente],
 	// mixins: [vender, vender_set_total],
 	components: {
 		SearchComponent: () => import('@/common-vue/components/search/Index'),
@@ -315,10 +316,14 @@ export default {
 			*/
 			let sigue_de_contado = this.venta_previa_de_contado_sin_cliente
 
+			// El primer cliente de una venta nueva usa el default del negocio, salvo un cobro QR en curso.
+			const elige_medio_al_agregar_cliente = !this.client && !this.en_edicion_vender()
+				&& this.$store.getters['vender/cuenta_corriente_habilitada_como_medio']
+
 			if (sigue_de_contado) {
 				this.$store.commit('vender/set_omitir_en_cuenta_corriente', 1)
-			} else {
-				// this.bloquear_metodo_de_pago()
+			} else if (!this.$store.getters['vender/cuenta_corriente_habilitada_como_medio']) {
+				// El selector de cuenta corriente limpia caja sólo cuando efectivamente pasa a deuda.
 				this.bloquear_caja()
 			}
 
@@ -348,6 +353,19 @@ export default {
 				this.$store.commit('vender/setClient', client)
 			} else {
 				this.$store.commit('vender/setClient', client)
+				if (client && elige_medio_al_agregar_cliente) {
+					// El QR vinculado se mantiene aunque el negocio normalmente venda a cuenta.
+					const cobro_qr = this.$store.getters['vender/cobro_qr_en_curso_o_vinculado']
+					if (this.owner.siempre_omitir_en_cuenta_corriente || cobro_qr) {
+						this.$store.commit('vender/set_omitir_en_cuenta_corriente', 1)
+						// Mantiene un cobro que el operador ya preparó para esta misma venta.
+						if (!cobro_qr && !this.$store.state.vender.selected_payment_methods.length) {
+							this.setDefaultPaymentMethod()
+						}
+					} else {
+						this.elegir_cuenta_corriente_como_medio()
+					}
+				}
 				this.setPriceType()
 			}
 
@@ -523,6 +541,9 @@ export default {
 				return
 			}
 
+			// Al quitar el cliente, se descarta la opción virtual y se vuelve al cobro de contado.
+			const usaba_cuenta_corriente = this.$store.getters['vender/cuenta_corriente_elegida']
+			const usaba_selector_nuevo = this.$store.getters['vender/mostrar_cuenta_corriente_como_medio']
 			this.$store.commit('vender/setClient', null)
 			this.$store.commit('vender/set_send_mail', 0)
 			/*
@@ -531,7 +552,11 @@ export default {
 				tambien cuando se esta editando un comprobante guardado.
 			*/
 			this.setPriceType(true)
-			this.habilitar_metodo_de_pago()
+			if (usaba_cuenta_corriente) {
+				this.setDefaultPaymentMethod()
+			} else if (!usaba_selector_nuevo) {
+				this.habilitar_metodo_de_pago()
+			}
 			// Apaga los descuentos y recargos que había prendido solo el cliente que se sacó.
 			this.aplicar_ajustes_del_cliente(null)
 			this.set_afip_tipo_comprobante()

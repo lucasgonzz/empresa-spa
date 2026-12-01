@@ -181,10 +181,11 @@ export function porcentajes_de_descuentos_elegidos(discounts_id, discount_models
  * @param {Object} vender_state state.vender (necesita aplicar_descuentos_directo_a_items y
  *        discounts_id).
  * @param {Array} discount_models state.discount.models.
+ * @param {Boolean} aplicar_directo_por_precio_personalizado Si los ajustes generales de la venta van al renglón por preferencia del dueño.
  * @returns {Number|null}
  */
-export function factor_de_descuentos_de_venta(vender_state, discount_models) {
-	if (!vender_state || !Number(vender_state.aplicar_descuentos_directo_a_items)) {
+export function factor_de_descuentos_de_venta(vender_state, discount_models, aplicar_directo_por_precio_personalizado = false) {
+	if (!vender_state || (!Number(vender_state.aplicar_descuentos_directo_a_items) && !aplicar_directo_por_precio_personalizado)) {
 		return null
 	}
 
@@ -207,14 +208,63 @@ export function factor_de_descuentos_de_venta(vender_state, discount_models) {
  *
  * @param {Object} vender_state
  * @param {Array} discount_models
+ * @param {Boolean} aplicar_directo_por_precio_personalizado Si los ajustes generales van al renglón por preferencia del dueño.
  * @returns {Boolean}
  */
-export function descuentos_en_precios_efectivos(vender_state, discount_models) {
-	if (factor_de_descuentos_de_venta(vender_state, discount_models) !== null) {
+export function descuentos_en_precios_efectivos(vender_state, discount_models, aplicar_directo_por_precio_personalizado = false) {
+	if (factor_de_descuentos_de_venta(vender_state, discount_models, aplicar_directo_por_precio_personalizado) !== null) {
 		return true
 	}
 
 	return Boolean(vender_state && vender_state.descuentos_en_precios_sin_registro)
+}
+
+/**
+ * Calcula el ajuste por cuotas sobre un precio unitario, con prioridad para el descuento.
+ * El llamador comprueba que el medio seleccionado corresponde a tarjeta de crédito.
+ *
+ * @param {Number|String} price Precio de un renglón antes de las cuotas.
+ * @param {Number|String|null} discount Porcentaje de descuento por cuotas.
+ * @param {Number|String|null} surcharge Porcentaje de recargo por cuotas.
+ * @returns {Number}
+ */
+export function precio_unitario_con_cuotas(price, discount, surcharge) {
+	// La base es el precio unitario y se mantiene independiente del monto total del cobro.
+	const base_price = Number(price)
+	if (discount) {
+		return base_price - base_price * Number(discount) / 100
+	}
+	return surcharge ? base_price + base_price * Number(surcharge) / 100 : base_price
+}
+
+/**
+ * Indica si el negocio habilitó los ajustes en precios personalizados para la venta en curso.
+ * El presupuesto mantiene su circuito de cobro y sus propios controles de ajuste.
+ *
+ * @param {Object} vender_state Estado local de Vender.
+ * @param {Object|null} owner Dueño del negocio.
+ * @returns {Boolean}
+ */
+export function permitir_ajustes_en_precio_personalizado(vender_state, owner) {
+	return Boolean(owner && owner.recargos_en_precios_personalizados
+		&& !vender_state.guardar_como_presupuesto && !vender_state.budget && !Number(vender_state.save_nota_credito))
+}
+
+/**
+ * Los porcentajes de venta usan la misma capa de precio en todos los renglones elegibles.
+ * Así los flags del comprobante describen cómo se calcularon sus precios al guardar.
+ *
+ * @param {Object} vender_state Estado local de Vender.
+ * @param {Object|null} owner Dueño del negocio.
+ * @returns {Boolean}
+ */
+export function ajustes_directos_por_precio_personalizado(vender_state, owner) {
+	return permitir_ajustes_en_precio_personalizado(vender_state, owner)
+		&& Array.isArray(vender_state.items)
+		&& vender_state.items.some(item => item.price_vender_personalizado || (
+			Array.isArray(item.varios_precios)
+			&& item.varios_precios.some(row => row.es_precio_personalizado && !row.desde_comprobante_guardado)
+		))
 }
 
 /**

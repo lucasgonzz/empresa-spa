@@ -49,7 +49,12 @@
 							triggers="hover" 
 							placement="left">
 							    <template #title><strong>Instrucciones</strong></template>
-							    Si completa este campo, <strong>no se aplicaran recargos individuales ni descuentos/recargos por metodo de pago</strong> a este precio. Solo se aplicaran descuentos individuales
+							    <template v-if="permite_ajustes_en_precio_personalizado">
+							    A este precio se le aplican los descuentos y recargos de la venta, del medio de pago y de las cuotas.
+							    </template>
+							    <template v-else>
+							    Si completás este campo, el precio conserva el importe escrito frente a los ajustes por medio de pago y cuotas.
+							    </template>
 							 </b-popover>
 
 							<div
@@ -801,7 +806,7 @@ export default {
 				)
 			) {
 
-				this.agregar_otro_precio(item, item.price_vender_personalizado)
+				this.agregar_otro_precio(item, item.price_vender_personalizado, '', true)
 
 				// Hago foco en bar_code o en price-personalizado
 				this.foco_despues_de_varios_precios(item)
