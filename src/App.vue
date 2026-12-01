@@ -456,7 +456,8 @@ export default {
          */
         ir_a_login() {
             // 'pruebaTerminada': la prueba gratuita vencida ya tiene su pantalla (misión prueba-experiencia-empresa).
-            if (this.$route.name !== 'login' && this.$route.name !== 'passwordReset' && this.$route.name !== 'pruebaTerminada') {
+            // 'sistemaBloqueado': el sistema bloqueado por cobranza ya tiene su pantalla (misión cobranza-sincronia-y-bloqueo).
+            if (this.$route.name !== 'login' && this.$route.name !== 'passwordReset' && this.$route.name !== 'pruebaTerminada' && this.$route.name !== 'sistemaBloqueado') {
                 this.$router.replace({name: 'login'}).catch(() => {})
             }
         },

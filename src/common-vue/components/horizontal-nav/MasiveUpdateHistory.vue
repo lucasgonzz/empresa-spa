@@ -400,6 +400,13 @@ export default {
 			if (label_por_lista) {
 				return label_por_lista
 			}
+			// Margen o precio manual por lista (mision precios-masivos-listas).
+			let coincidencia_precio = String(prop_key).match(/^(percentage_gain|price)_lista_(\d+)$/)
+			if (coincidencia_precio) {
+				let nombre_lista = this.nombre_de_registro('price_type', coincidencia_precio[2])
+				let titulo = coincidencia_precio[1] == 'price' ? 'Precio manual' : 'Margen de ganancia'
+				return titulo+' — lista '+(nombre_lista ? nombre_lista : '#'+coincidencia_precio[2])
+			}
 			let prop = this.propiedad_del_modelo(prop_key)
 			if (prop) {
 				return this.propText(prop)

@@ -22,6 +22,8 @@ import demo from '@/store/demo'
 import prueba from '@/store/prueba'
 // Aviso de actualización del sistema (misión aviso-actualizacion-sistema, 25/11/2026): pedido de OK y bloqueo.
 import actualizacion_del_sistema from '@/store/actualizacion_del_sistema'
+// Sistema bloqueado por cobranza (misión cobranza-sincronia-y-bloqueo, 30/11/2026): texto y contacto del 403 `sistema_bloqueado`.
+import sistema_bloqueado from '@/store/sistema_bloqueado'
 import implementacion from '@/store/implementacion'
 
 import article from '@/store/article'
@@ -354,6 +356,7 @@ export default new Vuex.Store({
         demo,
         prueba,
         actualizacion_del_sistema,
+        sistema_bloqueado,
         implementacion,
 
         article,

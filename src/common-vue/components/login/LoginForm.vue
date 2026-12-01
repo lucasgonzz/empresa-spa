@@ -155,6 +155,7 @@
 <script>
 import BtnLoader from '@/common-vue/components/BtnLoader'
 import { es_respuesta_de_actualizacion } from '@/utils/actualizacion_del_sistema'
+import { es_respuesta_de_bloqueo } from '@/utils/sistema_bloqueado'
 
 export default {
 	components: {
@@ -276,6 +277,10 @@ export default {
 						if (es_respuesta_de_actualizacion(err)) {
 							return
 						}
+						// Sistema bloqueado por cobranza: el interceptor de main.js ya mandó a su pantalla; sin toast.
+						if (es_respuesta_de_bloqueo(err)) {
+							return
+						}
 						this.$toast.error('Error al ingresar. Recargá la página e intentá de nuevo.')
 					})
 			}
@@ -309,6 +314,11 @@ export default {
 					this.forcing_login = false
 					// Sistema en actualización: la tarjeta del login ya lo explica (ver login()).
 					if (es_respuesta_de_actualizacion(err)) {
+						this.$bvModal.hide('sesion-en-otro-dispositivo')
+						return
+					}
+					// Sistema bloqueado por cobranza: el interceptor ya navegó a su pantalla (ver login()).
+					if (es_respuesta_de_bloqueo(err)) {
 						this.$bvModal.hide('sesion-en-otro-dispositivo')
 						return
 					}
