@@ -1227,7 +1227,7 @@ export default {
 				}
 			}
 		},
-		async search(from_pagination = false) {
+		search(from_pagination = false) {
 			console.log('BUSCANDO, str_limint: '+this.str_limint)
 			this.results = []
 
@@ -1359,12 +1359,26 @@ export default {
 						this.avisar_filtros_sin_conexion()
 					}
 
-					let results = []
-
+					// Resultados del catálogo cargado en memoria, sin repetir el mismo artículo.
+					const results = []
 					if (this.search_function) {
-						console.log('BUSCANDO OFFLINE')
-						results = await this[this.search_function](criterio)
-						console.log('Listo')
+						const self = this
+						return Promise.resolve()
+						.then(function run_local_search() {
+							return self[self.search_function](criterio)
+						})
+						.then(function accept_local_results(results) {
+							self.finish_offline_search(results, generacion_de_esta_busqueda)
+						})
+						.catch(function show_local_search_error(error) {
+							if (generacion_de_esta_busqueda !== self.generacion_busqueda) {
+								return
+							}
+							self.loading = false
+							self.searching = false
+							console.log(error)
+							self.$toast.error('Error al buscar')
+						})
 					} else {
 
 						let models_to_search = this.models_to_search
@@ -1431,28 +1445,7 @@ export default {
 					}
 					
 
-					if (generacion_de_esta_busqueda !== this.generacion_busqueda) {
-						return
-					}
-					this.results = this.es_busqueda_de_compra ? results.map(model => {
-						return Object.assign({}, model, { provider_code: this.codigo_de_proveedor_de_compra(model) })
-					}) : results
-
-					console.log('luego:')
-					console.log(results)
-
-					// Se pagina en memoria: la lista completa (ordenada una sola vez) queda guardada y
-					// `results` muestra solo la pagina 1; el resto se corta en setCurrentPage sin volver a
-					// filtrar. Con 50 filas o menos no hay paginador, igual que contra la API.
-					this.orderAlpabethic()
-					this.resultados_sin_conexion_completos = this.results.slice()
-					this.total_results = this.resultados_sin_conexion_completos.length
-					this.total_es_minimo = false
-					this.total_pages = total_de_paginas(this.total_results, this.per_page)
-					this.current_page = 1
-					this.results = pagina_de_resultados(this.resultados_sin_conexion_completos, 1, this.per_page)
-					
-					this.finishSearch()
+					this.finish_offline_search(results, generacion_de_esta_busqueda)
 				}
 			} else {
 				// Sin criterio y sin filtros: no se busca y no se molesta con un toast rojo. El modal
@@ -1463,6 +1456,31 @@ export default {
 				this.resultados_sin_conexion_completos = null
 				this.loading = false
 			}
+		},
+		/**
+		 * Publica y pagina los resultados locales si la búsqueda sigue vigente.
+		 *
+		 * @param {Array} results Artículos o modelos encontrados en memoria.
+		 * @param {Number} generation Identificador para descartar resultados anteriores.
+		 * @returns {void}
+		 */
+		finish_offline_search(results, generation) {
+			if (generation !== this.generacion_busqueda) {
+				return
+			}
+			this.results = this.es_busqueda_de_compra ? results.map(model => {
+				return Object.assign({}, model, { provider_code: this.codigo_de_proveedor_de_compra(model) })
+			}) : results
+
+			// Conserva la lista ordenada completa para recorrer páginas sin filtrar de nuevo.
+			this.orderAlpabethic()
+			this.resultados_sin_conexion_completos = this.results.slice()
+			this.total_results = this.resultados_sin_conexion_completos.length
+			this.total_es_minimo = false
+			this.total_pages = total_de_paginas(this.total_results, this.per_page)
+			this.current_page = 1
+			this.results = pagina_de_resultados(this.resultados_sin_conexion_completos, 1, this.per_page)
+			this.finishSearch()
 		},
 		get_info_param() {
 			let info = {
