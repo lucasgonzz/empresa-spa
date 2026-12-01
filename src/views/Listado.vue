@@ -107,6 +107,10 @@
 			<name-input></name-input>  
 		</template>
 
+		<template #vehicle_compatibility_editor="props">
+			<vehicle-compatibility v-if="props.model" :model="props.model"></vehicle-compatibility>
+		</template>
+
 		<template #stock>
 			<stock-input></stock-input>
 		</template>
@@ -217,6 +221,7 @@ export default {
 	mixins: [payment_method_discounts_addresses_columns, actualizar_lista_de_articulos],
 	name: 'Lisado',
 	components: {
+		VehicleCompatibility: () => import('@/components/listado/components/VehicleCompatibility'),
 		ProductFactsProposal: () => import('@/components/listado/components/ProductFactsProposal'),
 		ViewComponent: () => import('@/common-vue/components/view/Index'),
 		ModelIndex: () => import('@/common-vue/components/model/Index'),

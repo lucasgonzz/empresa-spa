@@ -703,6 +703,7 @@ export default {
 			if (
 				this.surcahges_models_vender.length
 				&& !this.aplicar_recargos_directo_a_items
+				&& !this.ajustes_directos_por_precio_personalizado
 			) {
 
 				this.des.push('APLICANDO RECARGOS DE VENTA')

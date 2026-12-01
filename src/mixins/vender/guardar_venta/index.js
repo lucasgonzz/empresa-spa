@@ -552,7 +552,7 @@ export default {
 					`created_at_elegido` y sync_pending_sales() la renombra a `created_at` en el POST:
 					el motivo esta explicado alla arriba.
 				*/
-				aplicar_recargos_directo_a_items: this.$store.state.vender.aplicar_recargos_directo_a_items,
+				aplicar_recargos_directo_a_items: this.$store.getters['vender/recargos_en_precios_efectivos'] ?? this.$store.state.vender.aplicar_recargos_directo_a_items,
 				// El flag EFECTIVO, igual que el POST online (store/vender/vender.js): ahi esta el porque.
 				aplicar_descuentos_directo_a_items: this.$store.getters['vender/descuentos_en_precios_efectivos'] ? 1 : 0,
 				puntos_canjeados: this.$store.state.vender.puntos_canjeados,
