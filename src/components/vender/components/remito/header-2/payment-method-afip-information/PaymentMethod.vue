@@ -678,6 +678,14 @@ select#vender_payment_method_id
 	option:not([value="__cuenta_corriente__"])
 		font-weight: 400
 
+/* En el ancho intermedio la etiqueta y el botón de reparto dejan menos espacio al texto. */
+@media (min-width: 768px) and (max-width: 1024px)
+	select#vender_payment_method_id.cont-payment-methods__select--account
+		font-size: 0.75rem
+		padding-inline-start: 0.375rem
+		padding-inline-end: 1.125rem
+		background-position: right 0.375rem center
+
 /* Prompt 266 (Fase 2, Capa 3): precio equivalente del metodo de pago elegido cuando el flag precio_base_incluye_tarjeta esta activo */
 .precio-metodo-pago-seleccionado
 	margin-bottom: 0
