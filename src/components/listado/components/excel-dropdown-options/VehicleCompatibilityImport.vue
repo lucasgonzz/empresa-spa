@@ -169,6 +169,8 @@ export default {
 			return this.$api.post('vehicle-compatibility-imports', body, {
 				headers: { 'Content-Type': 'multipart/form-data' },
 				skip_global_error_event: true,
+				/* Al navegar, la respuesta todavía puede confirmar el trabajo ya encolado. */
+				skip_navigation_cancel: true,
 			})
 				.then(({ data }) => {
 					const id = this.import_id_from(data && data.id)

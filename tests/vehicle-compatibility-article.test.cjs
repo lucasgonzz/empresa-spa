@@ -258,3 +258,36 @@ test('un POST que termina en failed recupera el motivo y lo recupera otra vez al
 	assert.deepEqual(urls, ['vehicle-compatibility-imports/32', 'vehicle-compatibility-imports/32'])
 	restored.$destroy()
 })
+
+test('al salir del Listado el POST sigue en curso y su respuesta conserva el ID para la misma cuenta', async t => {
+	const values = mock_storage(t)
+	const user = { id: 15, owner_id: 10 }
+	const key = 'cc:importacion-compatibilidad-vehiculos:10:15'
+	let resolve
+	const vm = component(importer, {
+		post(route, body, config) {
+			assert.equal(route, 'vehicle-compatibility-imports')
+			assert.equal(config.skip_global_error_event, true)
+			assert.equal(config.skip_navigation_cancel, true)
+			return new Promise(done => { resolve = done })
+		},
+	}, {}, true, user)
+	vm.file = new File(['example'], 'compatibilidades.xlsx')
+	const pending = vm.submit_import()
+	vm.$destroy()
+	resolve({ data: { id: 36, status: 'queued' } })
+	await pending
+	assert.deepEqual(Array.from(values), [[key, '36']])
+	assert.equal(vm.result, null)
+	assert.equal(vm.status_timer, null)
+
+	const restored = component(importer, {
+		get(route) {
+			assert.equal(route, 'vehicle-compatibility-imports/36')
+			return Promise.resolve({ data: { id: 36, status: 'completed' } })
+		},
+	}, {}, true, user)
+	await flush()
+	assert.equal(restored.result.status, 'completed')
+	restored.$destroy()
+})
