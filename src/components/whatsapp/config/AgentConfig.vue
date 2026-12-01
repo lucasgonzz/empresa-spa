@@ -205,12 +205,19 @@
 		</b-form-group>
 
 		<div v-show="section === 'respuestas'" class="whatsapp-agent-config__respuestas">
-		<b-form-checkbox
-		v-model="form.ai_enabled_default"
-		switch
-		class="whatsapp-agent-config__toggle">
-			La IA responde sola en los chats nuevos
-		</b-form-checkbox>
+		<!-- Modo con el que nacen los chats nuevos (mismas opciones y textos que el selector del chat,
+		conversation/Header.vue). Reemplaza al switch de encendido/apagado que había antes. -->
+		<b-form-group
+		label="Modo de los chats nuevos"
+		class="whatsapp-agent-config__toggle-group">
+			<b-form-select
+			v-model="form.ai_mode_default"
+			:options="modos_chats_nuevos"
+			@change="marcar_modo_tocado"></b-form-select>
+			<small class="text-muted whatsapp-agent-config__hint">
+				Se aplica a las conversaciones que empiecen desde ahora. Las existentes conservan su modo.
+			</small>
+		</b-form-group>
 
 		<div class="whatsapp-agent-config__toggle-group">
 			<b-form-checkbox
@@ -300,6 +307,13 @@ import { WHATSAPP_PERSONALITY_TEMPLATES, WHATSAPP_SKILL_TEMPLATES } from '@/cons
 import { WHATSAPP_AGENT_OBJECTIVES } from '@/constants/whatsapp_agent_objectives'
 import AgentTemplatePicker from '@/components/whatsapp/config/AgentTemplatePicker'
 
+// Opciones del modo de los chats nuevos: mismos valores y textos que el selector del chat (Header.vue).
+const MODOS_CHATS_NUEVOS = [
+	{ value: 'automatic', text: 'Automático' },
+	{ value: 'semi_automatic', text: 'Semiautomático' },
+	{ value: 'manual', text: 'Manual' },
+]
+
 export default {
 	props: {
 		section: { type: String, default: 'personalidad' },
@@ -316,6 +330,8 @@ export default {
 			// Las 5 tarjetas del objetivo de la conversación (incluida "Sin objetivo", que en la
 			// base es null). También es una constante de módulo.
 			objective_options: WHATSAPP_AGENT_OBJECTIVES,
+			// Opciones del selector del modo de los chats nuevos (constante de módulo).
+			modos_chats_nuevos: MODOS_CHATS_NUEVOS,
 			// Copia local editable de la configuración (se sincroniza con el store al cargar/guardar).
 			// Los dos delays arrancan en 0 = comportamiento de siempre (responde y envía al toque):
 			// así, si el backend todavía no tiene la columna cargada, nada cambia de golpe.
@@ -331,6 +347,13 @@ export default {
 				// Vacío = sin regla: el agente consulta con el dueño como hasta ahora.
 				sales_rule: '',
 				ai_enabled_default: true,
+				// Modo de los chats nuevos que muestra el selector. Si la API no lo manda se deriva de
+				// `ai_enabled_default` al cargar (ver el watcher de `config`).
+				ai_mode_default: 'automatic',
+				// true sólo si el dueño tocó el selector desde la última carga: únicamente así el modo
+				// viaja al guardar (un guardado ajeno no le cambia el modo a un negocio que sigue en el
+				// esquema anterior). Nunca viaja a la API.
+				ai_mode_default_tocado: false,
 				auto_send_sale_pdf: false,
 				ai_reply_delay_seconds: 0,
 				ai_confirm_delay_seconds: 0,
@@ -503,6 +526,11 @@ export default {
 				this.form.ai_enabled_default = value.ai_enabled_default === undefined || value.ai_enabled_default === null
 					? true
 					: !!value.ai_enabled_default
+				// Modo de los chats nuevos: el que manda la API; si no viene (API anterior o registro viejo) se
+				// deriva del booleano, que es lo que entendía hasta ahora. Cargar la configuración baja la
+				// marca de "tocado": lo que se ve es lo guardado.
+				this.form.ai_mode_default = this.modo_para(value)
+				this.form.ai_mode_default_tocado = false
 				this.form.auto_send_sale_pdf = !!value.auto_send_sale_pdf
 				// `Number(...) || 0` de una: la API los manda como número, pero un registro viejo
 				// (anterior a la migración) los trae null/undefined y el input numérico devuelve
@@ -606,10 +634,40 @@ export default {
 			return found ? found.key : null
 		},
 		/**
+		 * Modo de los chats nuevos que corresponde a una configuración: `ai_mode_default` si la API lo
+		 * manda y es uno de los tres; si no, el derivado del booleano anterior (true o ausente =
+		 * automático, false = manual).
+		 *
+		 * @param {Object} config Modelo de configuración como lo devuelve la API.
+		 * @returns {string} 'automatic', 'semi_automatic' o 'manual'.
+		 */
+		modo_para(config) {
+			if (MODOS_CHATS_NUEVOS.some(opcion => opcion.value === config.ai_mode_default)) {
+				return config.ai_mode_default
+			}
+			if (config.ai_enabled_default === undefined || config.ai_enabled_default === null) {
+				return 'automatic'
+			}
+			return config.ai_enabled_default ? 'automatic' : 'manual'
+		},
+		/**
+		 * El dueño eligió una opción del selector: desde ahora el modo viaja al guardar.
+		 *
+		 * @returns {void}
+		 */
+		marcar_modo_tocado() {
+			this.form.ai_mode_default_tocado = true
+		},
+		/**
 		 * Arma lo que se manda a la API al guardar: una copia del form. Si el envío automático
 		 * está bloqueado (número no listo) se OMITE `auto_send_sale_pdf`: la API sólo actualiza los
 		 * campos que llegan, así que el dato guardado queda como estaba, sin reenviar true ni
 		 * apagarlo sin que el dueño lo haya tocado (no pudo, el switch está deshabilitado).
+		 *
+		 * Modo de los chats nuevos: sólo viaja si el dueño tocó el selector, y entonces también sale el
+		 * booleano compatible (`ai_enabled_default`, true sólo en Automático) para una API anterior. Sin
+		 * tocar el selector no viaja `ai_mode_default` y el booleano sale como estaba. La marca interna
+		 * `ai_mode_default_tocado` nunca viaja.
 		 *
 		 * @returns {Object} Payload para `updateAgentConfig`.
 		 */
@@ -619,6 +677,12 @@ export default {
 			if (this.auto_send_disabled) {
 				delete payload.auto_send_sale_pdf
 			}
+			if (payload.ai_mode_default_tocado) {
+				payload.ai_enabled_default = payload.ai_mode_default === 'automatic'
+			} else {
+				delete payload.ai_mode_default
+			}
+			delete payload.ai_mode_default_tocado
 			return payload
 		},
 		/**
