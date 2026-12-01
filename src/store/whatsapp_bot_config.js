@@ -103,7 +103,8 @@ export default __base_store({
 		 * @param {Object} payload
 		 * @param {string} payload.agent_personality Texto libre con la personalidad del agente.
 		 * @param {string} payload.agent_skills Texto libre con el rubro/vocabulario del agente.
-		 * @param {boolean} payload.ai_enabled_default Si los chats nuevos nacen con IA prendida.
+		 * @param {boolean} payload.ai_enabled_default Si los chats nuevos nacen con IA prendida (true sólo en Automático).
+		 * @param {string} [payload.ai_mode_default] Modo de los chats nuevos (`automatic`, `semi_automatic`, `manual`). Opcional: sin la clave no viaja.
 		 * @param {boolean} payload.auto_send_sale_pdf Si se manda el PDF de la venta automáticamente.
 		 * @param {number|string} payload.ai_reply_delay_seconds Espera antes de generar la respuesta.
 		 * @param {number|string} payload.ai_confirm_delay_seconds Espera de confirmación antes de enviar.
@@ -129,7 +130,11 @@ export default __base_store({
 			// desde acá y nunca desde `updateConnectionConfig`.
 			let sales_rule = (payload.sales_rule || '').trim()
 
-			return axios.put('/api/' + state.route_string, {
+			// Modo de los chats nuevos: sólo viaja si el payload lo trae (el componente lo manda únicamente
+			// cuando el dueño tocó el selector). Sin la clave, la API conserva lo guardado: un negocio que
+			// sigue en el esquema anterior no cambia por guardar otra cosa. Contra una API anterior la clave
+			// se ignora y alcanza con el booleano `ai_enabled_default`.
+			let body = {
 				agent_personality: payload.agent_personality,
 				agent_personality_template: payload.agent_personality_template || null,
 				agent_skills: payload.agent_skills,
@@ -157,7 +162,11 @@ export default __base_store({
 				agent_objective_detail: objective_detail.length ? objective_detail : null,
 				shipping_rule: shipping_rule.length ? shipping_rule : null,
 				sales_rule: sales_rule.length ? sales_rule : null,
-			})
+			}
+			if (payload.ai_mode_default) {
+				body.ai_mode_default = payload.ai_mode_default
+			}
+			return axios.put('/api/' + state.route_string, body)
 				.then(res => {
 					// Refleja el modelo guardado (incluye los campos técnicos que ya tenía).
 					commit('setModels', [res.data.model])

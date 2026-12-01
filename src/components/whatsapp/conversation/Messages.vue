@@ -27,6 +27,11 @@
 			:key="message.id"
 			:message="message"></message-bubble>
 
+			<!-- Progreso del agente (espera, armando la respuesta): una burbuja saliente al final del
+			flujo, antes de la viñeta de simulación. Se dibuja sola sólo si hay algo en curso. -->
+			<agent-progress-bubble
+			:chat="chat"></agent-progress-bubble>
+
 			<!-- Viñeta de "modo simulación": va COMO SI fuera el próximo mensaje del cliente,
 			así que tiene que quedar al final del flujo, después del último real. Su propio
 			v-if (en el interruptor "Simulación" del header) decide si se dibuja. -->
@@ -36,10 +41,12 @@
 	</div>
 </template>
 <script>
+import AgentProgressBubble from '@/components/whatsapp/conversation/AgentProgressBubble'
 import MessageBubble from '@/components/whatsapp/conversation/MessageBubble'
 import SimulatedMessageComposer from '@/components/whatsapp/conversation/SimulatedMessageComposer'
 export default {
 	components: {
+		AgentProgressBubble,
 		MessageBubble,
 		SimulatedMessageComposer,
 	},
@@ -94,6 +101,19 @@ export default {
 		 */
 		simulando_en_vivo(activo) {
 			if (!activo) {
+				return
+			}
+			this.$nextTick(() => {
+				this.scrollToBottom()
+			})
+		},
+		/**
+		 * La viñeta del agente aparece, cambia de fase o se va: si el usuario viene siguiendo el último
+		 * mensaje se baja el scroll para que la viñeta quede a la vista; si está leyendo mensajes viejos no se
+		 * le mueve nada.
+		 */
+		'chat.ai_progress'() {
+			if (!this.seguir_ultimo_mensaje) {
 				return
 			}
 			this.$nextTick(() => {
