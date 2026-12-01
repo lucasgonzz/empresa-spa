@@ -1614,10 +1614,9 @@ export default {
          *
          * @param {object} prop El select (no se usa; firma común de dynamic_options_function).
          * @param {object} model La plantilla de PDF que se está editando.
-         * @param {string} model_name Nombre del modelo (no se usa).
          * @returns {Array<{value: (number|null), text: string}>}
          */
-        descuentos_generales_para_cartel(prop, model, model_name) {
+        descuentos_generales_para_cartel(prop, model) {
             // Opciones a devolver; la primera es siempre «Sin vincular».
             let opciones = [
                 { value: null, text: 'Sin vincular (usa los descuentos de los métodos de pago)' },
