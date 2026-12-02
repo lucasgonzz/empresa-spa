@@ -35,6 +35,11 @@
 			<p class="asistente-ia-msj-usuario__texto">{{ texto }}</p>
 		</div>
 
+		<time
+		v-if="fecha"
+		class="asistente-ia-msj-hora"
+		:datetime="fecha.iso">{{ fecha.hora }}</time>
+
 		<!-- El reintento reenvía el mismo texto (D41). -->
 		<div
 		v-if="con_error"
@@ -106,6 +111,8 @@ export default {
 		Icono,
 	},
 	props: {
+		// Hora y fecha del mensaje que se muestra en la burbuja.
+		fecha: Object,
 		/**
 		 * El mensaje de la persona (rol `user`): del API, o el globo optimista de `sendMessage`
 		 * con su `estado_local` ('enviando' | 'enviado' | 'error').
