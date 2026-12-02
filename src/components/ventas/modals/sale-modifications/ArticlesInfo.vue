@@ -4,22 +4,45 @@ hide-footer
 size="lg"
 :title="title"
 id="sale-modification-articles-info">
-	<p>
-		Articulos antes de actualizar
-	</p>
-	<b-table
-	head-variant="dark"
-	responsive
-	:fields="fields"
-	:items="articulos_antes_de_actualizar"></b-table>
-	<p>
-		Articulos despues de actualizar
-	</p>
-	<b-table
-	head-variant="dark"
-	responsive
-	:fields="fields"
-	:items="articulos_despues_de_actualizar"></b-table>
+	<div v-if="articulos_comparados.length">
+
+		<!-- Resumen: cuántos artículos hay de cada tipo (mismo formato que «Dif» de compras) -->
+		<div class="mb-3 d-flex flex-wrap" style="gap: 8px">
+			<b-badge variant="danger" class="p-2">
+				Quitados: {{ contar('quitado') }}
+			</b-badge>
+			<b-badge variant="warning" class="p-2">
+				Cantidad modificada: {{ contar('modificado') }}
+			</b-badge>
+			<b-badge variant="success" class="p-2">
+				Agregados: {{ contar('agregado') }}
+			</b-badge>
+			<b-badge variant="secondary" class="p-2">
+				Sin cambios: {{ contar('sin_cambios') }}
+			</b-badge>
+		</div>
+
+		<b-table
+		:items="articulos_comparados"
+		:fields="fields"
+		striped
+		hover
+		small
+		responsive
+		:tbody-tr-class="clase_de_fila">
+			<template #cell(diferencia)="data">
+				<span :class="clase_de_diferencia(data.item)">
+					{{ diferencia_con_signo(data.item.diferencia) }}
+				</span>
+			</template>
+			<template #cell(estado)="data">
+				<b-badge :variant="variante_de_estado(data.item.estado)">
+					{{ etiqueta_de_estado(data.item.estado) }}
+				</b-badge>
+			</template>
+		</b-table>
+	</div>
+	<p v-else class="text-muted">No hay artículos para comparar.</p>
 </b-modal>
 </template>
 <script>
@@ -27,65 +50,81 @@ export default {
 	props: {
 		sale_modification: Object,
 	},
-	// Se agregaron las propiedades _rowVariant para colorear las filas según los cambios en los artículos (agregados, eliminados o cantidad modificada).
 	computed: {
+		/**
+		 * Columnas de la tabla única. Las cantidades pasan por numero_es sólo para mostrarse;
+		 * el valor crudo del item no se toca.
+		 */
 		fields() {
 			return [
-				{
-					key: 'nombre',
-				},
-				{
-					key: 'cantidad',
-				},
-				{
-					label: 'U. chequeadas',
-					key: 'unidades_chequeadas',
-				},
+				{ key: 'nombre', label: 'Artículo' },
+				{ key: 'antes', label: 'Antes', formatter: valor => this.numero_es(valor) },
+				{ key: 'despues', label: 'Después', formatter: valor => this.numero_es(valor) },
+				{ key: 'diferencia', label: 'Diferencia' },
+				{ key: 'estado', label: 'Estado' },
 			]
 		},
-		articulos_antes_de_actualizar() {
-			let items = []
-			if (this.sale_modification) {
-				this.sale_modification.articulos_antes_de_actualizar.forEach(article_antes => {
-					let item = {
-						nombre : article_antes.name,
-						cantidad : article_antes.pivot.amount,
-						unidades_chequeadas : article_antes.pivot.checked_amount,
+		/**
+		 * Une los artículos de antes y después (por id) en una sola lista de filas
+		 * {id, nombre, antes, despues, diferencia, estado}. Estados: quitado, modificado,
+		 * agregado, sin_cambios. Orden: quitados, modificados, agregados, sin cambios.
+		 *
+		 * @returns {Array}
+		 */
+		articulos_comparados() {
+			if (!this.sale_modification) {
+				return []
+			}
+			let antes = this.sale_modification.articulos_antes_de_actualizar || []
+			let despues = this.sale_modification.articulos_despues_de_actualizar || []
+			// Filas por id, en orden de aparición (primero los de antes, después los nuevos)
+			let filas = []
+			let por_id = {}
+			antes.forEach(article => {
+				let fila = {
+					id: article.id,
+					nombre: article.name,
+					antes: Number(article.pivot.amount) || 0,
+					despues: 0,
+				}
+				por_id[article.id] = fila
+				filas.push(fila)
+			})
+			despues.forEach(article => {
+				let cantidad = Number(article.pivot.amount) || 0
+				let fila = por_id[article.id]
+				if (!fila) {
+					fila = {
+						id: article.id,
+						nombre: article.name,
+						antes: 0,
+						despues: 0,
+						nuevo: true,
 					}
-					let article_despues = this.sale_modification.articulos_despues_de_actualizar.find(article => article.id == article_antes.id)
-					if (article_despues) {
-						if (article_despues.pivot.amount != article_antes.pivot.amount) {
-							item._rowVariant = 'warning'
-						}
-					} else {
-						item._rowVariant = 'danger'
-					}
-					items.push(item)
-				})
-			} 
-			return items
-		},
-		articulos_despues_de_actualizar() {
-			let items = []
-			if (this.sale_modification) {
-				this.sale_modification.articulos_despues_de_actualizar.forEach(article_despues => {
-					let item = {
-						nombre : article_despues.name,
-						cantidad : article_despues.pivot.amount,
-						unidades_chequeadas : article_despues.pivot.checked_amount,
-					}
-					let article_antes = this.sale_modification.articulos_antes_de_actualizar.find(article => article.id == article_despues.id)
-					if (article_antes) {
-						if (article_antes.pivot.amount != article_despues.pivot.amount) {
-							item._rowVariant = 'warning'
-						}
-					} else {
-						item._rowVariant = 'success'
-					}
-					items.push(item)
-				})
-			} 
-			return items
+					por_id[article.id] = fila
+					filas.push(fila)
+				}
+				fila.despues = cantidad
+			})
+			// Diferencia y estado de cada fila
+			filas.forEach(fila => {
+				fila.diferencia = fila.despues - fila.antes
+				if (fila.nuevo) {
+					fila.estado = 'agregado'
+				} else if (!despues.some(article => article.id == fila.id)) {
+					fila.estado = 'quitado'
+				} else if (fila.diferencia != 0) {
+					fila.estado = 'modificado'
+				} else {
+					fila.estado = 'sin_cambios'
+				}
+				delete fila.nuevo
+			})
+			// Orden estable por tipo de cambio
+			let orden = ['quitado', 'modificado', 'agregado', 'sin_cambios']
+			return orden.reduce((resultado, estado) => {
+				return resultado.concat(filas.filter(fila => fila.estado == estado))
+			}, [])
 		},
 		title() {
 			if (this.sale_modification) {
@@ -93,6 +132,81 @@ export default {
 			}
 			return ''
 		}
+	},
+	methods: {
+		/**
+		 * Cuántas filas hay de un estado (para los badges de resumen).
+		 *
+		 * @param {string} estado quitado | modificado | agregado | sin_cambios
+		 * @returns {number}
+		 */
+		contar(estado) {
+			return this.articulos_comparados.filter(fila => fila.estado == estado).length
+		},
+		/**
+		 * Clase de Bootstrap para colorear la fila según su estado.
+		 *
+		 * @param {Object} item Fila de la tabla (puede venir null en el encabezado).
+		 * @returns {string}
+		 */
+		clase_de_fila(item) {
+			if (!item) return ''
+			let clases = {
+				quitado: 'table-danger',
+				agregado: 'table-success',
+				modificado: 'table-warning',
+			}
+			return clases[item.estado] || ''
+		},
+		/**
+		 * Variante del badge de estado.
+		 *
+		 * @param {string} estado
+		 * @returns {string}
+		 */
+		variante_de_estado(estado) {
+			let variantes = {
+				quitado: 'danger',
+				agregado: 'success',
+				modificado: 'warning',
+			}
+			return variantes[estado] || 'secondary'
+		},
+		/**
+		 * Texto del estado para mostrar.
+		 *
+		 * @param {string} estado
+		 * @returns {string}
+		 */
+		etiqueta_de_estado(estado) {
+			let etiquetas = {
+				quitado: 'Quitado',
+				agregado: 'Agregado',
+				modificado: 'Cantidad modificada',
+				sin_cambios: 'Sin cambios',
+			}
+			return etiquetas[estado] || estado
+		},
+		/**
+		 * Diferencia con signo explícito (+3, -2, 0), con formato numérico es-AR.
+		 *
+		 * @param {number} diferencia
+		 * @returns {string}
+		 */
+		diferencia_con_signo(diferencia) {
+			return (diferencia > 0 ? '+' : '') + this.numero_es(diferencia)
+		},
+		/**
+		 * Color del texto de la diferencia: rojo si baja, verde si sube, neutro si no cambia.
+		 *
+		 * @param {Object} item Fila de la tabla.
+		 * @returns {string}
+		 */
+		clase_de_diferencia(item) {
+			if (item.diferencia > 0) return 'text-success'
+			if (item.diferencia < 0) return 'text-danger'
+			return 'text-muted'
+		},
 	},
 }
 </script>

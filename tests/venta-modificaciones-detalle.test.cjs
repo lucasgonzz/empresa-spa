@@ -11,7 +11,8 @@ const { cargar } = require('./helpers/cargar_modulo_esm.cjs')
 
 const Index = cargar('components/ventas/modals/sale-modifications/Index.vue').default
 const ArticlesInfo = cargar('components/ventas/modals/sale-modifications/ArticlesInfo.vue').default
-const { numero_es } = cargar('common-vue/helpers/formato_numero.js')
+// Igual que el método numero_es del mixin de common-vue/mixins/dates.js
+const { separadores_es_desde_dato: numero_es } = cargar('common-vue/helpers/formato_numero.js')
 
 /**
  * Arma un `this` mínimo para ejecutar computed/methods de un componente sin montarlo: los métodos
