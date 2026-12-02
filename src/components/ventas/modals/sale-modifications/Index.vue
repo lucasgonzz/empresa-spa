@@ -119,7 +119,8 @@ export default {
 			;(articles || []).forEach(article => {
 				total += Number(article.pivot.amount) || 0
 			})
-			return total
+			// Redondeo a 2 decimales (decimal(8,2)): evita 0,30000000000000004
+			return Math.round(total * 100) / 100
 		},
 		/**
 		 * Trae las modificaciones de la venta al abrirse el modal. La dispara el @show del propio

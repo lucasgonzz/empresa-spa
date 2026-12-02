@@ -77,21 +77,29 @@ export default {
 			}
 			let antes = this.sale_modification.articulos_antes_de_actualizar || []
 			let despues = this.sale_modification.articulos_despues_de_actualizar || []
-			// Filas por id, en orden de aparición (primero los de antes, después los nuevos)
+			// Filas por id, en orden de aparición (primero los de antes, después los nuevos).
+			// Un mismo article.id puede venir en varios renglones (variantes: el pivot tiene id propio),
+			// por eso las cantidades se SUMAN por id tanto en antes como en después.
 			let filas = []
 			let por_id = {}
+			// Ids presentes en la lista de después (aunque su cantidad sea 0)
+			let ids_despues = {}
 			antes.forEach(article => {
-				let fila = {
-					id: article.id,
-					nombre: article.name,
-					antes: Number(article.pivot.amount) || 0,
-					despues: 0,
+				let fila = por_id[article.id]
+				if (!fila) {
+					fila = {
+						id: article.id,
+						nombre: article.name,
+						antes: 0,
+						despues: 0,
+					}
+					por_id[article.id] = fila
+					filas.push(fila)
 				}
-				por_id[article.id] = fila
-				filas.push(fila)
+				fila.antes += Number(article.pivot.amount) || 0
 			})
 			despues.forEach(article => {
-				let cantidad = Number(article.pivot.amount) || 0
+				ids_despues[article.id] = true
 				let fila = por_id[article.id]
 				if (!fila) {
 					fila = {
@@ -104,14 +112,18 @@ export default {
 					por_id[article.id] = fila
 					filas.push(fila)
 				}
-				fila.despues = cantidad
+				fila.despues += Number(article.pivot.amount) || 0
 			})
+			// Redondeo a 2 decimales (las cantidades son decimal(8,2)) para no mostrar 0,19999999999999996
+			let redondear = valor => Math.round(valor * 100) / 100
 			// Diferencia y estado de cada fila
 			filas.forEach(fila => {
-				fila.diferencia = fila.despues - fila.antes
+				fila.antes = redondear(fila.antes)
+				fila.despues = redondear(fila.despues)
+				fila.diferencia = redondear(fila.despues - fila.antes)
 				if (fila.nuevo) {
 					fila.estado = 'agregado'
-				} else if (!despues.some(article => article.id == fila.id)) {
+				} else if (!ids_despues[fila.id]) {
 					fila.estado = 'quitado'
 				} else if (fila.diferencia != 0) {
 					fila.estado = 'modificado'
