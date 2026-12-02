@@ -11,10 +11,12 @@
 	<mensaje-usuario
 	v-if="es_del_usuario"
 	:message="message"
+	:fecha="fecha"
 	@retry="$emit('retry', $event)"></mensaje-usuario>
 	<mensaje-agente
 	v-else
 	:message="message"
+	:fecha="fecha"
 	:ultimo="ultimo"></mensaje-agente>
 </template>
 
@@ -28,6 +30,8 @@ export default {
 		MensajeAgente,
 	},
 	props: {
+		// Fecha normalizada para los dos tipos de mensaje.
+		fecha: Object,
 		/**
 		 * El mensaje tal como está en `ai_chat.messages` (del API, o el globo optimista).
 		 */
@@ -53,6 +57,14 @@ export default {
 </script>
 
 <style lang="sass">
+// La hora se mantiene visible aunque las acciones del mensaje se oculten.
+.asistente-ia-msj-hora
+	display: block
+	color: var(--ia-texto-3)
+	font-size: .75rem
+	line-height: 1.25
+	margin-top: 4px
+
 // La entrada sutil de abajo hacia arriba de los dos lados (D41, la `cc-aparecer` de ia-spa). Vive
 // en el orquestador porque la usan los dos hijos (usuario/Index.vue y agente/Index.vue) y los dos se
 // cargan siempre a través de este componente.
