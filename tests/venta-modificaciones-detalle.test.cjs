@@ -89,3 +89,60 @@ test('ArticlesInfo: sin modificación o sin artículos no hay filas', () => {
 	assert.ok(ArticlesInfo.computed.articulos_comparados, 'falta el computed articulos_comparados')
 	assert.deepEqual(ArticlesInfo.computed.articulos_comparados.call(contexto(ArticlesInfo, { sale_modification: null })), [])
 })
+
+// Ronda 2: decimales de decimal(8,2) y artículos repetidos (variantes) en varios renglones.
+
+test('Index: la suma de unidades decimales no arrastra error de coma flotante (0.10 + 0.20 = 0,3)', () => {
+	const ctx = contexto(Index, {
+		sale_modifications: [{
+			user: { name: 'Lucas' },
+			created_at: '2026-12-01',
+			estado_antes_de_actualizar: 'a',
+			estado_despues_de_actualizar: 'b',
+			articulos_antes_de_actualizar: [articulo(1, 'A', '0.10'), articulo(2, 'B', '0.20')],
+			articulos_despues_de_actualizar: [],
+		}],
+	})
+	const items = Index.computed.items.call(ctx)
+	assert.equal(items[0].articulos_antes_de_actualizar, '0,3')
+})
+
+test('ArticlesInfo: decimales 1.10 -> 1.30 dan diferencia +0,2 exacta', () => {
+	const ctx = contexto(ArticlesInfo, {
+		sale_modification: {
+			articulos_antes_de_actualizar: [articulo(1, 'Decimal', '1.10')],
+			articulos_despues_de_actualizar: [articulo(1, 'Decimal', '1.30')],
+		},
+	})
+	const filas = ArticlesInfo.computed.articulos_comparados.call(ctx)
+	assert.equal(filas.length, 1)
+	assert.equal(filas[0].antes, 1.1)
+	assert.equal(filas[0].despues, 1.3)
+	assert.equal(filas[0].diferencia, 0.2)
+	assert.equal(filas[0].estado, 'modificado')
+	assert.equal(ctx.diferencia_con_signo(filas[0].diferencia), '+0,2')
+})
+
+test('ArticlesInfo: el mismo id en dos renglones sin cambios sale «sin cambios» (suma por id)', () => {
+	const ctx = contexto(ArticlesInfo, {
+		sale_modification: {
+			articulos_antes_de_actualizar: [articulo(1, 'Variante', 2), articulo(1, 'Variante', 3)],
+			articulos_despues_de_actualizar: [articulo(1, 'Variante', 2), articulo(1, 'Variante', 3)],
+		},
+	})
+	const filas = ArticlesInfo.computed.articulos_comparados.call(ctx)
+	assert.equal(filas.length, 1)
+	assert.deepEqual([filas[0].antes, filas[0].despues, filas[0].diferencia, filas[0].estado], [5, 5, 0, 'sin_cambios'])
+})
+
+test('ArticlesInfo: el mismo id repetido cuya suma cambia sale «modificado» con la diferencia de la suma', () => {
+	const ctx = contexto(ArticlesInfo, {
+		sale_modification: {
+			articulos_antes_de_actualizar: [articulo(1, 'Variante', 2), articulo(1, 'Variante', 3)],
+			articulos_despues_de_actualizar: [articulo(1, 'Variante', 2), articulo(1, 'Variante', 4)],
+		},
+	})
+	const filas = ArticlesInfo.computed.articulos_comparados.call(ctx)
+	assert.equal(filas.length, 1)
+	assert.deepEqual([filas[0].antes, filas[0].despues, filas[0].diferencia, filas[0].estado], [5, 6, 1, 'modificado'])
+})
