@@ -6,7 +6,7 @@
 	<article
 	class="asistente-ia-msj-agente"
 	:class="{ 'asistente-ia-msj-agente--error': con_error }"
-	:tabindex="hora_de_respuesta || demora || detalle_fallo ? 0 : null"
+	:tabindex="demora || detalle_fallo ? 0 : null"
 	aria-label="Respuesta del asistente">
 		<div
 		class="asistente-ia-msj-agente__avatar"
@@ -94,16 +94,9 @@
 				:conversation_id="message.ai_conversation_id"></accion-card>
 			</div>
 			<div
-			v-if="hora_de_respuesta || demora || detalle_fallo"
+			v-if="demora || detalle_fallo"
 			class="asistente-ia-msj-agente__detalle">
-				<div
-				v-if="hora_de_respuesta || demora"
-				class="asistente-ia-msj-agente__tiempos">
-					<time
-					v-if="hora_de_respuesta"
-					:datetime="message.respuesta_publicada_at">{{ con_error ? 'Aviso a las' : 'Enviado a las' }} {{ hora_de_respuesta }}</time>
-					<span v-if="demora">Demoró {{ demora }}</span>
-				</div>
+				<div v-if="demora">Demoró {{ demora }}</div>
 				<div v-if="detalle_fallo">Motivo del fallo: {{ detalle_fallo }}</div>
 			</div>
 
@@ -111,6 +104,11 @@
 			del no me gusta en su propio renglón). Aparece al pasar el mouse; queda siempre a la
 			vista en la última respuesta, en una respuesta ya valorada (que se vea qué se marcó),
 			con el cuadro abierto y en pantallas táctiles. -->
+			<time
+			v-if="fecha"
+			class="asistente-ia-msj-hora"
+			:datetime="fecha.iso">{{ fecha.hora }}</time>
+
 			<div
 			v-if="con_barra"
 			class="asistente-ia-msj-agente__barra"
@@ -170,6 +168,8 @@ export default {
 		ValoracionMensaje,
 	},
 	props: {
+		// Hora y fecha de la respuesta que se muestra junto al contenido.
+		fecha: Object,
 		/**
 		 * La respuesta del agente (rol `assistant`), tal como está en `ai_chat.messages`.
 		 */
@@ -211,16 +211,6 @@ export default {
 		 */
 		con_error() {
 			return this.message.estado == 'error'
-		},
-		hora_de_respuesta() {
-			if (!this.message.respuesta_publicada_at) {
-				return null
-			}
-			let fecha = new Date(this.message.respuesta_publicada_at)
-			if (!Number.isFinite(fecha.getTime())) {
-				return null
-			}
-			return fecha.toLocaleTimeString('es-AR', { hour: '2-digit', minute: '2-digit', second: '2-digit' })
 		},
 		demora() {
 			let total = this.message.demora_respuesta_seg
@@ -496,11 +486,6 @@ export default {
 		color: var(--ia-texto-2)
 		overflow-wrap: anywhere
 		opacity: 0
-
-	&__tiempos
-		display: flex
-		flex-wrap: wrap
-		column-gap: 12px
 
 	&:hover &__detalle, &:focus-within &__detalle
 		opacity: 1

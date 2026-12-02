@@ -58,33 +58,44 @@
 					role="status">
 						Cargando mensajes anteriores…
 					</p>
-					<template v-for="(message, index) in mensajes_visibles">
-						<!-- local_id primero: un mensaje que nació optimista conserva su key al
-						confirmarse y Vue no re-monta el nodo (la entrada no parpadea). -->
-						<mensaje-del-chat
-						:key="message.local_id || message.id"
-						:message="message"
-						:ultimo="clave_de(message) === clave_del_ultimo_del_agente"
-						@retry="reintentar"></mensaje-del-chat>
-						<!-- Puente al submódulo que originó la conversación, debajo del primer
-						mensaje del asistente (D24): sin markdown no hay links en el texto, el
-						botón es de la SPA. Va alineado con el texto de la respuesta, no con el
-						avatar. -->
+					<div
+					v-for="grupo in grupos_por_fecha"
+					:key="grupo.clave"
+					class="asistente-ia-conversacion__grupo">
 						<div
-						v-if="mostrar_boton_de_origen(message, index)"
-						:key="'origen-' + (message.id || message.local_id)"
-						class="asistente-ia-conversacion__origen">
-							<button
-							type="button"
-							class="asistente-ia-conversacion__boton-origen"
-							@click="ir_al_origen">
-								<icono
-								nombre="externo"
-								:tamano="16"></icono>
-								<span>{{ texto_boton_de_origen }}</span>
-							</button>
+						v-if="grupo.dia"
+						class="asistente-ia-conversacion__dia">
+							<time :datetime="grupo.dia">{{ etiqueta_del_dia(grupo.dia) }}</time>
 						</div>
-					</template>
+						<template v-for="{ message, index, fecha } in grupo.mensajes">
+							<!-- local_id primero: un mensaje que nació optimista conserva su key al
+							confirmarse y Vue no re-monta el nodo (la entrada no parpadea). -->
+							<mensaje-del-chat
+							:key="message.local_id || message.id"
+							:message="message"
+							:fecha="fecha"
+							:ultimo="clave_de(message) === clave_del_ultimo_del_agente"
+							@retry="reintentar"></mensaje-del-chat>
+							<!-- Puente al submódulo que originó la conversación, debajo del primer
+							mensaje del asistente (D24): sin markdown no hay links en el texto, el
+							botón es de la SPA. Va alineado con el texto de la respuesta, no con el
+							avatar. -->
+							<div
+							v-if="mostrar_boton_de_origen(message, index)"
+							:key="'origen-' + (message.id || message.local_id)"
+							class="asistente-ia-conversacion__origen">
+								<button
+								type="button"
+								class="asistente-ia-conversacion__boton-origen"
+								@click="ir_al_origen">
+									<icono
+									nombre="externo"
+									:tamano="16"></icono>
+									<span>{{ texto_boton_de_origen }}</span>
+								</button>
+							</div>
+						</template>
+					</div>
 
 					<pensando-indicator
 					v-if="hay_respuesta_en_curso"
@@ -132,6 +143,7 @@ import MensajeDelChat from '@/components/asistente-ia/mensaje/Index'
 import PensandoIndicator from '@/components/asistente-ia/PensandoIndicator'
 import PantallaVacia from '@/components/asistente-ia/PantallaVacia'
 import Icono from '@/components/asistente-ia/Icono'
+import { dia_del_instante, etiqueta_del_dia, fecha_de_mensaje } from '@/components/asistente-ia/fechas_de_mensajes'
 
 /**
  * Mapa origen de la conversación -> name de la ruta del submódulo (D24).
@@ -217,6 +229,8 @@ export default {
 	},
 	data() {
 		return {
+			// Día en Argentina, para renovar las etiquetas si el chat queda abierto de noche.
+			hoy: dia_del_instante(new Date()),
 			// Alto del contenedor antes de anteponer una página vieja, para restaurar
 			// el scroll exactamente donde estaba (si no, saltaría al tope).
 			scroll_height_before_prepend: 0,
@@ -260,6 +274,28 @@ export default {
 			return this.messages.filter(m => {
 				return !(m.rol == 'assistant' && m.estado == 'pendiente')
 			})
+		},
+		/**
+		 * Agrupa días consecutivos sin cambiar el orden de los mensajes de la conversación.
+		 * @returns {Array}
+		 */
+		grupos_por_fecha() {
+			const grupos = []
+			const repeticiones = new Map()
+			this.mensajes_visibles.forEach((message, index) => {
+				const fecha = fecha_de_mensaje(message)
+				const dia = fecha ? fecha.dia : null
+				let grupo = grupos[grupos.length - 1]
+				if (!grupo || (dia && dia !== grupo.dia)) {
+					// La clave del día se conserva cuando se antepone una página del mismo día.
+					const veces = repeticiones.get(dia) || 0
+					repeticiones.set(dia, veces + 1)
+					grupo = { clave: dia + '-' + veces, dia, mensajes: [] }
+					grupos.push(grupo)
+				}
+				grupo.mensajes.push({ message, index, fecha })
+			})
+			return grupos
 		},
 		hay_respuesta_en_curso() {
 			return this.$store.getters['ai_chat/hay_respuesta_en_curso']
@@ -337,6 +373,10 @@ export default {
 		},
 	},
 	mounted() {
+		// Se refresca la etiqueta relativa sin medir ni desplazar la conversación.
+		this.reloj_del_dia = window.setInterval(() => {
+			this.hoy = dia_del_instante(new Date())
+		}, 60000)
 		let self = this
 		this.$nextTick(function () {
 			self.scrollToBottom()
@@ -353,6 +393,7 @@ export default {
 		this.sincronizar_observador_de_alto()
 	},
 	beforeDestroy() {
+		window.clearInterval(this.reloj_del_dia)
 		window.removeEventListener('resize', this.al_cambiar_el_alto)
 		if (this.observador) {
 			this.observador.disconnect()
@@ -475,6 +516,14 @@ export default {
 		},
 	},
 	methods: {
+		/**
+		 * Texto del indicador que queda fijo al recorrer los mensajes del día.
+		 * @param {String} dia
+		 * @returns {String}
+		 */
+		etiqueta_del_dia(dia) {
+			return etiqueta_del_dia(dia, this.hoy)
+		},
 		/**
 		 * La clave con la que se dibuja un mensaje (la del :key del template): el local_id del
 		 * optimista si lo tiene, si no el id.
@@ -781,6 +830,26 @@ export default {
 		flex-direction: column
 		gap: 18px
 		padding: 12px 0 28px 0
+
+	// El grupo detiene su indicador cuando el día siguiente toma su lugar.
+	&__grupo
+		display: flex
+		flex-direction: column
+		gap: 18px
+
+	&__dia
+		position: sticky
+		top: 6px
+		z-index: 2
+		align-self: center
+		pointer-events: none
+		padding: 4px 12px
+		border-radius: 99px
+		background: var(--ia-bg-hover)
+		color: var(--ia-texto)
+		box-shadow: 0 1px 5px rgba(0, 0, 0, .15)
+		font-size: .78rem
+		font-weight: 600
 
 	&__aviso
 		text-align: center
