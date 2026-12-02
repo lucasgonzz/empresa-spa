@@ -3,6 +3,7 @@ import { env } from '@/runtime_config'
 import { set_canales_en_vivo } from '@/utils/canales_en_vivo'
 import { leer_sesion, es_falta_de_conexion } from '@/offline/sesion_sin_conexion'
 import { es_respuesta_de_bloqueo } from '@/utils/sistema_bloqueado'
+import { recorrido_del_dueno } from '@/components/prueba/primer-recorrido'
 import Vue from 'vue'
 axios.defaults.withCredentials = true
 
@@ -509,13 +510,21 @@ export default {
 		 * @param {object} context Contexto Vuex del módulo auth.
 		 * @returns {Promise<void>}
 		 */
-		logout({ commit, dispatch }) {
+		logout({ state, commit, dispatch }) {
 			commit('setLoading', true)
 			/*
 			 * Lo que el usuario dejó editado en el modal de importación se guarda ANTES de invalidar la
 			 * sesión: con /logout hecho, el POST del borrador ya no se autentica. Nunca rechaza.
 			 */
 			return Promise.resolve(dispatch('excel_analysis/guardar_antes_de_salir', null, { root: true }))
+				.catch(err => {
+					console.log(err)
+				})
+				.then(() => {
+					if (state && recorrido_del_dueno(state.user)) {
+						return dispatch('prueba/guardar_recorrido_antes_de_salir', null, { root: true })
+					}
+				})
 				.catch(err => {
 					console.log(err)
 				})

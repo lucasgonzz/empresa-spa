@@ -1,6 +1,7 @@
 import axios from 'axios'
 import moment from 'moment'
 import { env } from '@/runtime_config'
+import { aplicar_progreso_ia, claves_de_progreso_de } from '@/utils/whatsapp_progreso_ia'
 axios.defaults.withCredentials = true
 axios.defaults.baseURL = env('VUE_APP_API_URL')
 
@@ -310,8 +311,23 @@ export default {
 		setLoadingChats(state, value) {
 			state.loading_chats = value
 		},
+		/**
+		 * Reemplaza la bandeja con la respuesta de `GET whatsapp-chats`.
+		 *
+		 * El progreso del agente (`ai_progress*`) pasa por `aplicar_progreso_ia`: se calcula el deadline de la
+		 * espera y se conserva el estado local de cada chat cuando el snapshot trae un progreso más viejo que
+		 * el que la bandeja ya conocía (snapshot tardío). Contra una API sin esos campos no cambia nada.
+		 */
 		setChats(state, value) {
-			state.chats = value || []
+			let ahora = Date.now()
+			let anteriores = {}
+			state.chats.forEach(c => {
+				anteriores[c.id] = c
+			})
+			state.chats = (value || []).map(chat => {
+				let anterior = anteriores[chat.id]
+				return Object.assign(claves_de_progreso_de(anterior), aplicar_progreso_ia(anterior, chat, ahora))
+			})
 			// Solo se llama con la respuesta de `GET whatsapp-chats`: la bandeja ya se cargó.
 			state.chats_cargados = true
 		},
@@ -328,10 +344,11 @@ export default {
 			}
 			let index = state.chats.findIndex(c => c.id == chat.id)
 			if (index == -1) {
-				state.chats.unshift(chat)
+				state.chats.unshift(aplicar_progreso_ia(null, chat, Date.now()))
 			} else {
 				// Merge superficial: conserva props que el payload liviano del broadcast no manda (ej: client).
-				state.chats.splice(index, 1, Object.assign({}, state.chats[index], chat))
+				// El progreso del agente no retrocede (turno ni fase): ver `aplicar_progreso_ia`.
+				state.chats.splice(index, 1, Object.assign({}, state.chats[index], aplicar_progreso_ia(state.chats[index], chat, Date.now())))
 			}
 			state.chats.sort((a, b) => {
 				return new Date(b.last_message_at || 0) - new Date(a.last_message_at || 0)
@@ -356,7 +373,8 @@ export default {
 		patchChatFromBroadcast(state, chat_patch) {
 			let index = state.chats.findIndex(c => c.id == chat_patch.id)
 			if (index != -1) {
-				state.chats.splice(index, 1, Object.assign({}, state.chats[index], chat_patch))
+				// El progreso del agente no retrocede (turno ni fase): ver `aplicar_progreso_ia`.
+				state.chats.splice(index, 1, Object.assign({}, state.chats[index], aplicar_progreso_ia(state.chats[index], chat_patch, Date.now())))
 			}
 			state.chats.sort((a, b) => {
 				return new Date(b.last_message_at || 0) - new Date(a.last_message_at || 0)
