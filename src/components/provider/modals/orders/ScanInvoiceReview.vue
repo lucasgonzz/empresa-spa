@@ -5,6 +5,7 @@
 	title="Revisar el escaneo"
 	hide-footer
 	no-close-on-backdrop
+	@hidden="limpiar_avisos_del_escaneo"
 	@show="construir">
 		<div
 		class="scan-review"
@@ -338,6 +339,10 @@
 								tipo="numero"
 								:dudoso="campo_dudoso(articulo, 'costo_unitario')"
 								@input="$set(articulo, 'costo_unitario', $event)"></editable-cell>
+								<!-- Misión aviso-precio-compras: costo anterior y variación de este renglón (sólo con la extensión). -->
+								<renglon-aviso
+								v-if="con_aviso && articulo.article_id"
+								:aviso="aviso_de(articulo)"></renglon-aviso>
 							</div>
 
 							<div
@@ -468,6 +473,15 @@
 								switch
 								:data-testid="'scan-proveedor-' + articulo.fila">
 									Cambiar proveedor principal
+								</b-form-checkbox>
+								<!-- Misión aviso-precio-compras: decidir renglón por renglón si el costo nuevo actualiza el artículo. -->
+								<b-form-checkbox
+								v-if="con_aviso && compra_actualiza_precios && articulo.article_id"
+								:checked="actualizar_costo_de(articulo)"
+								@change="$set(articulo, 'update_cost', $event)"
+								switch
+								:data-testid="'scan-costo-' + articulo.fila">
+									Actualizar costo
 								</b-form-checkbox>
 								<div v-if="articulo.buscar_articulo" class="scan-review__buscar-catalogo">
 									<label :for="'scan-buscar-' + articulo.fila">Buscá por nombre o código del artículo</label>
@@ -757,6 +771,7 @@
 </template>
 <script>
 import { env } from '@/runtime_config'
+import { filas_de_escaneo, armar_pedido } from '@/components/provider/components/orders/aviso-precios/pedido_de_avisos'
 /*
  * Modal de revisión de un escaneo de factura de compra (misión escaneo-factura-compra).
  *
@@ -853,6 +868,8 @@ const TITULOS_POR_CLASE = {
 export default {
 	components: {
 		EditableCell: () => import('@/components/provider/modals/orders/scan-invoice/EditableCell'),
+		// Misión aviso-precio-compras: el mismo aviso por renglón que la carga manual.
+		RenglonAviso: () => import('@/components/provider/components/orders/aviso-precios/RenglonAviso'),
 	},
 	data() {
 		return {
@@ -877,6 +894,38 @@ export default {
 		}
 	},
 	computed: {
+		/**
+		 * Misión aviso-precio-compras: ¿el comercio tiene la extensión del aviso de precios?
+		 *
+		 * @returns {Boolean}
+		 */
+		con_aviso() {
+			return this.hasExtencion('aviso_precio_compras')
+		},
+		/**
+		 * La compra del escaneo actualiza precios: sólo entonces tiene sentido decidir renglón por renglón.
+		 *
+		 * @returns {Boolean}
+		 */
+		compra_actualiza_precios() {
+			return !!(this.compra && Number(this.compra.update_prices) === 1)
+		},
+		/**
+		 * Cuerpo del pedido de avisos para las filas de la revisión (null = no pedir nada: sin extensión,
+		 * sin filas o sin proveedor).
+		 *
+		 * @returns {Object|null}
+		 */
+		pedido_de_avisos() {
+			const compra = this.compra || {}
+
+			return armar_pedido({
+				id: this.provider_order_id,
+				provider_id: this.proveedor_de_la_compra,
+				precios_incluyen_iva: compra.precios_incluyen_iva,
+				moneda_id: compra.moneda_id,
+			}, filas_de_escaneo(this.articulos), this.con_aviso)
+		},
 		proveedor_de_la_compra() {
 			return (this.detalle && this.detalle.provider_id) || (this.compra && this.compra.provider_id)
 		},
@@ -1258,6 +1307,21 @@ export default {
 	},
 	watch: {
 		/*
+		 * Misión aviso-precio-compras: cada vez que cambia el pedido (artículo vinculado o costo editado) se pide
+		 * el aviso al store, que espera y junta los pedidos seguidos. Sin extensión el pedido es null.
+		 */
+		pedido_de_avisos: {
+			handler(pedido) {
+				if (pedido) {
+					this.$store.dispatch('aviso_precios_compra/pedir_escaneo', pedido)
+				} else {
+					this.$store.dispatch('aviso_precios_compra/limpiar_escaneo')
+				}
+			},
+			deep: true,
+			immediate: true,
+		},
+		/*
 		 * El detalle llega asincrónico: el botón rojo dispara el GET y muestra el modal
 		 * al mismo tiempo, así que casi siempre el modal se abre antes que la respuesta.
 		 */
@@ -1295,6 +1359,30 @@ export default {
 		},
 	},
 	methods: {
+		/**
+		 * Aviso de precio de la fila (null si todavía no hay respuesta para su artículo).
+		 *
+		 * @param {Object} articulo Fila de la revisión.
+		 * @returns {Object|null}
+		 */
+		aviso_de(articulo) {
+			return this.$store.state.aviso_precios_compra.escaneo.por_articulo[articulo.article_id] || null
+		},
+		/**
+		 * Vacía los avisos de esta revisión (al ocultarse el modal, confirme o cancele): no quedan en la compra.
+		 */
+		limpiar_avisos_del_escaneo() {
+			this.$store.dispatch('aviso_precios_compra/limpiar_escaneo')
+		},
+		/**
+		 * Estado del interruptor "Actualizar costo": mientras la persona no lo toca sigue a la compra (tildado).
+		 *
+		 * @param {Object} articulo Fila de la revisión.
+		 * @returns {Boolean}
+		 */
+		actualizar_costo_de(articulo) {
+			return articulo.update_cost === undefined ? true : !!articulo.update_cost
+		},
 		/*
 		 * Toma la orden de "abrí la revisión de este escaneo" que dejó el aviso, y la
 		 * ejecuta. Se consume una sola vez: si no, cada reapertura del modal la repetiría.
@@ -2039,6 +2127,8 @@ export default {
 						/* Null = la alícuota que ya tiene el artículo en el catálogo. */
 						iva_id: articulo.iva_id || null,
 						notas: articulo.notas,
+						/* Misión aviso-precio-compras: sólo viaja en las filas que la persona tocó (undefined no se manda). */
+						update_cost: articulo.update_cost,
 					}
 				})
 
