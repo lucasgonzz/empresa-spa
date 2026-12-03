@@ -569,6 +569,11 @@ export default {
 
 		// Indica si la venta debe descontar stock. Por defecto en true (1).
 		discount_stock: 1,
+		/*
+			Extension `remitos_entregas`: la venta se entrega por remitos (el stock baja con cada remito,
+			por lo realmente entregado). Por defecto apagado (0). Prendido, `discount_stock` queda en 0.
+		*/
+		uses_delivery_notes: 0,
 		// Indica si los precios de los items se interpretan con IVA aplicado. Por defecto en true (1).
 		iva_aplicado: 1,
 		/*
@@ -744,6 +749,14 @@ export default {
 		// Mutation para controlar si la venta descuenta stock
 		set_discount_stock(state, value) {
 			state.discount_stock = value
+		},
+		/*
+			Mutation de "Entregar por remitos" (extension `remitos_entregas`). Se normaliza a 0/1.
+			El apagado/prendido de `discount_stock` lo hace el interruptor (DiscountStock.vue), que es
+			quien sabe que una venta por remitos nunca descuenta stock al venderse.
+		*/
+		set_uses_delivery_notes(state, value) {
+			state.uses_delivery_notes = value ? 1 : 0
 		},
 		// Mutation para controlar si los precios incluyen IVA
 		set_iva_aplicado(state, value) {
@@ -1585,6 +1598,11 @@ export default {
 				sale_status_id: state.sale_status_id,
 			// Indica si la venta debe descontar stock al crearse
 			discount_stock: state.discount_stock,
+			/*
+				"Entregar por remitos": viaja SOLO prendido. Apagado queda `undefined` y axios no lo
+				manda: el POST de un comercio sin la extension es byte a byte el de siempre.
+			*/
+			uses_delivery_notes: state.uses_delivery_notes ? 1 : undefined,
 			// Indica si los precios enviados en la venta incluyen IVA
 			iva_aplicado: state.iva_aplicado,
 			// Indica si a los artículos sin IVA aplicado se les sumó el IVA (solo con iva_aplicado en 1)
