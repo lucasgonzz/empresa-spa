@@ -66,6 +66,7 @@ const NOMBRES_DE_ROLES = {
 	expenses: 'Gastos',
 	sales_commissions: 'Comisiones de vendedores',
 	rounding_difference: 'Diferencias de redondeo',
+	samples: 'Muestras sin cargo',
 }
 
 /** Nombre en castellano del documento de origen de un asiento o de un pendiente (tabla de origen). */
@@ -79,6 +80,8 @@ const NOMBRES_DE_ORIGENES = {
 	cheques: 'Cheque',
 	movimiento_cajas: 'Movimiento de caja',
 	movimiento_entre_cajas: 'Transferencia entre cajas',
+	// Remitos y entregas: solo el remito de muestra genera asiento (la entrega no es un documento contable propio).
+	delivery_notes: 'Remito de muestra',
 }
 
 /** Nombre en castellano del estado de un asiento (`status` en la base: active | reversed | reversal). */
