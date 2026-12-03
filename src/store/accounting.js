@@ -383,6 +383,55 @@ export function aplanar_renglones(renglones, codigos) {
 	return planos
 }
 
+/* Nombre de los tipos de comprobante de ARCA que aparecen en los libros. */
+const NOMBRES_DE_TIPOS_DE_COMPROBANTE = {
+	1: 'Factura A', 2: 'Nota de débito A', 3: 'Nota de crédito A',
+	6: 'Factura B', 7: 'Nota de débito B', 8: 'Nota de crédito B',
+	11: 'Factura C', 12: 'Nota de débito C', 13: 'Nota de crédito C',
+	19: 'Factura de exportación', 20: 'Nota de débito de exportación', 21: 'Nota de crédito de exportación',
+	51: 'Factura M', 52: 'Nota de débito M', 53: 'Nota de crédito M',
+}
+
+/* Tipo de comprobante de ARCA de cada letra de factura de compra. */
+const TIPOS_DE_COMPROBANTE_POR_LETRA = { A: 1, B: 6, C: 11, M: 51 }
+
+/**
+ * Nombre de un tipo de comprobante de ARCA.
+ *
+ * @param {Number} tipo Código ARCA (1, 6, 3...).
+ * @returns {String} 'Factura A'; vacío si no hay tipo; 'Comprobante 777' si no se conoce.
+ */
+export function etiqueta_de_tipo_de_comprobante(tipo) {
+	if (tipo === null || tipo === undefined || tipo === '') {
+		return ''
+	}
+	return NOMBRES_DE_TIPOS_DE_COMPROBANTE[Number(tipo)] || 'Comprobante ' + tipo
+}
+
+/**
+ * Tipo de comprobante de ARCA que corresponde a una letra de factura.
+ *
+ * @param {String} letra 'A' | 'B' | 'C' | 'M'
+ * @returns {Number|null} null si la letra no existe.
+ */
+export function tipo_de_comprobante_de_letra(letra) {
+	return TIPOS_DE_COMPROBANTE_POR_LETRA[letra] || null
+}
+
+/**
+ * Número de comprobante como se escribe en papel: punto de venta de 4 dígitos y número de 8.
+ *
+ * @param {Number} punto_venta
+ * @param {Number} numero
+ * @returns {String} '0001-00000001'; vacío si faltan los dos datos.
+ */
+export function numero_de_comprobante(punto_venta, numero) {
+	if (!punto_venta && !numero) {
+		return ''
+	}
+	return String(punto_venta || 0).padStart(4, '0') + '-' + String(numero || 0).padStart(8, '0')
+}
+
 /**
  * Aviso de descuadre entre el libro de IVA y el mayor.
  *
