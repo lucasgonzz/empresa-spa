@@ -12,6 +12,17 @@
 			data-testid="contabilidad-mayor-cuenta"></b-form-select>
 		</b-form-group>
 
+		<!-- Filtro por centro de costo (sólo con la extensión `centros_de_costo`). -->
+		<b-form-group
+		v-if="opciones_centros.length"
+		class="contab-mayor__cuenta"
+		label="Centro de costo">
+			<b-form-select
+			v-model="centro_id"
+			:options="opciones_centros"
+			data-testid="contabilidad-mayor-centro"></b-form-select>
+		</b-form-group>
+
 		<b-alert
 		v-if="!cuenta_id"
 		show
@@ -140,6 +151,33 @@ export default {
 			},
 		},
 		/**
+		 * Centro de costo elegido para filtrar (null: todos); al cambiarlo se vuelve a pedir el mayor.
+		 */
+		centro_id: {
+			get() {
+				return this.$store.state.accounting.mayor_centro_id
+			},
+			set(valor) {
+				this.$store.commit('accounting/set_mayor_centro_id', valor)
+				this.cargar()
+			},
+		},
+		/**
+		 * Opciones del filtro de centro: vacío sin la extensión `centros_de_costo` (el filtro no se dibuja).
+		 *
+		 * @returns {Array}
+		 */
+		opciones_centros() {
+			if (!this.hasExtencion('centros_de_costo')) {
+				return []
+			}
+			let opciones = [{ value: null, text: 'Todos los centros' }, { value: 0, text: 'Sin centro' }]
+			this.$store.state.cost_center.centros.forEach(function(centro) {
+				opciones.push({ value: centro.id, text: centro.code + ' · ' + centro.name })
+			})
+			return opciones
+		},
+		/**
 		 * Opciones del select: sólo las cuentas imputables activas, con su código.
 		 *
 		 * @returns {Array}
@@ -182,6 +220,12 @@ export default {
 		},
 	},
 	created() {
+		// Sin la extensión el filtro por centro no existe y no se pide nada.
+		if (this.hasExtencion('centros_de_costo')) {
+			this.$store.dispatch('cost_center/cargar')
+		} else {
+			this.$store.commit('accounting/set_mayor_centro_id', null)
+		}
 		this.cargar()
 	},
 	methods: {

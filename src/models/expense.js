@@ -99,6 +99,17 @@ export default {
 				],
 			},
 		},
+		{
+			// Centros de costo (misión centros-de-costo): sólo con la extensión. Se dibuja por el slot
+			// `#cost_center_allocations` de Expense.vue y viaja en el payload recién cuando el usuario reparte.
+			text: 'Centros de costo',
+			key: 'cost_center_allocations',
+			not_show: true,
+			if_has_extencion: 'centros_de_costo',
+			descriptions: [
+				'Repartí el neto del gasto (monto sin IVA) entre uno o varios centros de costo, por porcentaje o por importe.',
+			],
+		},
 	    {
 			text: 'Observaciones',
 			key: 'observations',

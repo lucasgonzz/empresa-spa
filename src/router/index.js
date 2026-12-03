@@ -236,6 +236,18 @@ const routes = [
         component: () => import('@/views/Accounting')
     },
     {
+        // Bienes de uso y amortizaciones (extensión 'bienes_de_uso'): /bienes-de-uso/bienes y /bienes-de-uso/rubros.
+        path: '/bienes-de-uso/:view?',
+        name: 'bienes_de_uso',
+        component: () => import('@/views/FixedAssets')
+    },
+    {
+        // Centros de costo (extensión 'centros_de_costo'): /centros-de-costo/centros, /imputaciones y /resultados.
+        path: '/centros-de-costo/:view?',
+        name: 'centros_de_costo',
+        component: () => import('@/views/CostCenters')
+    },
+    {
         // Fórmulas y producción (extensión 'formulas_produccion'): /formulas-produccion/ordenes y /formulas-produccion/formulas.
         path: '/formulas-produccion/:view?',
         name: 'formulas_produccion',

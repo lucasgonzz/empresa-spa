@@ -4,6 +4,18 @@
 		<!-- El mismo rango de fechas que el diario, el mayor y sumas y saldos: así los números se pueden cotejar. -->
 		<date-range-filter @aplicar="cargar"></date-range-filter>
 
+		<!-- Filtro por centro de costo (sólo con la extensión `centros_de_costo`). -->
+		<b-form-group
+		v-if="opciones_centros.length"
+		class="contab-resultados__centro"
+		label="Centro de costo">
+			<b-form-select
+			v-model="centro"
+			:options="opciones_centros"
+			data-testid="contabilidad-resultados-centro"
+			@change="al_cambiar_comparativo"></b-form-select>
+		</b-form-group>
+
 		<b-form-checkbox
 		v-model="comparar"
 		class="contab-resultados__comparar"
@@ -90,9 +102,26 @@ export default {
 			datos: null,
 			/* Casilla «Comparar con el año anterior». */
 			comparar: false,
+			/* Filtro de centro de costo: null = todos, 0 = sin centro, id = ese centro. */
+			centro: null,
 		}
 	},
 	computed: {
+		/**
+		 * Opciones del filtro de centro: vacío sin la extensión `centros_de_costo` (el filtro no se dibuja).
+		 *
+		 * @returns {Array}
+		 */
+		opciones_centros() {
+			if (!this.hasExtencion('centros_de_costo')) {
+				return []
+			}
+			let opciones = [{ value: null, text: 'Todos los centros' }, { value: 0, text: 'Sin centro' }]
+			this.$store.state.cost_center.centros.forEach(function(centro) {
+				opciones.push({ value: centro.id, text: centro.code + ' · ' + centro.name })
+			})
+			return opciones
+		},
 		/**
 		 * Mismo cuerpo del período comparado, o null si no se pidió.
 		 *
@@ -115,6 +144,9 @@ export default {
 		},
 	},
 	created() {
+		if (this.hasExtencion('centros_de_costo')) {
+			this.$store.dispatch('cost_center/cargar')
+		}
 		this.cargar()
 	},
 	methods: {
@@ -126,7 +158,7 @@ export default {
 		cargar() {
 			let self = this
 			let rango = this.$store.state.accounting
-			this.$store.dispatch('accounting/cargar_estado_de_resultados', { desde: rango.desde, hasta: rango.hasta, comparar: this.comparar })
+			this.$store.dispatch('accounting/cargar_estado_de_resultados', { desde: rango.desde, hasta: rango.hasta, comparar: this.comparar, centro: this.centro })
 			.then(function(datos) {
 				self.datos = datos
 				self.cargado = true
@@ -162,6 +194,9 @@ export default {
 </script>
 <style lang="sass">
 .contab-resultados
+	&__centro
+		max-width: 520px
+
 	&__comparar
 		margin-bottom: 12px
 
