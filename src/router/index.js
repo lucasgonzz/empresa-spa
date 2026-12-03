@@ -248,6 +248,12 @@ const routes = [
         component: () => import('@/views/CostCenters')
     },
     {
+        // Unidades de negocio (extensión 'multiempresa'): /unidades-de-negocio/tablero y /unidades-de-negocio/unidades.
+        path: '/unidades-de-negocio/:view?',
+        name: 'unidades_de_negocio',
+        component: () => import('@/views/BusinessUnits')
+    },
+    {
         // Fórmulas y producción (extensión 'formulas_produccion'): /formulas-produccion/ordenes y /formulas-produccion/formulas.
         path: '/formulas-produccion/:view?',
         name: 'formulas_produccion',
