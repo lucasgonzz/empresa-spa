@@ -379,9 +379,14 @@ export default {
 		&__factura, &__cliente
 			grid-column: span 3
 
-		// Emisión, importe y vencimiento del pago en una sola línea.
+		// Emisión y vencimiento del pago en una línea (dos columnas); el importe, en la suya a ancho completo,
+		// para que un importe de 8 cifras con decimales no choque con la fecha de al lado.
 		&__dato
-			grid-column: span 2
+			grid-column: span 3
+
+		&__tabla td:nth-child(4)
+			grid-column: 1 / -1
+			overflow-wrap: anywhere
 
 		// Las etiquetas de aceptación y de cobro, cada una a lo ancho.
 		&__estado
