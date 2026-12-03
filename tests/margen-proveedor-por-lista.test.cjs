@@ -31,7 +31,8 @@ function abrir_tarjeta({ espejo = false, proveedor = { id: 40, percentage_gain: 
 		...tarjeta,
 		propsData: { price_type: lista },
 		beforeCreate() {
-			this.$store = { state: { article: { model: articulo }, global_notification: {} } }
+			// El estado de Vuex real es reactivo: el computed debe actualizarse al escribir el pivote.
+			this.$store = { state: { article: { model: Vue.observable(articulo) }, global_notification: {} } }
 		},
 		methods: {
 			...tarjeta.methods,
