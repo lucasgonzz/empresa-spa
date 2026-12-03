@@ -88,9 +88,10 @@ export default {
 
 					usuario : sale_modification.user.name,
 					
-					articulos_antes_de_actualizar : sale_modification.articulos_antes_de_actualizar.length,
+					// Total de unidades (suma de cantidades), no la cantidad de renglones
+					articulos_antes_de_actualizar : this.numero_es(this.sumar_unidades(sale_modification.articulos_antes_de_actualizar)),
 					
-					articulos_despues_de_actualizar : sale_modification.articulos_despues_de_actualizar.length,
+					articulos_despues_de_actualizar : this.numero_es(this.sumar_unidades(sale_modification.articulos_despues_de_actualizar)),
 					
 					estado_antes_de_actualizar : sale_modification.estado_antes_de_actualizar,
 					
@@ -107,6 +108,20 @@ export default {
 		},
 	},
 	methods: {
+		/**
+		 * Suma las unidades de una lista de artículos (3 artículos de 2 u = 6).
+		 *
+		 * @param {Array} articles Artículos con `pivot.amount` (cantidad vendida).
+		 * @returns {number} Total de unidades; 0 si la lista no existe o está vacía.
+		 */
+		sumar_unidades(articles) {
+			let total = 0
+			;(articles || []).forEach(article => {
+				total += Number(article.pivot.amount) || 0
+			})
+			// Redondeo a 2 decimales (decimal(8,2)): evita 0,30000000000000004
+			return Math.round(total * 100) / 100
+		},
 		/**
 		 * Trae las modificaciones de la venta al abrirse el modal. La dispara el @show del propio
 		 * <b-modal> (show, no shown: la tabla tiene que empezar a cargarse antes del primer
