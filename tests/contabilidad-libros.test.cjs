@@ -222,3 +222,24 @@ test('acciones del store: el comparativo se pide sólo si se marcó y se omite u
 			assert.deepEqual(pedidos[1].config.params, { fecha: '2030-12-31', comparar: undefined })
 		})
 })
+
+test('número y tipo de comprobante como se leen en un libro', () => {
+	assert.equal(modulo.numero_de_comprobante(1, 1), '0001-00000001')
+	assert.equal(modulo.numero_de_comprobante(5, 99), '0005-00000099')
+	assert.equal(modulo.numero_de_comprobante(null, null), '')
+	assert.equal(modulo.etiqueta_de_tipo_de_comprobante(1), 'Factura A')
+	assert.equal(modulo.etiqueta_de_tipo_de_comprobante(6), 'Factura B')
+	assert.equal(modulo.etiqueta_de_tipo_de_comprobante(3), 'Nota de crédito A')
+	assert.equal(modulo.etiqueta_de_tipo_de_comprobante(11), 'Factura C')
+	assert.equal(modulo.etiqueta_de_tipo_de_comprobante(19), 'Factura de exportación')
+	assert.equal(modulo.etiqueta_de_tipo_de_comprobante(null), '')
+	assert.equal(modulo.etiqueta_de_tipo_de_comprobante(777), 'Comprobante 777')
+})
+
+test('tipo de comprobante de compra según la letra elegida en el formulario', () => {
+	assert.equal(modulo.tipo_de_comprobante_de_letra('A'), 1)
+	assert.equal(modulo.tipo_de_comprobante_de_letra('B'), 6)
+	assert.equal(modulo.tipo_de_comprobante_de_letra('C'), 11)
+	assert.equal(modulo.tipo_de_comprobante_de_letra('M'), 51)
+	assert.equal(modulo.tipo_de_comprobante_de_letra('Z'), null)
+})
