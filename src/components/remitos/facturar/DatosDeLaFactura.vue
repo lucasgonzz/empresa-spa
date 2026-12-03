@@ -40,6 +40,8 @@
 	</div>
 </template>
 <script>
+import { tipos_de_comprobante_sin_fce } from '@/utils/remitos'
+
 /*
 	Paso 2 de "Facturar remitos": datos fiscales de la factura. Usa los mismos listados del store que
 	la consolidación de ventas (puntos de venta y tipos de comprobante).
@@ -70,10 +72,10 @@ export default {
 			})
 		},
 		/**
-         * @returns {Array} Tipos de comprobante de ARCA.
+         * @returns {Array} Tipos de comprobante de ARCA, sin la Factura de Crédito Electrónica (todavía no se emite desde remitos).
          */
 		opciones_de_tipo() {
-			return this.$store.state.afip_tipo_comprobante.models.map(function(tipo) {
+			return tipos_de_comprobante_sin_fce(this.$store.state.afip_tipo_comprobante.models).map(function(tipo) {
 				return { value: tipo.id, text: tipo.codigo + ' - ' + tipo.name }
 			})
 		},

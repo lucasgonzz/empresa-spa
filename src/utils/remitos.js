@@ -715,3 +715,28 @@ export function texto_de_error_de_factura(error) {
 	}
 	return { creada: false, texto: motivo }
 }
+
+// --- Factura de remitos: sin Factura de Crédito Electrónica por ahora ----------------------------------
+
+/** Códigos de ARCA de la Factura de Crédito Electrónica MiPyME (A, B y C): la factura de remitos todavía no las emite. */
+export const CODIGOS_FCE = ['201', '206', '211']
+
+/**
+ * @param {Object} tipo Tipo de comprobante { codigo }.
+ * @returns {Boolean} Si es una Factura de Crédito Electrónica MiPyME.
+ */
+export function es_tipo_fce(tipo) {
+	return !!tipo && CODIGOS_FCE.indexOf(String(tipo.codigo)) != -1
+}
+
+/**
+ * Tipos de comprobante que se ofrecen para facturar remitos: todos menos los de FCE.
+ *
+ * @param {Array} tipos Tipos de comprobante del store.
+ * @returns {Array}
+ */
+export function tipos_de_comprobante_sin_fce(tipos) {
+	return (tipos || []).filter(function(tipo) {
+		return !es_tipo_fce(tipo)
+	})
+}
