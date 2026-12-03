@@ -182,8 +182,14 @@ export default {
 		article() {
 			return this.$store.state.article.model
 		},
+		/** Un precio manual explícito gana aunque el artículo conserve guardados sus márgenes. */
 		precio_final_manual() {
-			return this.modo_precio_final === null ? usa_precio_manual(this.article) : this.modo_precio_final
+			if (this.modo_precio_final !== null) {
+				return this.modo_precio_final
+			}
+			return this.preferencia_proveedor != null
+				? Number(this.article.price) > 0
+				: usa_precio_manual(this.article)
 		},
 		puede_cambiar_modo_precio_final() {
 			return this.can('article.percentage_gain') || !usa_algun_margen(this.article)
