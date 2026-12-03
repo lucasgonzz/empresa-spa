@@ -70,6 +70,12 @@ const NOMBRES_DE_ROLES = {
 	sales_commissions: 'Comisiones de vendedores',
 	rounding_difference: 'Diferencias de redondeo',
 	samples: 'Muestras sin cargo',
+	// Bienes de uso y amortizaciones (misión bienes-de-uso, d2).
+	fixed_assets: 'Bienes de uso (valor de origen)',
+	accumulated_depreciation: 'Amortizaciones acumuladas de bienes de uso',
+	depreciation_expense: 'Amortizaciones del ejercicio (gasto)',
+	fixed_asset_disposal_result: 'Resultado por venta o baja de bienes de uso',
+	fixed_asset_sale_receivable: 'Lo que deben por la venta de bienes de uso',
 }
 
 /** Nombre en castellano del documento de origen de un asiento o de un pendiente (tabla de origen). */
@@ -85,6 +91,9 @@ const NOMBRES_DE_ORIGENES = {
 	movimiento_entre_cajas: 'Transferencia entre cajas',
 	// Remitos y entregas: solo el remito de muestra genera asiento (la entrega no es un documento contable propio).
 	delivery_notes: 'Remito de muestra',
+	// Bienes de uso: la corrida mensual (o anual) de amortización y la baja o venta de un bien.
+	fixed_asset_depreciation_runs: 'Amortización de bienes de uso',
+	fixed_assets: 'Baja de bien de uso',
 }
 
 /** Nombre en castellano del estado de un asiento (`status` en la base: active | reversed | reversal). */
