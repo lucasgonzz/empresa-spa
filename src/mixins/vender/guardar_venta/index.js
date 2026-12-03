@@ -559,6 +559,8 @@ export default {
 				descuento_puntos: this.$store.state.vender.descuento_puntos,
 				sale_status_id: this.$store.state.vender.sale_status_id,
 				discount_stock: this.$store.state.vender.discount_stock,
+				// "Entregar por remitos" (extension remitos_entregas): solo viaja prendido, como en el POST online.
+				uses_delivery_notes: this.$store.state.vender.uses_delivery_notes ? 1 : undefined,
 				iva_aplicado: this.$store.state.vender.iva_aplicado,
 				// "Sumar IVA a los artículos sin IVA": mismo dato que el POST online (store/vender/vender.js)
 				iva_en_articulos_sin_iva: this.$store.state.vender.iva_en_articulos_sin_iva,

@@ -242,6 +242,12 @@ const routes = [
         component: () => import('@/views/FormulasProduccion')
     },
     {
+        // Remitos y entregas (extensión 'remitos_entregas'): /remitos/emitidos y /remitos/pendientes.
+        path: '/remitos/:view?',
+        name: 'remitos',
+        component: () => import('@/views/Remitos')
+    },
+    {
         path: '/agenda/:view?',
         name: 'pending',
         component: () => import('@/views/Pending')

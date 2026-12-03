@@ -482,6 +482,21 @@ export default [
 		icon: 'clipboard-data',
 	},
 	{
+		// Remitos y entregas: sin la extensión el ítem no aparece en el menú (ni la pantalla sirve datos).
+		// La venta por remitos se emite desde Vender / el detalle de la venta; acá se ven y se anulan los
+		// remitos, las entregas pendientes y se emite el remito de muestra (permiso remitos.muestras).
+		text: 'Remitos',
+		path: '/remitos',
+		name: 'remitos',
+		component: '@/views/Remitos',
+		can: 'sale.index',
+		if_has_extencion: 'remitos_entregas',
+		params: {
+			view: 'emitidos',
+		},
+		icon: 'truck',
+	},
+	{
 		text: 'Tesoreria',
 		path: '/cajas',
 		name: 'caja',
