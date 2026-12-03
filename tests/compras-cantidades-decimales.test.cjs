@@ -99,3 +99,32 @@ test('CA10: el modal de entregas de acopio acepta decimales', () => {
 	componente.methods.marcar_todo_como_entregado.call(contexto)
 	assert.equal(contexto.local_items[0].add_delivered_amount, 1.2)
 })
+
+/**
+ * Corre el computed `items` de un modal de proveedores del artículo con un pivote cuya cantidad
+ * llega como texto decimal desde la API (columna decimal(12,2)) y devuelve la primera fila.
+ *
+ * @param {string} ruta Componente relativo a src/.
+ * @param {object} contexto_extra Datos propios del componente (model / article).
+ * @returns {object}
+ */
+function primera_fila_de(ruta, contexto_extra) {
+	const componente = cargar(ruta).default
+	// Los mixins globales se simulan con los métodos reales de formatting.js y stubs de price/date.
+	const contexto = Object.assign({}, formato, {
+		price(valor) { return valor },
+		date(valor) { return valor },
+	}, contexto_extra)
+	return componente.computed.items.call(contexto)[0]
+}
+
+test('CA9: los modales de proveedores muestran la última cantidad comprada sin ceros de más', () => {
+	const proveedor = cantidad => ({ name: 'Prov', pivot: { amount: cantidad, cost: 1, price: 2, provider_code: 'X' } })
+	const casos = [['10.00', '10'], ['2.50', '2,5'], ['1.25', '1,25']]
+	casos.forEach(([crudo, esperado]) => {
+		const historial = primera_fila_de('components/listado/modals/providers-history/Index.vue', { model: { providers: [proveedor(crudo)] } })
+		assert.equal(historial.amount, esperado, 'providers-history: ' + crudo)
+		const referencias = primera_fila_de('components/listado/modals/article-providers/CurrentReferences.vue', { article: { providers: [proveedor(crudo)] } })
+		assert.equal(referencias.amount, esperado, 'CurrentReferences: ' + crudo)
+	})
+})
