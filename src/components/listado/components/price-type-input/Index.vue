@@ -14,56 +14,97 @@
 			:article_price_type="article_price_type"
 			solo_lectura></price-type-monedas>
 			<final-price v-else en_tarjeta></final-price>
-			<div
-			class="price-type-card__interruptor"
-			:data-tour="precio_final_manual ? null : 'listado.campo_precio_manual'">
-				<b-form-checkbox
-				switch
-				:checked="precio_final_manual"
-				:disabled="!puede_cambiar_modo_precio_final"
-				@change="cambiar_modo_precio_final">
-					Setear precio final
-				</b-form-checkbox>
-				<div class="price-type-card__interruptor-ayuda">
-					{{ precio_final_manual ? 'Cargá el precio a mano.' : 'El sistema calcula el precio a partir del margen.' }}
-				</div>
-			</div>
+			<price-mode-switch
+			:data-tour="precio_final_manual ? null : 'listado.campo_precio_manual'"
+			:manual="precio_final_manual"
+			:disabled="!puede_cambiar_modo_precio_final"
+			@change="cambiar_modo_precio_final"></price-mode-switch>
 			<b-form-group
 			v-if="precio_final_manual"
 			class="price-type-card__campo"
 			label="Precio final">
-				<price-input></price-input>
+				<b-form-input
+				v-if="preferencia_proveedor != null"
+				type="number"
+				data-tour="listado.campo_precio_manual"
+				v-model="article.price"
+				placeholder="Precio manual"></b-form-input>
+				<price-input v-else></price-input>
 			</b-form-group>
 			<b-form-group
 			v-else-if="can('article.percentage_gain')"
 			class="price-type-card__campo"
 			label="Margen de ganancia">
-				<percentage-gain-input></percentage-gain-input>
+				<b-input-group
+				v-if="mostrar_margen_proveedor"
+				data-tour="listado.campo_margen"
+				class="price-type-card__campo--manda"
+				prepend="%">
+					<b-form-input
+					v-if="usa_margen_proveedor"
+					type="number"
+					aria-label="Margen de ganancia"
+					:value="margen_proveedor_aplicado"
+					disabled></b-form-input>
+					<b-form-input
+					v-else
+					data-testid="article-percentage_gain"
+					type="number"
+					aria-label="Margen de ganancia"
+					v-model="article.percentage_gain"
+					placeholder="Margen de ganancia"></b-form-input>
+				</b-input-group>
+				<percentage-gain-input v-else></percentage-gain-input>
 			</b-form-group>
+			<provider-margin-switch
+			v-if="mostrar_margen_proveedor && !precio_final_manual"
+			:activo="usa_margen_proveedor"
+			:margen="margen_proveedor"
+			:conserva_margen_propio="conserva_margen_propio_legacy"
+			@change="cambiar_margen_proveedor"></provider-margin-switch>
 
 			<options-price-type
 			v-if="article_price_type"
 			:price_type_store="price_type"
-			:article_price_type="article_price_type"
-			:mostrar_interruptor="false"></options-price-type>
+			:article_price_type="article_price_type"></options-price-type>
 		</div>
 
 		<price-type-monedas
 		v-else-if="article_price_type && hasExtencion('ventas_en_dolares')"
 		:ref="'ptMonedas-'+price_type.id"
 		:anclar_opciones="anclar_opciones"
-		:article_price_type="article_price_type"></price-type-monedas>
+		:article_price_type="article_price_type"
+		:usa_margen_proveedor="usa_margen_proveedor"
+		:margen_proveedor="margen_proveedor">
+			<template #provider-margin>
+				<provider-margin-switch
+				v-if="mostrar_margen_proveedor"
+				:activo="usa_margen_proveedor"
+				:margen="margen_proveedor"
+				@change="cambiar_margen_proveedor"></provider-margin-switch>
+			</template>
+		</price-type-monedas>
 
 		<div
 		v-else-if="article_price_type"
 		class="w-100">
 			
 			<cont-price-type
-			:article_price_type="article_price_type"></cont-price-type>
+			:article_price_type="article_price_type"
+			:anclar_opciones="anclar_opciones"
+			:usa_margen_proveedor="usa_margen_proveedor"
+			:margen_proveedor="margen_proveedor_aplicado">
+				<template #provider-margin>
+					<provider-margin-switch
+					v-if="mostrar_margen_proveedor"
+					:activo="usa_margen_proveedor"
+					:margen="margen_proveedor"
+					@change="cambiar_margen_proveedor"></provider-margin-switch>
+				</template>
+			</cont-price-type>
 
 			<options-price-type
 			:price_type_store="price_type"
-			:es_primera_lista="anclar_opciones"
 			:article_price_type="article_price_type"></options-price-type>
 		</div>
 
@@ -115,6 +156,8 @@
 </template>
 <script>
 import { usa_algun_margen, usa_precio_manual } from '@/utils/criterio_de_precio'
+import PriceModeSwitch from './PriceModeSwitch.vue'
+import ProviderMarginSwitch from './ProviderMarginSwitch.vue'
 
 export default {
 	props: {
@@ -123,6 +166,8 @@ export default {
 		anclar_opciones: Boolean,
 	},
 	components: {
+		PriceModeSwitch,
+		ProviderMarginSwitch,
 		PriceTypeMonedas: () => import('@/components/listado/components/price-type-input/PriceTypeMonedas'),
 		ContPriceType: () => import('@/components/listado/components/price-type-input/ContPriceType'),
 		OptionsPriceType: () => import('@/components/listado/components/price-type-input/OptionsPriceType'),
@@ -137,8 +182,14 @@ export default {
 		article() {
 			return this.$store.state.article.model
 		},
+		/** Un precio manual explícito gana aunque el artículo conserve guardados sus márgenes. */
 		precio_final_manual() {
-			return this.modo_precio_final === null ? usa_precio_manual(this.article) : this.modo_precio_final
+			if (this.modo_precio_final !== null) {
+				return this.modo_precio_final
+			}
+			return this.preferencia_proveedor != null
+				? Number(this.article.price) > 0
+				: usa_precio_manual(this.article)
 		},
 		puede_cambiar_modo_precio_final() {
 			return this.can('article.percentage_gain') || !usa_algun_margen(this.article)
@@ -148,6 +199,54 @@ export default {
 		},
 		lista_en_articulo() {
 			return (this.article.price_types || []).find(price_type => price_type.id == this.price_type.id)
+		},
+		/** Habilita el control sólo si la API reconoce la preferencia por lista. */
+		mostrar_margen_proveedor() {
+			return Boolean(this.article_price_type)
+				&& this.price_type.supports_article_price_type_provider_margin === true
+				&& this.can('article.percentage_gain')
+		},
+		/** La falta de preferencia conserva el comportamiento histórico de Precio final. */
+		preferencia_proveedor() {
+			return this.article_price_type ? this.article_price_type.pivot.use_provider_margin : null
+		},
+		/** Las listas propias arrancan apagadas; Precio final hereda el tilde del artículo. */
+		usa_margen_proveedor() {
+			const preferencia = this.preferencia_proveedor
+			return this.mostrar_margen_proveedor && Number(preferencia == null
+				? this.es_precio_final && this.article.apply_provider_percentage_gain
+				: preferencia) === 1
+		},
+		/** Obtiene el margen vigente, con prioridad para la lista asignada del mismo proveedor. */
+		margen_proveedor() {
+			const lista = this.article.provider_price_list
+			const proveedor = this.article.provider
+			const proveedor_id = this.article.provider_id
+			let valor = null
+			if (proveedor_id) {
+				if (lista && lista.provider_id == proveedor_id && lista.percentage != null && lista.percentage !== '') {
+					valor = lista.percentage
+				} else if (proveedor && proveedor.id == proveedor_id) {
+					valor = proveedor.percentage_gain
+				}
+			}
+			return valor != null && String(valor).trim() !== '' && Number.isFinite(Number(valor))
+				? Number(valor)
+				: null
+		},
+		/** Si desapareció el margen del proveedor, muestra el valor de respaldo sin pisarlo. */
+		margen_proveedor_aplicado() {
+			if (this.margen_proveedor !== null) {
+				return this.margen_proveedor
+			}
+			return this.es_precio_final
+				? this.article.percentage_gain ?? 0
+				: this.article_price_type.pivot.percentage ?? this.price_type.percentage ?? 0
+		},
+		/** La fórmula heredada puede sumar los dos márgenes hasta que se cambie el modo. */
+		conserva_margen_propio_legacy() {
+			return this.es_precio_final && this.usa_margen_proveedor
+				&& this.preferencia_proveedor == null && Number(this.article.percentage_gain) !== 0
 		},
 		mostrar_precio_final_por_moneda() {
 			return this.article.id && this.article_price_type
@@ -225,6 +324,20 @@ export default {
 		}
 	},
 	methods: {
+		/**
+		 * Envía sólo el cambio explícito. En un alta o lista sin precio, adjunta el pivote al editarlo.
+		 * @param {Boolean} usar_proveedor
+		 */
+		cambiar_margen_proveedor(usar_proveedor) {
+			if (!this.mostrar_margen_proveedor || (usar_proveedor && this.margen_proveedor === null)) {
+				return
+			}
+			const lista = this.article_price_type
+			this.$set(lista.pivot, 'use_provider_margin', usar_proveedor)
+			if (!this.lista_en_articulo) {
+				this.$set(this.article, 'price_types', (this.article.price_types || []).concat(lista))
+			}
+		},
 		cambiar_modo_precio_final(manual) {
 			this.modo_precio_final = manual
 			if (manual) {
@@ -232,8 +345,11 @@ export default {
 					valor: this.article.percentage_gain,
 					usar_proveedor: this.article.apply_provider_percentage_gain,
 				}
-				this.$set(this.article, 'percentage_gain', null)
-				this.$set(this.article, 'apply_provider_percentage_gain', 0)
+				// El modo explícito permite guardar el precio manual sin borrar el margen anterior.
+				if (this.preferencia_proveedor == null) {
+					this.$set(this.article, 'percentage_gain', null)
+					this.$set(this.article, 'apply_provider_percentage_gain', 0)
+				}
 				if (this.precio_manual_anterior !== null) {
 					this.$set(this.article, 'price', this.precio_manual_anterior)
 				}
@@ -354,6 +470,7 @@ html.dark-mode
 		align-items: center
 		justify-content: space-between
 		width: 100%
+		margin-bottom: 8px
 
 		.price-type-card__info
 			flex: 0 0 auto
@@ -382,17 +499,13 @@ html.dark-mode
 	.price-type-card__campo
 		margin: 8px 0 0
 
-		// El campo que manda: se lee como el editable de la tarjeta.
-		// El verde de este badge NO va por el token: es un color de ACCION (fondo pleno con texto
-		// blanco encima), y esos se mantienen iguales en los dos modos, igual que hace
-		// _dark_theme.sass con los .btn-primary/.btn-success. Con el verde claro del modo oscuro
-		// encima habria texto blanco sobre verde claro, que es justamente lo que no se lee.
-		.price-type-card__campo--manda
-			.input-group-text
-				background: #28a745
-				border-color: #28a745
-				color: #FFF
-				font-weight: bold
+	// El verde de este badge funciona como color de acción con texto blanco en ambos temas.
+	.price-type-card__campo--manda
+		.input-group-text
+			background: #28a745
+			border-color: #28a745
+			color: #FFF
+			font-weight: bold
 
 	.price-type-card__opciones
 		width: 100%
@@ -457,6 +570,14 @@ html.dark-mode
 	// otra moneda): se separan entre si.
 	.price-type-card__interruptor + .price-type-card__interruptor
 		margin-top: 8px
+
+	.price-type-card__margen-proveedor
+		margin-top: 8px
+
+		.price-type-card__interruptor-ayuda
+			font-size: 0.75em
+			color: var(--color-text-secondary, rgba(0, 0, 0, .55))
+			margin-top: 2px
 
 	.price-type-card__excel
 		margin-top: 8px
