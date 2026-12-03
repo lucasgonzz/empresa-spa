@@ -27,16 +27,73 @@ function unidad_de_la_sucursal(addresses, address_id) {
 }
 
 /**
- * Deja los registros de la unidad indicada y los que no tienen unidad.
+ * Deja los registros de la unidad indicada, los que no tienen unidad y los PROPIOS de la sucursal elegida (los que tienen
+ * `address_id` = esa sucursal), aunque su unidad sea otra: el filtro por unidad nunca vacía lo que es de la sucursal.
  *
  * @param {Array} lista Cajas o puntos de venta.
  * @param {Number|null} unidad_id
+ * @param {Number|String} address_id Sucursal elegida.
  * @returns {Array} Subconjunto de los mismos objetos.
  */
-function de_la_unidad_o_sin_unidad(lista, unidad_id) {
+function de_la_unidad_o_sin_unidad(lista, unidad_id, address_id) {
 	return lista.filter(function(registro) {
-		return !registro.business_unit_id || registro.business_unit_id == unidad_id
+		return !registro.business_unit_id || registro.business_unit_id == unidad_id || (!!registro.address_id && registro.address_id == address_id)
 	})
+}
+
+/**
+ * ¿Esta caja (o punto de venta) se le ofrece a Vender para la sucursal elegida? Es la misma regla de las listas, para un
+ * solo registro: sirve para no dejar elegida por defecto una caja que el filtro por unidad esconde.
+ *
+ * @param {Object|null} registro Caja o punto de venta.
+ * @param {Array} addresses
+ * @param {Number|String|null} address_id Sucursal elegida.
+ * @param {Boolean} activa ¿El comercio tiene la extensión?
+ * @returns {Boolean}
+ */
+export function es_visible_en_la_unidad(registro, addresses, address_id, activa) {
+	if (!registro) {
+		return false
+	}
+	return de_la_unidad_o_sin_unidad_con_unidad([registro], addresses, address_id, activa).length === 1
+}
+
+/**
+ * Aplica el filtro por unidad a una lista (misma regla para cajas y puntos de venta).
+ *
+ * @param {Array} lista
+ * @param {Array} addresses
+ * @param {Number|String|null} address_id
+ * @param {Boolean} activa
+ * @returns {Array}
+ */
+function de_la_unidad_o_sin_unidad_con_unidad(lista, addresses, address_id, activa) {
+	if (!activa) {
+		return lista
+	}
+	let unidad_id = unidad_de_la_sucursal(addresses, address_id)
+	return unidad_id ? de_la_unidad_o_sin_unidad(lista, unidad_id, address_id) : lista
+}
+
+/**
+ * Ids de las cajas o puntos de venta que acompañan a una sucursal al pasarla a una unidad: los que tienen `address_id` =
+ * la sucursal y están sin unidad o en la unidad de la que sale la sucursal (lo asignado a una tercera unidad no se
+ * mueve). Es el mismo criterio que aplica la API al guardar.
+ *
+ * @param {Array} lista Cajas o puntos de venta.
+ * @param {Object} sucursal Sucursal que se tilda ({ id, business_unit_id }).
+ * @returns {Array} Ids.
+ */
+export function acompanantes_de_la_sucursal(lista, sucursal) {
+	let ids = []
+	lista.forEach(function(registro) {
+		let unidad_del_registro = registro.business_unit_id || null
+		let unidad_de_origen = sucursal.business_unit_id || null
+		if (registro.address_id == sucursal.id && unidad_del_registro === unidad_de_origen) {
+			ids.push(registro.id)
+		}
+	})
+	return ids
 }
 
 /**
@@ -75,11 +132,7 @@ export function sucursales_permitidas(addresses, user, activa, address_id_actual
  * @returns {Array}
  */
 export function cajas_de_la_unidad(cajas, addresses, address_id, activa) {
-	if (!activa) {
-		return cajas
-	}
-	let unidad_id = unidad_de_la_sucursal(addresses, address_id)
-	return unidad_id ? de_la_unidad_o_sin_unidad(cajas, unidad_id) : cajas
+	return de_la_unidad_o_sin_unidad_con_unidad(cajas, addresses, address_id, activa)
 }
 
 /**
@@ -92,11 +145,7 @@ export function cajas_de_la_unidad(cajas, addresses, address_id, activa) {
  * @returns {Array}
  */
 export function puntos_de_venta_de_la_unidad(afip_informations, addresses, address_id, activa) {
-	if (!activa) {
-		return afip_informations
-	}
-	let unidad_id = unidad_de_la_sucursal(addresses, address_id)
-	return unidad_id ? de_la_unidad_o_sin_unidad(afip_informations, unidad_id) : afip_informations
+	return de_la_unidad_o_sin_unidad_con_unidad(afip_informations, addresses, address_id, activa)
 }
 
 /**
