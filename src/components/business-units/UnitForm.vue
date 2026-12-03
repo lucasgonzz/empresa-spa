@@ -30,12 +30,14 @@
 			<b-form-checkbox-group v-model="form.afip_information_ids" :options="opciones_de_puntos_de_venta" stacked></b-form-checkbox-group>
 		</b-form-group>
 
+		<small v-if="acompanan_texto" class="d-block mb-2 un-form__acompanan" data-testid="unidad-acompanan">{{ acompanan_texto }}</small>
+
 		<small class="text-muted">Si pasás una sucursal a otra unidad, sus ventas pasadas se ven en la unidad nueva.</small>
 
 	</b-modal>
 </template>
 <script>
-import { validar_unidad, armar_payload_unidad } from '@/utils/unidades_de_negocio'
+import { validar_unidad, armar_payload_unidad, acompanantes_de_la_sucursal } from '@/utils/unidades_de_negocio'
 import { mensaje_de_error } from '@/store/business_unit'
 
 /*
@@ -64,6 +66,14 @@ export default {
 	},
 	computed: {
 		/**
+		 * Aviso de que las cajas y puntos de venta de las sucursales tildadas las acompañan.
+		 *
+		 * @returns {String} '' si no hay sucursales tildadas.
+		 */
+		acompanan_texto() {
+			return this.form.address_ids.length ? 'Las cajas y puntos de venta de las sucursales tildadas pasan a esta unidad con ellas.' : ''
+		},
+		/**
 		 * @returns {Array} Opciones de sucursales con su unidad actual.
 		 */
 		opciones_de_sucursales() {
@@ -88,6 +98,36 @@ export default {
 			})
 		},
 	},
+	watch: {
+		/*
+			Al tildar una sucursal, sus cajas y puntos de venta la acompañan (la API los mueve con ella): se tildan solos y
+			se marcan "(acompaña a ...)" para que se vea. Destildarla no los destilda: se sacan a mano si no corresponde.
+		*/
+		'form.address_ids'(nuevos, anteriores) {
+			let self = this
+			let agregadas = nuevos.filter(function(id) {
+				return (anteriores || []).indexOf(id) == -1
+			})
+			agregadas.forEach(function(id) {
+				let sucursal = self.$store.state.address.models.filter(function(address) {
+					return address.id == id
+				})[0]
+				if (!sucursal || (self.unidad && self.unidad.address_ids.indexOf(id) != -1)) {
+					return
+				}
+				acompanantes_de_la_sucursal(self.$store.state.caja.models, sucursal).forEach(function(caja_id) {
+					if (self.form.caja_ids.indexOf(caja_id) == -1) {
+						self.form.caja_ids.push(caja_id)
+					}
+				})
+				acompanantes_de_la_sucursal(self.$store.state.afip_information.models, sucursal).forEach(function(punto_id) {
+					if (self.form.afip_information_ids.indexOf(punto_id) == -1) {
+						self.form.afip_information_ids.push(punto_id)
+					}
+				})
+			})
+		},
+	},
 	methods: {
 		/**
 		 * Arma las opciones de una lista de casillas: nombre y, entre paréntesis, la unidad a la que pertenece hoy.
@@ -106,6 +146,10 @@ export default {
 				})[0]
 				if (actual) {
 					texto += ' (' + actual.name + ')'
+				}
+				// Las que pertenecen a una sucursal tildada se marcan como acompañantes.
+				if (modelo.address_id && self.form.address_ids.indexOf(modelo.address_id) != -1) {
+					texto += ' · acompaña a su sucursal'
 				}
 				opciones.push({ value: modelo.id, text: texto })
 			})

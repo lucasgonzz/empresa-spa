@@ -99,7 +99,7 @@ export default {
 			return pedido
 			.then(function(res) {
 				indicar_carga(commit, false)
-				return dispatch('cargar').then(function() {
+				return dispatch('recargar_recursos').then(function() {
 					return res.data.model
 				})
 			})
@@ -120,12 +120,25 @@ export default {
 			return axios.delete(BASE_API + '/' + id)
 			.then(function() {
 				indicar_carga(commit, false)
-				return dispatch('cargar')
+				return dispatch('recargar_recursos')
 			})
 			.catch(function(err) {
 				indicar_carga(commit, false)
 				throw err
 			})
+		},
+		/**
+		 * Vuelve a pedir las unidades Y las sucursales, cajas y puntos de venta: la API reasigna `business_unit_id` (y
+		 * mueve las cajas y puntos de venta que acompañan a una sucursal), y Vender filtra con lo que hay en esos stores.
+		 *
+		 * @param {Object} contexto Contexto de Vuex.
+		 * @returns {Promise}
+		 */
+		recargar_recursos({ dispatch }) {
+			dispatch('address/getModels', null, { root: true })
+			dispatch('caja/getModels', null, { root: true })
+			dispatch('afip_information/getModels', null, { root: true })
+			return dispatch('cargar')
 		},
 		/**
 		 * Pide el tablero consolidado de un período.

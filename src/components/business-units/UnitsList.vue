@@ -8,6 +8,12 @@
 
 		<b-alert v-if="error" show variant="danger" data-testid="unidades-de-negocio-error">{{ error }}</b-alert>
 
+		<!-- Qué separa una unidad hoy (el filtro de listados y la tesorería por unidad llegan más adelante). -->
+		<div class="un-lista__ayuda" data-testid="unidades-de-negocio-que-separa">
+			Hoy una unidad separa las sucursales, cajas y puntos de venta que se ofrecen en Vender y el tablero de ventas y cajas.
+			Los listados (ventas, compras, gastos, Tesorería y Reportes), los clientes y los productos siguen siendo de todo el negocio.
+		</div>
+
 		<div v-if="puede_editar" class="un-lista__acciones">
 			<b-button variant="primary" class="btn-modulo" data-testid="unidades-de-negocio-nueva" @click="nueva">Nueva unidad</b-button>
 		</div>
@@ -164,6 +170,11 @@ export default {
 .un-lista
 	&__acciones
 		margin-bottom: 10px
+
+	&__ayuda
+		margin-bottom: 12px
+		font-size: 13px
+		color: var(--color-text-secondary)
 
 	&__punto
 		display: inline-block
