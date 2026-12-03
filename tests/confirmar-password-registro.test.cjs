@@ -2,7 +2,7 @@
 // Ejecutar con: node --test tests/confirmar-password-registro.test.cjs
 // No levanta servidores: carga el modelo declarativo real de Configuración Online.
 //
-//  - CA4: el modelo declara el interruptor `confirmar_password_al_registrarse` (casilla con descripción
+//  - CA4: el modelo declara el interruptor `repetir_contrasena_al_registrarse` (casilla con descripción
 //    para el dueño) en el grupo «Registro de clientes», justo después de `pedir_barrio_al_registrarse`.
 const { test } = require('node:test')
 const assert = require('node:assert/strict')
@@ -21,8 +21,8 @@ test('la configuración declara el interruptor junto a pedir el barrio', functio
 
 	// Inmediatamente después del barrio tiene que estar el interruptor nuevo.
 	const casilla = propiedades[indice_barrio + 1]
-	assert.ok(casilla && casilla.key === 'confirmar_password_al_registrarse',
-		'confirmar_password_al_registrarse debe declararse justo después de pedir_barrio_al_registrarse')
+	assert.ok(casilla && casilla.key === 'repetir_contrasena_al_registrarse',
+		'repetir_contrasena_al_registrarse debe declararse justo después de pedir_barrio_al_registrarse')
 	assert.equal(casilla.type, 'checkbox')
 	assert.equal(casilla.text, 'Pedir que el cliente confirme la contraseña al registrarse')
 	assert.equal(typeof casilla.description, 'string')
@@ -39,7 +39,7 @@ test('la configuración declara el interruptor junto a pedir el barrio', functio
 
 	// Una sola declaración de la clave.
 	const repetidas = propiedades.filter(function (prop) {
-		return prop.key === 'confirmar_password_al_registrarse'
+		return prop.key === 'repetir_contrasena_al_registrarse'
 	})
 	assert.equal(repetidas.length, 1)
 })
