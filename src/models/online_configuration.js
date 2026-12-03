@@ -74,7 +74,7 @@ export default {
 		// Interruptor por negocio (ticket #201): al activarlo, el formulario de registro de la tienda pide escribir la contraseña dos veces.
 		{
 			text: 'Pedir que el cliente confirme la contraseña al registrarse',
-			key: 'confirmar_password_al_registrarse',
+			key: 'repetir_contrasena_al_registrarse',
 			type: 'checkbox',
 			description: 'Si se activa, quien se registra en la tienda tiene que escribir la contraseña dos veces y deben coincidir para crear la cuenta. No cambia el inicio de sesión ni las cuentas ya creadas.',
 		},
