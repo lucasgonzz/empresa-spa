@@ -236,6 +236,12 @@ const routes = [
         component: () => import('@/views/Accounting')
     },
     {
+        // Fórmulas y producción (extensión 'formulas_produccion'): /formulas-produccion/ordenes y /formulas-produccion/formulas.
+        path: '/formulas-produccion/:view?',
+        name: 'formulas_produccion',
+        component: () => import('@/views/FormulasProduccion')
+    },
+    {
         path: '/agenda/:view?',
         name: 'pending',
         component: () => import('@/views/Pending')

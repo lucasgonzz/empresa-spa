@@ -30,6 +30,17 @@
 						<div class="lote-trazabilidad__detalle">
 							<div>{{ descripcion(fila) }}</div>
 							<div class="lote-trazabilidad__fecha">{{ fecha_de(fila) }}</div>
+							<!-- Producción: con qué insumos y de qué lotes se hizo este lote (hacia atrás). -->
+							<ul
+							v-if="fila.tipo == 'produccion' && fila.inputs && fila.inputs.length"
+							class="lote-trazabilidad__insumos"
+							data-testid="lote-produccion-insumos">
+								<li
+								v-for="(insumo, indice) in fila.inputs"
+								:key="'insumo-' + indice">
+									{{ texto_de_insumo(insumo) }}
+								</li>
+							</ul>
 						</div>
 						<strong class="lote-trazabilidad__cantidad lote-trazabilidad__cantidad--entra">
 							{{ cantidad_con_signo(fila.amount) }}
@@ -73,12 +84,17 @@
 </template>
 <script>
 import moment from 'moment'
+import { descripcion_de_trazabilidad_de_produccion, fecha_corta, formatear_cantidad } from '@/utils/formulas_produccion'
 
 /*
 	Trazabilidad de un lote en los dos sentidos (`GET api/article-lots/{id}/trazabilidad`):
 	"De dónde vino" (compra con proveedor y número, stock anterior a los lotes, ajustes) y "A dónde
 	fue" (venta con cliente y número, movimiento entre depósitos, baja, ajuste). Las cantidades
 	vienen con signo.
+
+	Con la extensión `formulas_produccion` aparecen dos tipos más: `produccion` (de dónde vino: la
+	orden y los insumos con su lote y vencimiento) y `consumo_produccion` (a dónde fue: la orden y el
+	producto y lote en los que terminó).
 */
 export default {
 	props: {
@@ -172,7 +188,26 @@ export default {
 			if (fila.tipo == 'ajuste') {
 				return 'Ajuste manual de stock'
 			}
+			/* Fórmulas y producción: de qué orden salió el lote, o en qué orden se usó. */
+			if (fila.tipo == 'produccion' || fila.tipo == 'consumo_produccion') {
+				return descripcion_de_trazabilidad_de_produccion(fila)
+			}
 			return fila.tipo ? String(fila.tipo) : 'Movimiento'
+		},
+		/**
+		 * Línea de un insumo de la producción: "Leche · lote L1 · vence 10/01/2027 · 3,00".
+		 *
+		 * @param {Object} insumo { article_name, lot_code, expiration_date, amount }
+		 * @returns {String}
+		 */
+		texto_de_insumo(insumo) {
+			let partes = [insumo.article_name || 'Insumo']
+			partes.push(insumo.lot_code ? 'lote ' + insumo.lot_code : 'sin lote')
+			if (insumo.expiration_date) {
+				partes.push('vence ' + fecha_corta(insumo.expiration_date))
+			}
+			partes.push(formatear_cantidad(insumo.amount))
+			return partes.join(' · ')
 		},
 		/**
 		 * Fecha y hora del movimiento, si la API la manda.
@@ -247,6 +282,12 @@ export default {
 
 	&__fecha
 		font-size: 0.8rem
+		color: var(--color-text-secondary)
+
+	&__insumos
+		margin: 4px 0 0
+		padding-left: 18px
+		font-size: 0.85rem
 		color: var(--color-text-secondary)
 
 	&__cantidad

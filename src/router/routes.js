@@ -468,6 +468,20 @@ export default [
 		icon: 'journal-text',
 	},
 	{
+		// Fórmulas y producción: sin la extensión el ítem no aparece en el menú (ni la pantalla sirve datos).
+		// Es una pantalla simple (fórmula + orden de un paso); Producción V2 conserva su propio ítem y su gate.
+		text: 'Fórmulas y producción',
+		path: '/formulas-produccion',
+		name: 'formulas_produccion',
+		component: '@/views/FormulasProduccion',
+		can: 'produccion.index',
+		if_has_extencion: 'formulas_produccion',
+		params: {
+			view: 'ordenes',
+		},
+		icon: 'clipboard-data',
+	},
+	{
 		text: 'Tesoreria',
 		path: '/cajas',
 		name: 'caja',
