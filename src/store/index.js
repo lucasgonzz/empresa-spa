@@ -136,6 +136,7 @@ import pending from '@/store/pending'
 import pending_completed from '@/store/pending_completed'
 // Agenda de tareas (Alertas -> Agenda). No es un ABM: trabaja con ocurrencias que expande la API.
 import agenda from '@/store/agenda'
+import article_lot from '@/store/article_lot'
 
 import article_discount_blanco from '@/store/article_discount_blanco'
 import article_surchage from '@/store/article_surchage'
@@ -461,6 +462,7 @@ export default new Vuex.Store({
         pending,
         pending_completed,
         agenda,
+        article_lot,
 
         article_discount_blanco,
         article_surchage,
