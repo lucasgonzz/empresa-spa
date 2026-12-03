@@ -501,15 +501,38 @@ export default {
 		/**
 		 * Puntos de venta de ARCA del negocio, para la barra de Posicion Fiscal. Si falla deja la lista
 		 * vacia: la barra no aparece y la pantalla sigue mostrando "Todos" (no es un error que corte nada).
+		 *
+		 * Si el punto de venta elegido (state.punto_venta_clave) ya no esta en la lista recargada (o la lista
+		 * quedo vacia y la barra se oculta), vuelve a "Todos" y pide de nuevo la posicion fiscal: asi nunca
+		 * queda un filtro aplicado que el usuario no puede ver ni cambiar.
 		 */
-		getPuntosDeVenta({commit}) {
+		getPuntosDeVenta({commit, state, dispatch}) {
+			let reconciliar_clave = (lista) => {
+				let clave_elegida = state.punto_venta_clave
+				if (!clave_elegida) {
+					return
+				}
+				let sigue_en_la_lista = false
+				lista.forEach(punto => {
+					if (punto.clave == clave_elegida) {
+						sigue_en_la_lista = true
+					}
+				})
+				if (!sigue_en_la_lista) {
+					commit('setPuntoVentaClave', '')
+					dispatch('getPosicionFiscal')
+				}
+			}
 			return axios.get('api/reportes/posicion-fiscal/puntos-de-venta', CONFIG_SIN_AVISO_GLOBAL)
 			.then(res => {
-				commit('setPuntosDeVenta', res.data.puntos_de_venta || [])
+				let lista = res.data.puntos_de_venta || []
+				commit('setPuntosDeVenta', lista)
+				reconciliar_clave(lista)
 			})
 			.catch(err => {
 				console.log(err)
 				commit('setPuntosDeVenta', [])
+				reconciliar_clave([])
 			})
 		},
 

@@ -4,7 +4,8 @@
 	veia antes); cada otro item es un punto de venta (CUIT + número). Al elegir uno cambian el IVA débito y el de
 	notas de crédito; compras, percepciones y retenciones son del negocio entero y no cambian.
 
-	Con menos de dos puntos de venta no hay nada que elegir y la barra no se dibuja. -->
+	La barra se dibuja siempre que el negocio tenga al menos un punto de venta ("Todos" + cada punto), aunque
+	sea uno solo; si la lista viene vacia no se dibuja. -->
 	<div
 	v-if="visible"
 	class="selector-punto-venta-row"
@@ -46,9 +47,9 @@ export default {
 		clave() {
 			return this.$store.state.reportes.punto_venta_clave
 		},
-		/* Con menos de dos puntos de venta no hay nada que elegir */
+		/* Se muestra con uno o mas puntos de venta; sin ninguno no hay nada que mostrar */
 		visible() {
-			return this.puntos.length >= 2
+			return this.puntos.length >= 1
 		},
 	},
 	methods: {
