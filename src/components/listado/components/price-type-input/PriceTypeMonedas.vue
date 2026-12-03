@@ -40,6 +40,12 @@
             </div>
 
             <div v-if="!solo_lectura" class="price-type-card__campos">
+                <price-mode-switch
+                :manual="local.ptm[moneda.id].setear_precio_final == 1"
+                :disabled="local.ptm[moneda.id].cotizar_desde_otra_moneda == 1"
+                :ayuda="local.ptm[moneda.id].cotizar_desde_otra_moneda == 1 ? 'El precio se cotiza desde la otra moneda.' : null"
+                @change="cambiar_modo_precio(moneda.id, $event)"></price-mode-switch>
+
                 <b-input-group
                 v-if="!is_inputs_disabled(moneda.id, 'percentage') && can('article.percentage_gain')"
                 class="price-type-card__campo price-type-card__campo--manda"
@@ -47,7 +53,9 @@
                     <b-form-input
                     type="number"
                     aria-label="Margen de ganancia"
-                    v-model.number="local.ptm[moneda.id].percentage"
+                    :value="margen_editable(local.ptm[moneda.id])"
+                    :disabled="usa_margen_proveedor"
+                    @input="editar_margen(moneda.id, $event)"
                     @change="toPayload"
                     placeholder="Porcentaje"></b-form-input>
                 </b-input-group>
@@ -63,32 +71,13 @@
                     v-model.number="local.ptm[moneda.id].final_price"
                     placeholder="Precio final"></b-form-input>
                 </b-input-group>
+
+                <template v-if="moneda === moneda_para_margen_proveedor">
+                    <slot name="provider-margin"></slot>
+                </template>
             </div>
 
             <div v-if="!solo_lectura" class="price-type-card__opciones m-t-10">
-                <div class="price-type-card__interruptor">
-                    <b-form-checkbox
-                    switch
-                    variant="success"
-                    :value="1"
-                    @change="toPayload"
-                    :unchecked-value="0"
-                    :disabled="local.ptm[moneda.id].cotizar_desde_otra_moneda == 1"
-                    v-model="local.ptm[moneda.id].setear_precio_final"
-                    size="sm">Setear precio final</b-form-checkbox>
-
-                    <div class="price-type-card__interruptor-ayuda">
-                        <template v-if="local.ptm[moneda.id].cotizar_desde_otra_moneda == 1">
-                            No se carga: el precio sale de la otra moneda
-                        </template>
-                        <template v-else-if="local.ptm[moneda.id].setear_precio_final == 1">
-                            Cargá el precio y el sistema calcula el margen.
-                        </template>
-                        <template v-else>
-                            Cargá el margen y el sistema calcula el precio.
-                        </template>
-                    </div>
-                </div>
 
                 <!--
                     🔴 El `data-tour` va en un div envolvente y NO en el `b-form-checkbox`, y esto se
@@ -127,13 +116,17 @@
 </template>
 <script>
 import descripcion_de_lista from '@/components/listado/components/price-type-input/descripcion_de_lista'
+import PriceModeSwitch from './PriceModeSwitch.vue'
 
 export default {
     mixins: [descripcion_de_lista],
+    components: { PriceModeSwitch },
     props: {
         article_price_type: Object,
         anclar_opciones: Boolean,
         solo_lectura: Boolean,
+        usa_margen_proveedor: Boolean,
+        margen_proveedor: Number,
     },
     data() {
         return {
@@ -149,6 +142,15 @@ export default {
         },
         article() {
             return this.$store.state.article.model
+        },
+        /** La preferencia es de la lista, por eso el control se muestra una vez bajo los márgenes. */
+        moneda_para_margen_proveedor() {
+            if (this.solo_lectura) {
+                return null
+            }
+            const editables = this.monedas.filter(moneda => this.local.ptm[moneda.id]
+                && !this.is_inputs_disabled(moneda.id, 'percentage'))
+            return editables[editables.length - 1]
         },
     },
     created() {
@@ -225,13 +227,46 @@ export default {
                 return 'Precio fijado a mano'
             }
 
-            const valor = entry.percentage
+            const valor = this.margen_editable(entry)
 
             if (valor === null || valor === '' || typeof valor == 'undefined') {
                 return 'Margen de 0%'
             }
 
             return 'Margen de ' + this.porcentaje_es(Math.round(parseFloat(valor) * 100) / 100) + '%'
+        },
+
+        /**
+         * Muestra la fuente efectiva sin reemplazar el porcentaje particular de la moneda.
+         * @param {Object} entry Fila editable de la moneda.
+         * @returns {Number|String|null} Margen mostrado.
+         */
+        margen_editable(entry) {
+            return this.usa_margen_proveedor && this.margen_proveedor !== null
+                ? this.margen_proveedor
+                : entry.percentage
+        },
+
+        /**
+         * Mantiene la conversión numérica de v-model.number al editar el margen propio.
+         * @param {Number} moneda_id
+         * @param {String} valor
+         */
+        editar_margen(moneda_id, valor) {
+            if (!this.usa_margen_proveedor) {
+                const numero = parseFloat(valor)
+                this.local.ptm[moneda_id].percentage = Number.isNaN(numero) ? valor : numero
+            }
+        },
+
+        /**
+         * Cambia el modo de la moneda sin tocar la preferencia de proveedor de la lista.
+         * @param {Number} moneda_id
+         * @param {Boolean} manual
+         */
+        cambiar_modo_precio(moneda_id, manual) {
+            this.local.ptm[moneda_id].setear_precio_final = Number(manual)
+            this.toPayload()
         },
 
         is_inputs_disabled(moneda_id, field) {

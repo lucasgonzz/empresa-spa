@@ -1,40 +1,6 @@
 <template>
 
-	<!--
-		Misma regla que la tarjeta que lo contiene: una instancia por lista de precios, asi que el
-		`data-tour` sale solo en la primera. Ver el comentario de `price-type-input/Index.vue`.
-
-		⚠️ Con la extension `ventas_en_dolares` prendida este componente NO se monta (`Index.vue`
-		dibuja `PriceTypeMonedas` en su lugar), asi que el paso del clip 1.3 que lo senala
-		desaparece en una cuenta con dolares. El motor lo saltea solo.
-	-->
-	<div
-	:data-tour="es_primera_lista ? 'listado.opciones_lista_precio' : null"
-	class="price-type-card__opciones m-t-10">
-
-		<!-- El interruptor que invierte cual de los dos campos manda. Va separado y con su
-		     explicacion: antes estaba abajo, con el mismo peso visual que "Incluir en Excel", que es
-		     un tema completamente distinto. -->
-		<div v-if="mostrar_interruptor" class="price-type-card__interruptor">
-			<b-form-checkbox
-			switch
-			variant="success"
-			:value="1"
-			:unchecked-value="0"
-			:checked="Number(article_price_type.pivot.setear_precio_final) === 1 ? 1 : 0"
-			@change="article_price_type.pivot.setear_precio_final = $event">
-				Setear precio final
-			</b-form-checkbox>
-			<div class="price-type-card__interruptor-ayuda">
-				<template v-if="Number(article_price_type.pivot.setear_precio_final) === 1">
-					Cargá el precio y el sistema calcula el margen.
-				</template>
-				<template v-else>
-					Cargá el margen y el sistema calcula el precio.
-				</template>
-			</div>
-		</div>
-
+	<div class="price-type-card__opciones">
 		<!-- Datos calculados, subordinados. "Monto ganancia" se calcula SIEMPRE
 		     (ArticlePricesHelper::aplicar_price_type_surchages lo devuelve haya o no recargos), asi
 		     que ya no vive adentro del v-if de los recargos: hasta el 5/8/2026 estaba ahi y no se
@@ -74,11 +40,6 @@ export default {
 	props: {
 		article_price_type: Object,
 		price_type_store: Object,
-		es_primera_lista: Boolean,
-		mostrar_interruptor: {
-			type: Boolean,
-			default: true,
-		},
 	},
 	computed: {
 		/**
