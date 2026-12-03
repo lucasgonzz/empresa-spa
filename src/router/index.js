@@ -254,6 +254,12 @@ const routes = [
         component: () => import('@/views/FacturasDeCredito')
     },
     {
+        // Tableros externos (extensión 'api_datos'): claves de solo lectura para Power BI, Excel y Looker Studio.
+        path: '/tableros-externos',
+        name: 'tableros_externos',
+        component: () => import('@/views/TablerosExternos')
+    },
+    {
         path: '/agenda/:view?',
         name: 'pending',
         component: () => import('@/views/Pending')

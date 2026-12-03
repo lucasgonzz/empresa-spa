@@ -508,6 +508,17 @@ export default [
 		icon: 'bank',
 	},
 	{
+		// Tableros externos: claves de solo lectura para conectar Power BI, Excel o Looker Studio. Sin la extensión no
+		// aparece en el menú, y solo lo ve el dueño o un empleado con admin_access.
+		text: 'Tableros externos',
+		path: '/tableros-externos',
+		name: 'tableros_externos',
+		component: '@/views/TablerosExternos',
+		check_is_owner: true,
+		if_has_extencion: 'api_datos',
+		icon: 'bar-chart-line',
+	},
+	{
 		text: 'Tesoreria',
 		path: '/cajas',
 		name: 'caja',
