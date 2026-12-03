@@ -91,29 +91,21 @@ export default {
 		/**
 		 * Texto del renglón específico de un rol: la caja o el concepto de gasto al que corresponde.
 		 *
-		 * @param {Object} rol Rol tal como lo devuelve la API.
+		 * @param {Object} rol Rol tal como lo devuelve la API (con `reference_name`).
 		 * @returns {String} Por ejemplo 'Caja: Banco Nación'; vacío en los roles generales.
 		 */
 		texto_de_referencia(rol) {
 			if (!rol.reference_type) {
 				return ''
 			}
-			let nombre = ''
-			let lista = []
 			let prefijo = 'Detalle'
 			if (rol.reference_type == 'caja') {
 				prefijo = 'Caja'
-				lista = this.$store.state.caja ? this.$store.state.caja.models : []
 			} else if (rol.reference_type == 'expense_concept') {
 				prefijo = 'Concepto de gasto'
-				lista = this.$store.state.expense_concept ? this.$store.state.expense_concept.models : []
 			}
-			;(lista || []).forEach(function(elemento) {
-				if (elemento.id == rol.reference_id) {
-					nombre = elemento.name
-				}
-			})
-			return prefijo + ': ' + (nombre || '#' + rol.reference_id)
+			/* La API manda el nombre de la caja o del concepto en `reference_name`. */
+			return prefijo + ': ' + (rol.reference_name || '#' + rol.reference_id)
 		},
 		/**
 		 * Opciones del select de un rol: las cuentas imputables activas, más la cuenta que tiene hoy

@@ -3,7 +3,7 @@
 	class="contab-asiento"
 	:class="{
 		'contab-asiento--anulado': asiento.status == 'reversed',
-		'contab-asiento--contraasiento': asiento.status == 'reversal',
+		'contab-asiento--contraasiento': asiento.is_reversal,
 	}"
 	:data-testid="'contabilidad-asiento-' + asiento.id">
 
@@ -21,15 +21,11 @@
 				variant="light">
 					Automático
 				</b-badge>
+				<!-- Estado en castellano: Vigente, Anulado (lo contrarrestó un contraasiento) o Contraasiento. -->
 				<b-badge
-				v-if="asiento.status == 'reversed'"
-				variant="secondary">
-					Anulado
-				</b-badge>
-				<b-badge
-				v-if="asiento.status == 'reversal'"
-				variant="warning">
-					Contraasiento
+				:variant="asiento.status == 'reversed' ? 'secondary' : (asiento.is_reversal ? 'warning' : 'success')"
+				:data-testid="'contabilidad-asiento-estado-' + asiento.id">
+					{{ estado }}
 				</b-badge>
 				<b-badge
 				v-if="asiento.version > 1"
@@ -67,6 +63,11 @@
 			v-if="origen"
 			class="contab-asiento__origen">
 				({{ origen }})
+			</small>
+			<small
+			v-if="asiento.is_reversal && asiento.reversed_entry_id"
+			class="contab-asiento__origen">
+				(anula el asiento #{{ asiento.reversed_entry_id }})
 			</small>
 		</p>
 
@@ -109,7 +110,7 @@
 	</article>
 </template>
 <script>
-import { formato_importe, fecha_corta, etiqueta_de_origen } from '@/store/accounting'
+import { formato_importe, fecha_corta, etiqueta_de_origen, etiqueta_de_estado } from '@/store/accounting'
 
 /*
 	Un asiento del libro diario: fecha, número, descripción y renglones con código y nombre de
@@ -135,6 +136,14 @@ export default {
 		 */
 		se_puede_editar() {
 			return this.asiento.is_manual && this.asiento.status == 'active'
+		},
+		/**
+		 * Estado del asiento en castellano.
+		 *
+		 * @returns {String} 'Vigente' | 'Anulado' | 'Contraasiento'
+		 */
+		estado() {
+			return etiqueta_de_estado(this.asiento.status)
 		},
 		/**
 		 * Texto del documento que originó el asiento ('Venta #12'); vacío en los manuales.

@@ -71,6 +71,19 @@
 				</b-table>
 			</div>
 
+			<!-- La API trae 200 movimientos por página. -->
+			<div
+			v-if="paginacion.last_page > 1"
+			class="contab-mayor__paginado">
+				<b-pagination
+				:value="paginacion.page"
+				:total-rows="paginacion.total"
+				:per-page="paginacion.per_page"
+				align="center"
+				data-testid="contabilidad-mayor-paginado"
+				@change="cargar"></b-pagination>
+			</div>
+
 			<small class="contab-mayor__leyenda">D: saldo deudor · A: saldo acreedor</small>
 
 		</template>
@@ -110,6 +123,9 @@ export default {
 		},
 		saldo_anterior() {
 			return this.$store.state.accounting.mayor_saldo_anterior
+		},
+		paginacion() {
+			return this.$store.state.accounting.mayor_paginacion
 		},
 		/**
 		 * Cuenta elegida; al cambiarla se vuelve a pedir el mayor.
@@ -157,15 +173,12 @@ export default {
 			return filas
 		},
 		/**
-		 * Saldo al final del rango: el corrido del último movimiento, o el anterior si no hubo movimientos.
+		 * Saldo al final del rango (el que calcula la API, que sirve aunque haya varias páginas).
 		 *
 		 * @returns {Number}
 		 */
 		saldo_final() {
-			if (!this.movimientos.length) {
-				return this.saldo_anterior
-			}
-			return this.movimientos[this.movimientos.length - 1].balance
+			return this.$store.state.accounting.mayor_saldo_final
 		},
 	},
 	created() {
@@ -175,10 +188,11 @@ export default {
 		/**
 		 * Pide el mayor de la cuenta elegida con el rango vigente.
 		 *
+		 * @param {Number} pagina Página pedida; si el evento del filtro manda otra cosa, la primera.
 		 * @returns {void}
 		 */
-		cargar() {
-			this.$store.dispatch('accounting/cargar_mayor')
+		cargar(pagina) {
+			this.$store.dispatch('accounting/cargar_mayor', typeof pagina == 'number' ? pagina : 1)
 		},
 		/**
 		 * @param {Number} valor
@@ -237,6 +251,9 @@ export default {
 		min-width: 640px
 		td
 			font-variant-numeric: tabular-nums
+
+	&__paginado
+		margin-top: 8px
 
 	&__leyenda
 		display: block

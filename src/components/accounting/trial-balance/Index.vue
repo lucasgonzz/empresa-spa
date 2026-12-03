@@ -20,13 +20,6 @@
 			</span>
 		</div>
 
-		<b-form-checkbox
-		v-model="mostrar_sin_movimientos"
-		class="contab-sumas__sin-movimientos"
-		data-testid="contabilidad-sumas-sin-movimientos">
-			Mostrar también las cuentas sin movimientos
-		</b-form-checkbox>
-
 		<b-alert
 		v-if="cargado && !filas.length"
 		show
@@ -112,8 +105,6 @@ export default {
 		return {
 			/* Ya llegó la primera respuesta. */
 			cargado: false,
-			/* Mostrar las cuentas que no tuvieron movimientos en el rango. */
-			mostrar_sin_movimientos: false,
 			/* Columnas de la tabla. */
 			campos: [
 				{ key: 'code', label: 'Código' },
@@ -140,21 +131,17 @@ export default {
 		},
 		/**
 		 * Filas listas para la tabla, ordenadas por código y con su nivel de sangría (cantidad de
-		 * puntos del código). Las cuentas sin movimientos se ocultan salvo que se pida verlas.
+		 * puntos del código). La API sólo manda las cuentas con movimientos en el rango (y sus padres).
 		 *
 		 * @returns {Array}
 		 */
 		filas() {
-			let mostrar_todas = this.mostrar_sin_movimientos
 			let cuentas_por_codigo = this.cuentas_por_codigo
 			let codigos_con_hijas = this.codigos_con_hijas
 			let filas = []
 			this.$store.state.accounting.sumas.forEach(function(fila) {
 				let debe = a_numero(fila.debit)
 				let haber = a_numero(fila.credit)
-				if (!mostrar_todas && Math.round(debe * 100) == 0 && Math.round(haber * 100) == 0) {
-					return
-				}
 				let cuenta = cuentas_por_codigo[String(fila.code)] || {}
 				let nivel = String(fila.code || '').split('.').length - 1
 				/* Una cuenta es agrupadora si la API o el plan lo dicen, o si otra fila cuelga de su código. */
@@ -306,9 +293,6 @@ export default {
 		font-variant-numeric: tabular-nums
 		&--error
 			border-color: var(--color-text-danger-strong, #9c3a36)
-
-	&__sin-movimientos
-		margin-bottom: 12px
 
 	&__tabla
 		// Piso de ancho: abajo de esto las celdas se parten; con `responsive` scrollea dentro de su caja.

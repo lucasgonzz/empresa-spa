@@ -17,7 +17,7 @@ axios.defaults.baseURL = env('VUE_APP_API_URL')
  * - POST api/contabilidad/cuentas            -> { model }   PUT/DELETE api/contabilidad/cuentas/{id}
  * - GET  api/contabilidad/roles              -> { models: [rol] }   PUT api/contabilidad/roles/{id}
  * - GET  api/contabilidad/diario             -> { models: [asiento con lines], total, per_page, current_page, last_page }
- * - GET  api/contabilidad/mayor              -> { opening_balance, models: [{ date, debit, credit, balance }] }
+ * - GET  api/contabilidad/mayor              -> { opening_balance, closing_balance, models: [{ num, date, description, debit, credit, balance }], total, per_page, current_page, last_page }
  * - GET  api/contabilidad/sumas-y-saldos     -> { models: [{ code, name, debit, credit, debit_balance, credit_balance }], totals, balancea }
  * - GET  api/contabilidad/pendientes         -> { models: [{ id, source_type, source_id, attempts, error }] }
  * - POST api/contabilidad/procesar           -> reintenta los pendientes
@@ -79,6 +79,23 @@ const NOMBRES_DE_ORIGENES = {
 	cheques: 'Cheque',
 	movimiento_cajas: 'Movimiento de caja',
 	movimiento_entre_cajas: 'Transferencia entre cajas',
+}
+
+/** Nombre en castellano del estado de un asiento (`status` en la base: active | reversed | reversal). */
+const NOMBRES_DE_ESTADOS = {
+	active: 'Vigente',
+	reversed: 'Anulado',
+	reversal: 'Contraasiento',
+}
+
+/**
+ * Nombre en castellano del estado de un asiento.
+ *
+ * @param {String} estado Valor de `status`.
+ * @returns {String} 'Vigente' | 'Anulado' | 'Contraasiento'; el valor tal cual si no se conoce.
+ */
+export function etiqueta_de_estado(estado) {
+	return NOMBRES_DE_ESTADOS[estado] || estado || ''
 }
 
 /**
@@ -257,6 +274,10 @@ export function normalizar_asiento(asiento) {
 		status: asiento.status || 'active',
 		version: asiento.version || 1,
 		is_manual: Number(asiento.is_manual) == 1,
+		/* Contraasiento: la API manda `is_reversal`; si faltara, se deduce del estado. */
+		is_reversal: asiento.is_reversal === undefined ? asiento.status == 'reversal' : !!asiento.is_reversal,
+		/* Id del asiento que este contraasiento anula (null en los demás). */
+		reversed_entry_id: asiento.reversed_entry_id || asiento.reverses_entry_id || null,
 		source_type: asiento.source_type || null,
 		source_id: asiento.source_id || null,
 		lines: lineas,
@@ -303,7 +324,9 @@ export default {
 		/* Mayor de la cuenta elegida: saldo anterior y movimientos con saldo corrido. */
 		mayor_cuenta_id: null,
 		mayor_saldo_anterior: 0,
+		mayor_saldo_final: 0,
 		mayor: [],
+		mayor_paginacion: { page: 1, per_page: 200, total: 0, last_page: 1 },
 
 		/* Sumas y saldos: filas del árbol, totales y bandera "balancea". */
 		sumas: [],
@@ -355,6 +378,8 @@ export default {
 		},
 		set_mayor(state, payload) {
 			state.mayor_saldo_anterior = payload.saldo_anterior
+			state.mayor_saldo_final = payload.saldo_final
+			state.mayor_paginacion = payload.paginacion
 			state.mayor = payload.movimientos
 		},
 		set_sumas(state, payload) {
@@ -480,23 +505,31 @@ export default {
 		 * Pide el mayor de la cuenta elegida con el rango vigente. Sin cuenta elegida no pide nada.
 		 *
 		 * @param {Object} contexto Contexto de Vuex.
+		 * @param {Number} pagina Página pedida (la API trae 200 movimientos por página); por defecto la primera.
 		 * @returns {Promise}
 		 */
-		cargar_mayor({ state, commit }) {
+		cargar_mayor({ state, commit }, pagina) {
 			if (!state.mayor_cuenta_id) {
-				commit('set_mayor', { saldo_anterior: 0, movimientos: [] })
+				commit('set_mayor', { saldo_anterior: 0, saldo_final: 0, movimientos: [], paginacion: { page: 1, per_page: 200, total: 0, last_page: 1 } })
 				return Promise.resolve([])
 			}
 			commit('auth/setMessage', 'Cargando el mayor de la cuenta', { root: true })
 			commit('auth/setLoading', true, { root: true })
-			let parametros = Object.assign(parametros_de_rango(state), { cuenta_id: state.mayor_cuenta_id })
+			let parametros = Object.assign(parametros_de_rango(state), { cuenta_id: state.mayor_cuenta_id, page: pagina || 1 })
 			return axios.get(BASE_API + 'mayor', { params: parametros })
 			.then(function(res) {
 				commit('auth/setLoading', false, { root: true })
 				commit('auth/setMessage', '', { root: true })
 				commit('set_mayor', {
 					saldo_anterior: a_numero(res.data.opening_balance),
+					saldo_final: a_numero(res.data.closing_balance),
 					movimientos: res.data.models || [],
+					paginacion: {
+						page: Number(res.data.current_page) || 1,
+						per_page: Number(res.data.per_page) || 200,
+						total: Number(res.data.total) || 0,
+						last_page: Number(res.data.last_page) || 1,
+					},
 				})
 				return res.data.models
 			})
