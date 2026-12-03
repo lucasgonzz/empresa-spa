@@ -245,3 +245,4 @@ export default {
 // El estilo va en el <td> y no en el <tr> (ver _controles_modulo.sass).
 .tabla-modulo-wrapper .tabla-modulo .contab-posicion__fila--actual td
 	font-weight: 700
+</style>

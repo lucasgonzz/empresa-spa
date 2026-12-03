@@ -148,3 +148,4 @@ export default {
 
 	&__error
 		margin-top: 12px
+</style>

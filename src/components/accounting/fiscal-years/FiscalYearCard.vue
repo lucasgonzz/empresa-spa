@@ -257,3 +257,4 @@ export default {
 			justify-content: stretch
 			.btn
 				flex: 1 1 100%
+</style>

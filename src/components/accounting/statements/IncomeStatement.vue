@@ -214,3 +214,4 @@ export default {
 		.contab-rango__campo
 			flex: 1 0 100%
 			min-width: 0
+</style>
