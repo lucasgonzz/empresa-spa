@@ -257,6 +257,50 @@ export function aplicar_propuesta_a_linea(linea, propuesta) {
 }
 
 /**
+ * Pide la propuesta FEFO (primero el lote que vence antes) para un renglón.
+ *
+ * No toca el indicador de carga: lo maneja quien llama, que a veces lanza varios pedidos juntos.
+ * El error se resuelve en el lugar (sin aviso global), porque se muestra dentro del modal.
+ *
+ * @param {Object} api Instancia de axios (`this.$api`).
+ * @param {Number} article_id Artículo.
+ * @param {Number|null} address_id Depósito de salida (null: lo decide la API).
+ * @param {Number} cantidad Unidades que lleva el renglón.
+ * @returns {Promise} Resuelve con la respuesta de `GET api/article-lots/fefo`.
+ */
+export function pedir_propuesta_fefo(api, article_id, address_id, cantidad) {
+	let params = { article_id: article_id, amount: cantidad }
+	if (address_id) {
+		params.address_id = address_id
+	}
+	return api.get('article-lots/fefo', {
+		params: params,
+		skip_global_error_event: true,
+		skip_global_validation_toast: true,
+	})
+}
+
+/**
+ * Pide los lotes con saldo de un artículo en un depósito, para el selector de un renglón.
+ *
+ * @param {Object} api Instancia de axios (`this.$api`).
+ * @param {Number} article_id Artículo.
+ * @param {Number|null} address_id Depósito de salida.
+ * @returns {Promise} Resuelve con la respuesta de `GET api/article-lots` (usar `normalizar_opciones_de_lote`).
+ */
+export function pedir_lotes_con_saldo(api, article_id, address_id) {
+	let params = { article_id: article_id, con_saldo: 1, per_page: 100 }
+	if (address_id) {
+		params.address_id = address_id
+	}
+	return api.get('article-lots', {
+		params: params,
+		skip_global_error_event: true,
+		skip_global_validation_toast: true,
+	})
+}
+
+/**
  * Lee las opciones de lote que devuelve `GET api/article-lots` (lista paginada) para armar el
  * selector de un renglón.
  *
