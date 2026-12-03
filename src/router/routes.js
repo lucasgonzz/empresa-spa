@@ -454,6 +454,20 @@ export default [
 		icon: 'hourglass-split',
 	},
 	{
+		// Contabilidad por partida doble: sin la extensión ni el permiso el ítem no aparece en el menú
+		// (y la pantalla, si se entra por la URL, muestra el aviso y no pide datos).
+		text: 'Contabilidad',
+		path: '/contabilidad',
+		name: 'contabilidad',
+		component: '@/views/Accounting',
+		can: 'contabilidad.index',
+		if_has_extencion: 'contabilidad',
+		params: {
+			view: 'diario',
+		},
+		icon: 'journal-text',
+	},
+	{
 		// Fórmulas y producción: sin la extensión el ítem no aparece en el menú (ni la pantalla sirve datos).
 		// Es una pantalla simple (fórmula + orden de un paso); Producción V2 conserva su propio ítem y su gate.
 		text: 'Fórmulas y producción',

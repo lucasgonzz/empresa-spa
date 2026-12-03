@@ -229,6 +229,13 @@ const routes = [
         component: () => import('@/views/Lotes')
     },
     {
+        // Contabilidad por partida doble (extensión 'contabilidad'): /contabilidad/diario, /mayor, /sumas-y-saldos,
+        // /plan-de-cuentas, /pendientes y /cierre.
+        path: '/contabilidad/:view?',
+        name: 'contabilidad',
+        component: () => import('@/views/Accounting')
+    },
+    {
         // Fórmulas y producción (extensión 'formulas_produccion'): /formulas-produccion/ordenes y /formulas-produccion/formulas.
         path: '/formulas-produccion/:view?',
         name: 'formulas_produccion',
