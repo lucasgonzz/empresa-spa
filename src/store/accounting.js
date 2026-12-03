@@ -242,7 +242,7 @@ export function comparar_codigos(a, b) {
  * de la cuenta aunque la API los mande planos o dentro de `account`.
  *
  * @param {Object} linea Línea tal como la devuelve la API.
- * @returns {Object} { accounting_account_id, code, name, debit, credit, detail }
+ * @returns {Object} { accounting_account_id, code, name, debit, credit, detail, cost_center_id }
  */
 export function normalizar_linea(linea) {
 	let cuenta = linea.account || linea.accounting_account || {}
@@ -253,6 +253,8 @@ export function normalizar_linea(linea) {
 		debit: a_numero(linea.debit),
 		credit: a_numero(linea.credit),
 		detail: linea.detail || '',
+		/* Centro de costo del renglón (misión centros-de-costo); null si no tiene o no hay extensión. */
+		cost_center_id: linea.cost_center_id ? Number(linea.cost_center_id) : null,
 	}
 }
 
@@ -718,6 +720,8 @@ export default {
 
 		/* Mayor de la cuenta elegida: saldo anterior y movimientos con saldo corrido. */
 		mayor_cuenta_id: null,
+		/* Filtro de centro de costo del mayor (misión centros-de-costo): null = todos, 0 = sin centro, id = ese centro. */
+		mayor_centro_id: null,
 		mayor_saldo_anterior: 0,
 		mayor_saldo_final: 0,
 		mayor: [],
@@ -770,6 +774,9 @@ export default {
 		},
 		set_mayor_cuenta_id(state, cuenta_id) {
 			state.mayor_cuenta_id = cuenta_id
+		},
+		set_mayor_centro_id(state, centro_id) {
+			state.mayor_centro_id = centro_id
 		},
 		set_mayor(state, payload) {
 			state.mayor_saldo_anterior = payload.saldo_anterior
@@ -911,6 +918,10 @@ export default {
 			commit('auth/setMessage', 'Cargando el mayor de la cuenta', { root: true })
 			commit('auth/setLoading', true, { root: true })
 			let parametros = Object.assign(parametros_de_rango(state), { cuenta_id: state.mayor_cuenta_id, page: pagina || 1 })
+			// Filtro por centro de costo: sólo viaja si el usuario eligió uno (0 = renglones sin centro).
+			if (state.mayor_centro_id !== null && state.mayor_centro_id !== undefined) {
+				parametros.cost_center_id = state.mayor_centro_id
+			}
 			return axios.get(BASE_API + 'mayor', { params: parametros })
 			.then(function(res) {
 				commit('auth/setLoading', false, { root: true })
@@ -1263,11 +1274,16 @@ export default {
 		 * Pide el estado de resultados de un rango (con el mismo rango del año anterior si se pide comparativo).
 		 *
 		 * @param {Object} contexto Contexto de Vuex.
-		 * @param {Object} pedido { desde, hasta, comparar: Boolean }
+		 * @param {Object} pedido { desde, hasta, comparar: Boolean, centro: null|0|id (filtro de centro de costo) }
 		 * @returns {Promise} Cuerpo del estado, o null si falló.
 		 */
 		cargar_estado_de_resultados({ commit }, pedido) {
-			return leer_con_carga(commit, 'Armando el estado de resultados', 'estado-de-resultados', { desde: pedido.desde, hasta: pedido.hasta, comparar: pedido.comparar ? 1 : undefined })
+			let parametros = { desde: pedido.desde, hasta: pedido.hasta, comparar: pedido.comparar ? 1 : undefined }
+			// Filtro por centro de costo: sólo viaja si el usuario eligió uno (0 = renglones sin centro).
+			if (pedido.centro !== null && pedido.centro !== undefined) {
+				parametros.cost_center_id = pedido.centro
+			}
+			return leer_con_carga(commit, 'Armando el estado de resultados', 'estado-de-resultados', parametros)
 		},
 
 		/**

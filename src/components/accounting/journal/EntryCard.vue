@@ -92,6 +92,14 @@
 								<span class="contab-asiento__codigo">{{ linea.code }}</span>
 								{{ linea.name }}
 							</span>
+							<!-- Centro de costo del renglón (sólo con la extensión `centros_de_costo`). -->
+							<b-badge
+							v-if="linea.cost_center_id && centro_de(linea)"
+							variant="light"
+							class="contab-asiento__centro"
+							:data-testid="'contabilidad-asiento-centro-' + asiento.id + '-' + index">
+								{{ centro_de(linea) }}
+							</b-badge>
 						</td>
 						<td class="contab-asiento__importe">{{ linea.debit ? importe(linea.debit) : '' }}</td>
 						<td class="contab-asiento__importe">{{ linea.credit ? importe(linea.credit) : '' }}</td>
@@ -133,6 +141,12 @@ export default {
 			required: true,
 		},
 	},
+	created() {
+		// Los centros se piden una sola vez; sin la extensión la tarjeta no muestra ni pide nada de centros.
+		if (this.hasExtencion('centros_de_costo')) {
+			this.$store.dispatch('cost_center/cargar')
+		}
+	},
 	computed: {
 		/**
 		 * ¿Se puede editar o borrar? Sólo con permiso de edición y en los manuales que no fueron anulados.
@@ -160,6 +174,21 @@ export default {
 		},
 	},
 	methods: {
+		/**
+		 * Código y nombre del centro de costo de un renglón.
+		 *
+		 * @param {Object} linea Renglón normalizado.
+		 * @returns {String} '' si no hay extensión o el centro no está en la lista.
+		 */
+		centro_de(linea) {
+			if (!this.hasExtencion('centros_de_costo')) {
+				return ''
+			}
+			let centro = this.$store.state.cost_center.centros.find(function(c) {
+				return Number(c.id) == Number(linea.cost_center_id)
+			})
+			return centro ? centro.code + ' · ' + centro.name : ''
+		},
 		/**
 		 * @param {Number} valor
 		 * @returns {String} Importe con coma decimal y punto de miles.
