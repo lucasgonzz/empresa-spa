@@ -268,3 +268,28 @@ test('la vista previa lee la etiqueta de stock y los lotes con saldo del depósi
 	assert.equal(vp.inputs[0].lot_options[1].code, 'Sin identificar')
 	assert.deepEqual(f.faltantes_de_vista_previa(vp), ['Leche: faltan 0,50 l'])
 })
+
+// --- Faltante de un insumo por bulto (ronda 3) -------------------------------------------------
+
+test('el faltante de un insumo por bulto muestra la equivalencia de lo que falta, no de lo que se descuenta', () => {
+	const respuesta = {
+		inputs: [{
+			article_id: 5, amount: 12.8, shortage: 2.8, lots: [],
+			stock_unit: 'u. de 25 kg', stock_equivalent: '320,00 kg', shortage_equivalent: '70,00 kg',
+		}],
+	}
+	const vp = f.normalizar_vista_previa(respuesta, { 5: { name: 'Harina', unit_name: 'Kilo', medida: 25 } })
+	assert.equal(vp.inputs[0].shortage_equivalent, '70,00 kg')
+	assert.deepEqual(f.faltantes_de_vista_previa(vp), ['Harina: faltan 2,80 u. de 25 kg (70,00 kg)'])
+})
+
+test('sin shortage_equivalent el faltante calcula la equivalencia con medida sobre el faltante', () => {
+	const respuesta = { inputs: [{ article_id: 5, amount: 12.8, shortage: 2.8, lots: [], stock_unit: 'u. de 25 kg', stock_equivalent: '320,00 kg' }] }
+	const vp = f.normalizar_vista_previa(respuesta, { 5: { name: 'Harina', unit_name: 'Kilo', medida: 25 } })
+	assert.deepEqual(f.faltantes_de_vista_previa(vp), ['Harina: faltan 2,80 u. de 25 kg (70,00 kilo)'])
+})
+
+test('texto_de_faltante lo usa también el renglón de la tabla', () => {
+	const vp = f.normalizar_vista_previa({ inputs: [{ article_id: 5, amount: 1, shortage: 2.8, lots: [], stock_unit: 'u.', shortage_equivalent: '70,00 kg' }] }, { 5: { name: 'Harina' } })
+	assert.equal(f.texto_de_faltante(vp.inputs[0]), '2,80 u. (70,00 kg)')
+})
