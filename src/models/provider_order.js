@@ -395,11 +395,15 @@ export default {
 						texto vacío viajaría a la API como lote en blanco (y un '' como fecha de vencimiento).
 						Sin valor, la clave no viaja hasta que la persona escribe algo.
 						Un artículo = un renglón por compra, así que un solo lote por artículo y compra.
+
+						`visible_when`: la celda solo se muestra en los artículos que controlan lotes (los demás
+						ignoran el código de lote). Lo lee PivotProp, sin tocar common-vue.
 					*/
 					{
 						text: 'Lote',
 						key: 'lot_code',
 						type: 'text',
+						visible_when: (articulo) => Number(articulo.usa_lotes) === 1,
 						if_has_extencion: 'lotes_vencimientos',
 						table_width: 160,
 					},
@@ -407,6 +411,7 @@ export default {
 						text: 'Vence',
 						key: 'lot_expiration_date',
 						type: 'date',
+						visible_when: (articulo) => Number(articulo.usa_lotes) === 1,
 						if_has_extencion: 'lotes_vencimientos',
 						table_width: 180,
 					},
