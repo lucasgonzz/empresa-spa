@@ -16,6 +16,9 @@
 		@pagina="cargar_lista"
 		@ver="ver"></tabla-de-facturas>
 
+		<!-- Modal de la venta: lo abre el botón «Ver venta» de la tabla (show_model). -->
+		<sale-modal></sale-modal>
+
 		<modal-de-seguimiento
 		:fila_inicial="fila_elegida"
 		@guardado="recargar"></modal-de-seguimiento>
@@ -38,6 +41,7 @@ export default {
 		ResumenDeAlertas,
 		TablaDeFacturas,
 		ModalDeSeguimiento,
+		SaleModal: () => import('@/components/common/SaleModal'),
 	},
 	data() {
 		return {
@@ -77,12 +81,18 @@ export default {
 		 */
 		cargar_resumen() {
 			let self = this
+			this.$store.commit('auth/setMessage', 'Cargando el resumen de alertas')
+			this.$store.commit('auth/setLoading', true)
 			this.$api.get('fce-trackings/summary', { skip_global_error_event: true, skip_global_validation_toast: true })
 			.then(function(res) {
+				self.$store.commit('auth/setLoading', false)
+				self.$store.commit('auth/setMessage', '')
 				self.resumen = res.data
 			})
 			.catch(function(err) {
 				console.log(err)
+				self.$store.commit('auth/setLoading', false)
+				self.$store.commit('auth/setMessage', '')
 			})
 		},
 		/**

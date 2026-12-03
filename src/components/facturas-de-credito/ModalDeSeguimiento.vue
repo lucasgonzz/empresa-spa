@@ -10,7 +10,7 @@
 		<div v-if="fila" class="modal-fce__cuerpo">
 
 			<p class="modal-fce__resumen">
-				{{ fila.client_name }} · $ {{ importe(fila.total) }} · vence el pago {{ fecha(fila.payment_due_date) }}
+				{{ fila.client_name }} · {{ simbolo(fila.currency) }} {{ importe(fila.total) }} · vence el pago {{ fecha(fila.payment_due_date) }}
 				<span v-if="fila.payment_due_date_estimated">(estimada)</span>
 			</p>
 
@@ -110,6 +110,8 @@ import {
 	armar_payload_seguimiento,
 	etiqueta_de_aceptacion,
 	etiqueta_de_cobro,
+	fecha_de_hoy,
+	simbolo_de_moneda,
 	tono_de_estado,
 	validar_accion,
 } from '@/utils/facturas_de_credito'
@@ -186,12 +188,18 @@ export default {
 		 */
 		cargar_historial(id) {
 			let self = this
+			this.$store.commit('auth/setMessage', 'Cargando el historial de la factura')
+			this.$store.commit('auth/setLoading', true)
 			this.$api.get('fce-trackings/' + id, { skip_global_error_event: true, skip_global_validation_toast: true })
 			.then(function(res) {
+				self.$store.commit('auth/setLoading', false)
+				self.$store.commit('auth/setMessage', '')
 				self.historial = res.data.model && res.data.model.events ? res.data.model.events : []
 			})
 			.catch(function(err) {
 				console.log(err)
+				self.$store.commit('auth/setLoading', false)
+				self.$store.commit('auth/setMessage', '')
 			})
 		},
 		/**
@@ -202,7 +210,8 @@ export default {
 		 */
 		registrar(accion) {
 			let self = this
-			let hoy = new Date().toISOString().substr(0, 10)
+			// Fecha local: toISOString usa UTC y de noche daría el día siguiente.
+			let hoy = fecha_de_hoy()
 			let mensaje = validar_accion(accion, this.datos, hoy)
 			if (mensaje) {
 				this.error = mensaje
@@ -231,6 +240,13 @@ export default {
 				self.enviando = false
 				self.error = mensaje_de_error(err)
 			})
+		},
+		/**
+		 * @param {String} moneda Código de moneda del comprobante.
+		 * @returns {String} Símbolo de la moneda.
+		 */
+		simbolo(moneda) {
+			return simbolo_de_moneda(moneda)
 		},
 		/**
 		 * @param {String} accion

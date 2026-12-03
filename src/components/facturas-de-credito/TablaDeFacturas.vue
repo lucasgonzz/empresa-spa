@@ -69,7 +69,7 @@
 						</td>
 						<td>{{ fila.client_name }}</td>
 						<td>{{ fecha(fila.issue_date) }}</td>
-						<td class="text-right">$ {{ importe(fila.total) }}</td>
+						<td class="text-right">{{ simbolo(fila.currency) }} {{ importe(fila.total) }}</td>
 						<td>
 							{{ fecha(fila.payment_due_date) }}
 							<span v-if="fila.payment_due_date_estimated" class="tabla-fce__chico">(estimada)</span>
@@ -90,7 +90,7 @@
 								{{ etiqueta_cobro(fila.collection) }}<template v-if="fila.overdue"> · vencida</template>
 							</span>
 							<div v-if="fila.collection == 'partial'" class="tabla-fce__chico">
-								Falta cobrar $ {{ importe(fila.pending_amount) }}
+								Falta cobrar {{ simbolo(fila.currency) }} {{ importe(fila.pending_amount) }}
 							</div>
 						</td>
 						<td class="text-right tabla-fce__acciones">
@@ -101,12 +101,15 @@
 							@click="$emit('ver', fila)">
 								Seguimiento
 							</b-button>
-							<router-link
+							<b-button
 							v-if="fila.sale_id"
+							size="sm"
+							variant="link"
 							class="tabla-fce__venta"
-							:to="{ name: 'sale' }">
+							:data-testid="'fce-venta-' + fila.id"
+							@click="ver_venta(fila)">
 								Ver venta
-							</router-link>
+							</b-button>
 						</td>
 					</tr>
 				</tbody>
@@ -125,7 +128,7 @@
 	</div>
 </template>
 <script>
-import { etiqueta_de_aceptacion, etiqueta_de_cobro, tono_de_estado } from '@/utils/facturas_de_credito'
+import { etiqueta_de_aceptacion, etiqueta_de_cobro, simbolo_de_moneda, tono_de_estado } from '@/utils/facturas_de_credito'
 import { formatear_numero } from '@/utils/formulas_produccion'
 
 /*
@@ -219,6 +222,26 @@ export default {
 		 */
 		etiqueta_cobro(estado) {
 			return etiqueta_de_cobro(estado)
+		},
+		/**
+		 * Abre la venta de la fila con el mismo mecanismo del resto del sistema (`show_model` pide la venta y
+		 * abre el modal de venta). Una fila sin venta no hace nada.
+		 *
+		 * @param {Object} fila Fila de la tabla (usa `sale_id`).
+		 * @returns {void}
+		 */
+		ver_venta(fila) {
+			if (!fila || !fila.sale_id) {
+				return
+			}
+			this.show_model('sale', fila.sale_id)
+		},
+		/**
+		 * @param {String} moneda Código de moneda del comprobante.
+		 * @returns {String} Símbolo de la moneda.
+		 */
+		simbolo(moneda) {
+			return simbolo_de_moneda(moneda)
 		},
 		/**
 		 * @param {Number|String} valor

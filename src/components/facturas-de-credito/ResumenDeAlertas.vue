@@ -11,12 +11,15 @@
 		@click="$emit('elegir', alerta_activa == alerta ? '' : alerta)">
 			<span class="resumen-fce__cantidad">{{ cantidad(alerta) }}</span>
 			<span class="resumen-fce__nombre">{{ etiqueta(alerta) }}</span>
-			<span class="resumen-fce__importe" v-if="importe(alerta) !== ''">$ {{ importe(alerta) }}</span>
+			<!-- Un renglón por moneda: nunca se suman pesos con dólares. -->
+			<span class="resumen-fce__importe" v-for="linea in importes(alerta)" :key="linea.moneda">
+				{{ linea.simbolo }} {{ linea.monto }}
+			</span>
 		</button>
 	</div>
 </template>
 <script>
-import { alertas_del_resumen, etiqueta_de_alerta, tono_de_estado } from '@/utils/facturas_de_credito'
+import { alertas_del_resumen, etiqueta_de_alerta, importes_de_alerta, tono_de_estado } from '@/utils/facturas_de_credito'
 import { formatear_numero } from '@/utils/formulas_produccion'
 
 /*
@@ -70,13 +73,12 @@ export default {
 		},
 		/**
 		 * @param {String} alerta
-		 * @returns {String} Importe pendiente formateado ('' si la alerta no trae importe).
+		 * @returns {Array} Un renglón por moneda con el importe pendiente ya formateado ({ moneda, simbolo, monto }).
 		 */
-		importe(alerta) {
-			if (!this.resumen || !this.resumen[alerta] || this.resumen[alerta].amount === undefined) {
-				return ''
-			}
-			return formatear_numero(this.resumen[alerta].amount, 2, 2)
+		importes(alerta) {
+			return importes_de_alerta(this.resumen, alerta).map(function(linea) {
+				return { moneda: linea.moneda, simbolo: linea.simbolo, monto: formatear_numero(linea.amount, 2, 2) }
+			})
 		},
 	},
 }

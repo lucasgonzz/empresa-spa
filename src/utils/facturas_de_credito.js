@@ -171,3 +171,61 @@ export function tono_de_estado(estado) {
 export function alertas_del_resumen() {
 	return ['due_soon', 'overdue', 'acceptance_soon', 'rejected_without_credit_note']
 }
+
+/** Símbolo de cada moneda de los comprobantes (código de ARCA). */
+const SIMBOLOS_DE_MONEDA = {
+	PES: '$',
+	DOL: 'US$',
+}
+
+/**
+ * @param {String|null} moneda Código de moneda del comprobante (PES, DOL...).
+ * @returns {String} Símbolo; sin moneda es pesos y un código desconocido se muestra tal cual.
+ */
+export function simbolo_de_moneda(moneda) {
+	if (moneda === null || moneda === undefined || moneda === '') {
+		return '$'
+	}
+	return SIMBOLOS_DE_MONEDA[moneda] || String(moneda)
+}
+
+/**
+ * Importes pendientes de una alerta, uno por moneda (pesos primero), sin mezclar monedas.
+ *
+ * @param {Object} resumen Respuesta de `GET api/fce-trackings/summary` (con `by_currency`).
+ * @param {String} alerta due_soon | overdue (las otras alertas no llevan importe).
+ * @returns {Array} [{ moneda, simbolo, count, amount }] solo de las monedas con facturas en esa alerta.
+ */
+export function importes_de_alerta(resumen, alerta) {
+	let por_moneda = resumen && resumen.by_currency ? resumen.by_currency : {}
+	let monedas = Object.keys(por_moneda).sort(function(a, b) {
+		if (a == 'PES') {
+			return -1
+		}
+		if (b == 'PES') {
+			return 1
+		}
+		return a < b ? -1 : 1
+	})
+	let importes = []
+	monedas.forEach(function(moneda) {
+		let datos = por_moneda[moneda][alerta]
+		if (datos && Number(datos.count) > 0 && datos.amount !== undefined) {
+			importes.push({ moneda: moneda, simbolo: simbolo_de_moneda(moneda), count: Number(datos.count), amount: Number(datos.amount) })
+		}
+	})
+	return importes
+}
+
+/**
+ * Fecha de hoy como 'AAAA-MM-DD' con los componentes LOCALES (toISOString usa UTC y de noche daría mañana).
+ *
+ * @param {Date} [fecha] Fecha a formatear; sin ella, ahora.
+ * @returns {String}
+ */
+export function fecha_de_hoy(fecha) {
+	let f = fecha || new Date()
+	let mes = String(f.getMonth() + 1).padStart(2, '0')
+	let dia = String(f.getDate()).padStart(2, '0')
+	return f.getFullYear() + '-' + mes + '-' + dia
+}
