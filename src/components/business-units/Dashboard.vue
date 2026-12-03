@@ -12,10 +12,14 @@
 
 		<template v-if="tablero">
 
-			<!-- Número grande: el total del negocio. -->
+			<!-- Número grande: las ventas netas del negocio (las mismas que "Ventas netas" de Reportes). -->
 			<div class="un-tablero__total">
-				<span class="un-tablero__total-etiqueta">Ventas del período · Total del negocio</span>
-				<span class="un-tablero__total-numero" data-testid="unidades-de-negocio-total">{{ importe(tablero.consolidado.ventas) }}</span>
+				<span class="un-tablero__total-etiqueta">Ventas netas del período · Total del negocio</span>
+				<span class="un-tablero__total-numero" data-testid="unidades-de-negocio-total">{{ importe(tablero.consolidado.ventas_netas) }}</span>
+				<span class="un-tablero__nota" data-testid="unidades-de-negocio-explicacion">
+					Ventas brutas {{ importe(tablero.consolidado.ventas) }} − notas de crédito {{ importe(tablero.consolidado.notas_credito) }}.
+					Las notas de crédito no se reparten por unidad.
+				</span>
 			</div>
 
 			<div class="un-tablero__fila-tarjetas">
@@ -25,7 +29,7 @@
 					<b-thead>
 						<b-tr>
 							<b-th>Unidad</b-th>
-							<b-th class="text-right">Ventas</b-th>
+							<b-th class="text-right">Ventas brutas</b-th>
 							<b-th class="text-right">Cajas en pesos</b-th>
 							<b-th class="text-right">Cajas en dólares</b-th>
 						</b-tr>
@@ -63,7 +67,7 @@
 							<span v-if="fila.color" class="un-tablero__punto" :style="{ background: fila.color }"></span>
 							{{ fila.nombre }}
 						</div>
-						<div>Ventas: {{ importe(fila.ventas) }}</div>
+						<div>Ventas brutas: {{ importe(fila.ventas) }}</div>
 						<div>Cajas en pesos: {{ importe(fila.cajas_pesos) }}</div>
 						<div>Cajas en dólares: {{ importe(fila.cajas_dolares, 'US$') }}</div>
 					</div>
@@ -89,8 +93,10 @@ import { filas_del_tablero } from '@/utils/unidades_de_negocio'
 import { mensaje_de_error } from '@/store/business_unit'
 
 /*
-	Tablero de "Unidades de negocio": ventas del período y saldos de cajas por unidad, el total del negocio (que
-	coincide con "Ventas netas" de Reportes) y la deuda de clientes consolidada. Período por defecto: del 1 del mes a hoy.
+	Tablero de "Unidades de negocio": por unidad, las ventas BRUTAS del período (neto de IVA, sin descontar notas de crédito)
+	y los saldos de cajas; la fila final suma las unidades. Debajo del número grande se explica el total: ventas brutas
+	menos notas de crédito (que no tienen sucursal y no se reparten) = ventas netas, igual a "Ventas netas" de Reportes.
+	Más la deuda de clientes consolidada. Período por defecto: del 1 del mes a hoy.
 */
 export default {
 	data() {
