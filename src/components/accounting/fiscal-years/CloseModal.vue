@@ -45,31 +45,59 @@
 
 			<!-- Revaluación de saldos en moneda extranjera que se va a asentar. -->
 			<div
-			v-if="lineas_de_revaluacion.length"
+			v-if="revaluacion.length"
 			class="contab-cerrar__bloque"
 			data-testid="contabilidad-cerrar-revaluacion">
 				<h6>Revaluación de saldos en moneda extranjera</h6>
-				<div
-				v-for="(linea, index) in lineas_de_revaluacion"
-				:key="'rev-' + index"
-				class="contab-cerrar__linea">
-					<span>{{ linea.nombre }}</span>
-					<strong>$ {{ importe(linea.importe) }}</strong>
+				<div class="contab-cerrar__scroll">
+					<table class="contab-cerrar__tabla">
+						<thead>
+							<tr>
+								<th>Cuenta</th>
+								<th>Tipo</th>
+								<th class="text-right">Antes</th>
+								<th class="text-right">Después</th>
+								<th class="text-right">Diferencia</th>
+							</tr>
+						</thead>
+						<tbody>
+							<tr
+							v-for="(linea, index) in revaluacion"
+							:key="'rev-' + index">
+								<td>{{ linea.nombre }}</td>
+								<td>{{ etiqueta_de_tipo_de_revaluacion(linea.tipo) }}</td>
+								<td class="text-right">$ {{ importe(linea.pesos_antes) }}</td>
+								<td class="text-right">$ {{ importe(linea.pesos_despues) }}</td>
+								<td class="text-right"><strong>$ {{ importe(linea.diferencia) }}</strong></td>
+							</tr>
+						</tbody>
+					</table>
 				</div>
 			</div>
 
 			<!-- Refundición: cada cuenta de resultado que se salda contra el resultado del ejercicio. -->
 			<div
-			v-if="lineas_de_refundicion.length"
+			v-if="refundicion.length"
 			class="contab-cerrar__bloque"
 			data-testid="contabilidad-cerrar-refundicion">
 				<h6>Refundición de cuentas de resultado</h6>
-				<div
-				v-for="(linea, index) in lineas_de_refundicion"
-				:key="'ref-' + index"
-				class="contab-cerrar__linea">
-					<span>{{ linea.nombre }}</span>
-					<strong>$ {{ importe(linea.importe) }}</strong>
+				<div class="contab-cerrar__scroll">
+					<table class="contab-cerrar__tabla">
+						<thead>
+							<tr>
+								<th>Cuenta</th>
+								<th class="text-right">Saldo (debe - haber)</th>
+							</tr>
+						</thead>
+						<tbody>
+							<tr
+							v-for="linea in refundicion"
+							:key="'ref-' + linea.code">
+								<td>{{ linea.code }} {{ linea.name }}</td>
+								<td class="text-right">$ {{ importe(linea.saldo) }}</td>
+							</tr>
+						</tbody>
+					</table>
 				</div>
 			</div>
 
@@ -110,29 +138,7 @@
 	</b-modal>
 </template>
 <script>
-import { formato_importe, a_numero, fecha_corta, mensaje_de_error } from '@/store/accounting'
-
-/**
- * Convierte una lista de líneas de la vista previa en { nombre, importe }, leyendo los nombres de campo
- * que puede mandar la API para la cuenta y el importe.
- *
- * @param {*} lista Arreglo de líneas; cualquier otra cosa se ignora.
- * @returns {Array}
- */
-function normalizar_lineas(lista) {
-	let lineas = []
-	if (!Array.isArray(lista)) {
-		return lineas
-	}
-	lista.forEach(function(item) {
-		let nombre = item.name || item.account_name || item.account || item.descripcion || ''
-		let importe = item.amount !== undefined ? item.amount : (item.importe !== undefined ? item.importe : (item.diferencia !== undefined ? item.diferencia : item.balance))
-		if (nombre) {
-			lineas.push({ nombre: nombre, importe: a_numero(importe) })
-		}
-	})
-	return lineas
-}
+import { formato_importe, fecha_corta, mensaje_de_error, etiqueta_de_tipo_de_revaluacion } from '@/store/accounting'
 
 /*
 	Modal «Revisar y cerrar» un ejercicio: pide la vista previa a la API (no cierra nada), muestra los
@@ -173,14 +179,31 @@ export default {
 		puede_cerrar() {
 			return !!this.vista && !!this.vista.puede_cerrar && !this.cargando
 		},
-		lineas_de_revaluacion() {
-			return this.vista ? normalizar_lineas(this.vista.revaluacion) : []
+		/**
+		 * Renglones de la revaluación: { tipo, nombre, saldo_en_moneda, pesos_antes, pesos_despues, diferencia }.
+		 *
+		 * @returns {Array}
+		 */
+		revaluacion() {
+			return this.vista && this.vista.revaluacion ? this.vista.revaluacion : []
 		},
-		lineas_de_refundicion() {
-			return this.vista ? normalizar_lineas(this.vista.refundicion) : []
+		/**
+		 * Renglones de la refundición: { code, name, saldo } con saldo = debe - haber.
+		 *
+		 * @returns {Array}
+		 */
+		refundicion() {
+			return this.vista && this.vista.refundicion ? this.vista.refundicion : []
 		},
 	},
 	methods: {
+		/**
+		 * @param {String} tipo Tipo de renglón de la revaluación.
+		 * @returns {String} Nombre legible.
+		 */
+		etiqueta_de_tipo_de_revaluacion(tipo) {
+			return etiqueta_de_tipo_de_revaluacion(tipo)
+		},
 		/**
 		 * @param {Number} valor
 		 * @returns {String} Importe con coma decimal y punto de miles.
@@ -275,12 +298,19 @@ export default {
 		h6
 			margin-bottom: 6px
 
-	&__linea
-		display: flex
-		justify-content: space-between
-		gap: 12px
-		padding: 2px 0
+	// Tablas chicas dentro del bloque: scrollean dentro de su caja en el teléfono.
+	&__scroll
+		overflow-x: auto
+
+	&__tabla
+		width: 100%
 		font-variant-numeric: tabular-nums
+		th, td
+			padding: 3px 8px
+			white-space: nowrap
+		th
+			color: var(--color-text-secondary)
+			font-weight: 600
 
 	&__resultado
 		padding: 10px 14px

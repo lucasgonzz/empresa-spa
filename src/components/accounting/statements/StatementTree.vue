@@ -77,7 +77,7 @@ import { formato_importe, a_numero, filas_de_arbol, variacion_porcentual } from 
 	- bloque: { total, cuentas: [nodo] } del período actual (nodo = { code, name, balance, children }).
 	- bloque_comparado: lo mismo del período comparado, o null.
 	- con_comparativo: mostrar las columnas del comparativo.
-	- fila_extra: renglón suelto al final ({ name, balance, comparado }), por ejemplo «Resultado del ejercicio (sin cerrar)».
+	- Un nodo con `virtual` (el «Resultado del ejercicio (sin cerrar)» del balance) viene dentro de las cuentas: se muestra en cursiva y sin plegado.
 	- etiqueta_del_total: texto de la fila de total.
 */
 export default {
@@ -97,10 +97,6 @@ export default {
 		con_comparativo: {
 			type: Boolean,
 			default: false,
-		},
-		fila_extra: {
-			type: Object,
-			default: null,
 		},
 		etiqueta_del_total: {
 			type: String,
@@ -132,7 +128,7 @@ export default {
 			return campos
 		},
 		/**
-		 * Filas visibles: el árbol aplanado y, al final, el renglón suelto si lo hay.
+		 * Filas visibles: el árbol aplanado.
 		 *
 		 * @returns {Array}
 		 */
@@ -146,21 +142,6 @@ export default {
 			filas.forEach(function(fila) {
 				fila.variacion = fila.comparado === null ? null : variacion_porcentual(fila.balance, fila.comparado)
 			})
-			if (this.fila_extra) {
-				let comparado = this.con_comparativo ? a_numero(this.fila_extra.comparado) : null
-				filas.push({
-					clave: 'extra',
-					code: '',
-					name: this.fila_extra.name,
-					balance: a_numero(this.fila_extra.balance),
-					nivel: 0,
-					tiene_hijos: false,
-					plegada: false,
-					comparado: comparado,
-					diferencia: comparado === null ? null : Math.round((a_numero(this.fila_extra.balance) - comparado) * 100) / 100,
-					variacion: comparado === null ? null : variacion_porcentual(this.fila_extra.balance, comparado),
-				})
-			}
 			return filas
 		},
 		total_comparado() {
@@ -213,6 +194,9 @@ export default {
 			if (!fila) {
 				return ''
 			}
+			if (fila.virtual) {
+				return 'contab-arbol__fila contab-arbol__fila--virtual'
+			}
 			return fila.tiene_hijos ? 'contab-arbol__fila contab-arbol__fila--rubro' : 'contab-arbol__fila'
 		},
 		/**
@@ -264,6 +248,9 @@ export default {
 	cursor: pointer
 	td
 		font-weight: 700
+
+.tabla-modulo-wrapper .tabla-modulo .contab-arbol__fila--virtual td
+	font-style: italic
 
 .tabla-modulo-wrapper .tabla-modulo .contab-arbol__totales th
 	font-weight: 700

@@ -86,14 +86,13 @@
 			:bloque_comparado="comparativo ? comparativo.pasivo : null"
 			:con_comparativo="!!comparativo"></statement-tree>
 
-			<!-- El resultado todavía no refundido en el patrimonio entra como un renglón más, sin tocar el mayor. -->
+			<!-- El resultado sin cerrar viene como un renglón virtual dentro de las cuentas del patrimonio neto. -->
 			<statement-tree
 			titulo="Patrimonio neto"
 			etiqueta_del_total="Total del patrimonio neto"
 			:bloque="datos.patrimonio_neto"
 			:bloque_comparado="comparativo ? comparativo.patrimonio_neto : null"
-			:con_comparativo="!!comparativo"
-			:fila_extra="resultado_sin_cerrar"></statement-tree>
+			:con_comparativo="!!comparativo"></statement-tree>
 
 			<small class="contab-balance__nota">
 				«Resultado del ejercicio (sin cerrar)» es lo ganado o perdido desde el último cierre de ejercicio: pasa
@@ -137,18 +136,6 @@ export default {
 		 */
 		comparativo() {
 			return this.datos && this.datos.comparativo ? this.datos.comparativo : null
-		},
-		/**
-		 * Renglón del resultado todavía no refundido, con su valor comparado si corresponde.
-		 *
-		 * @returns {Object}
-		 */
-		resultado_sin_cerrar() {
-			return {
-				name: 'Resultado del ejercicio (sin cerrar)',
-				balance: this.datos ? this.datos.resultado_sin_cerrar : 0,
-				comparado: this.comparativo ? this.comparativo.resultado_sin_cerrar : 0,
-			}
 		},
 	},
 	created() {

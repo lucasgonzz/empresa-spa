@@ -464,6 +464,16 @@ export function texto_de_detalle(item) {
 	if (item.motivo == 'excluido') {
 		return origen + ' está excluido del libro.'
 	}
+	if (item.motivo == 'ajuste_periodo_cerrado') {
+		return origen + ': ajuste de un período ya cerrado (libro $ ' + formato_importe(item.libro) + ', mayor $ ' + formato_importe(item.mayor) + ').'
+	}
+	if (item.motivo == 'asiento_sin_comprobante') {
+		return origen + ' tiene asiento en el mayor pero no figura en el libro (mayor $ ' + formato_importe(item.mayor) + ').'
+	}
+	if (item.motivo == 'percepciones_distintas') {
+		let nombre = item.campo == 'percepcion_iibb' ? 'Ingresos Brutos' : (item.campo == 'percepcion_iva' ? 'IVA' : String(item.campo || ''))
+		return 'Percepciones de ' + nombre + ': el libro dice $ ' + formato_importe(item.libro) + ' y el mayor $ ' + formato_importe(item.mayor) + '.'
+	}
 	return item.motivo || ''
 }
 
@@ -497,6 +507,21 @@ export function nombre_de_mes(mes) {
 }
 
 /**
+ * Nombre legible del tipo de renglón de la revaluación en moneda extranjera.
+ *
+ * @param {String} tipo 'cuenta_corriente_cliente' | 'cuenta_corriente_proveedor' | 'caja'
+ * @returns {String}
+ */
+export function etiqueta_de_tipo_de_revaluacion(tipo) {
+	let nombres = {
+		cuenta_corriente_cliente: 'Cuenta corriente de cliente',
+		cuenta_corriente_proveedor: 'Cuenta corriente de proveedor',
+		caja: 'Caja',
+	}
+	return nombres[tipo] || tipo || ''
+}
+
+/**
  * Nombre de un movimiento del historial de ejercicios.
  *
  * @param {String} accion 'lock' | 'unlock' | 'close' | 'reopen'
@@ -515,7 +540,7 @@ export function etiqueta_de_accion_del_registro(accion) {
  */
 function indexar_arbol(nodos, indice) {
 	;(nodos || []).forEach(function(nodo) {
-		indice[nodo.code] = nodo
+		indice[nodo.code || 'virtual-' + nodo.name] = nodo
 		indexar_arbol(nodo.children, indice)
 	})
 	return indice
@@ -537,15 +562,18 @@ export function filas_de_arbol(nodos, comparados, plegados) {
 		;(lista || []).forEach(function(nodo) {
 			let tiene_hijos = !!(nodo.children && nodo.children.length)
 			let plegada = tiene_hijos && !!plegados[nodo.code]
+			/* El nodo virtual (resultado sin cerrar) no tiene código: su clave sale del nombre. */
+			let clave_de_nodo = nodo.code ? String(nodo.code) : 'virtual-' + nodo.name
 			let balance = a_numero(nodo.balance)
 			let comparado = null
 			let diferencia = null
 			if (indice) {
-				comparado = indice[nodo.code] ? a_numero(indice[nodo.code].balance) : 0
+				comparado = indice[clave_de_nodo] ? a_numero(indice[clave_de_nodo].balance) : 0
 				diferencia = Math.round((balance - comparado) * 100) / 100
 			}
 			filas.push({
-				clave: String(nodo.code),
+				clave: clave_de_nodo,
+				virtual: !!nodo.virtual,
 				code: nodo.code,
 				name: nodo.name,
 				balance: balance,
