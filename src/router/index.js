@@ -248,6 +248,12 @@ const routes = [
         component: () => import('@/views/Remitos')
     },
     {
+        // Facturas de crédito MiPyME (extensión 'fce_mipyme'): seguimiento de las FCE emitidas.
+        path: '/facturas-de-credito',
+        name: 'facturas_de_credito',
+        component: () => import('@/views/FacturasDeCredito')
+    },
+    {
         path: '/agenda/:view?',
         name: 'pending',
         component: () => import('@/views/Pending')
