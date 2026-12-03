@@ -11,10 +11,15 @@
 		variant="primary"
 		class="btn-modulo contab-pendientes__reintentar"
 		data-testid="contabilidad-pendientes-reintentar"
-		:disabled="!filas.length || procesando"
+		:disabled="!puede_editar || !filas.length || procesando"
 		@click="reintentar">
 			Reintentar ahora
 		</b-button>
+		<small
+		v-if="!puede_editar"
+		class="contab-pendientes__sin-permiso">
+			Para reintentar hace falta el permiso para editar la contabilidad.
+		</small>
 
 		<b-alert
 		v-if="!filas.length"
@@ -74,6 +79,14 @@ export default {
 		}
 	},
 	computed: {
+		/**
+		 * ¿El usuario puede escribir en la contabilidad (permiso `contabilidad.editar`)? El dueño siempre puede.
+		 *
+		 * @returns {Boolean}
+		 */
+		puede_editar() {
+			return !!this.can('contabilidad.editar')
+		},
 		/**
 		 * Pendientes con el documento en castellano y el error en lenguaje claro.
 		 *
@@ -154,6 +167,11 @@ export default {
 
 	&__reintentar
 		margin-bottom: 14px
+
+	&__sin-permiso
+		display: block
+		margin: -8px 0 14px
+		color: var(--color-text-secondary)
 
 	&__tabla
 		// Piso de ancho: abajo de esto las celdas se parten; con `responsive` scrollea dentro de su caja.

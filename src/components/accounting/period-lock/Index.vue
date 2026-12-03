@@ -19,7 +19,9 @@
 			</template>
 		</div>
 
-		<div class="contab-cierre__form">
+		<div
+		v-if="puede_editar"
+		class="contab-cierre__form">
 			<b-form-group
 			class="contab-cierre__campo"
 			label="Cerrar hasta (inclusive)">
@@ -50,7 +52,8 @@
 		</div>
 
 		<small class="contab-cierre__nota">
-			Reabrir o mover hacia atrás un cierre lo puede hacer sólo el dueño del comercio.
+			<template v-if="puede_editar">Reabrir o mover hacia atrás un cierre lo puede hacer sólo el dueño del comercio.</template>
+			<template v-else>Para cerrar o reabrir períodos hace falta el permiso para editar la contabilidad.</template>
 		</small>
 
 		<!-- Mensaje textual de la API (por ejemplo, el 403 a un empleado que quiere reabrir). -->
@@ -85,6 +88,14 @@ export default {
 		}
 	},
 	computed: {
+		/**
+		 * ¿El usuario puede escribir en la contabilidad (permiso `contabilidad.editar`)? El dueño siempre puede.
+		 *
+		 * @returns {Boolean}
+		 */
+		puede_editar() {
+			return !!this.can('contabilidad.editar')
+		},
 		cierre_hasta() {
 			return this.$store.state.accounting.cierre_hasta
 		},

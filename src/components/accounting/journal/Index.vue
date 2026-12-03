@@ -6,9 +6,10 @@
 		<div class="contab-diario__barra">
 			<p class="contab-diario__ayuda">
 				Los asientos de ventas, compras, cobros, pagos y caja se generan solos. Para registrar algo que
-				el sistema no asienta por su cuenta, cargá un asiento manual.
+				el sistema no asienta por su cuenta, cargá un asiento manual (hace falta el permiso para editar la contabilidad).
 			</p>
 			<b-button
+			v-if="puede_editar"
 			variant="primary"
 			class="btn-modulo"
 			data-testid="contabilidad-nuevo-asiento"
@@ -29,6 +30,7 @@
 		v-for="asiento in asientos"
 		:key="'asiento-' + asiento.id"
 		:asiento="asiento"
+		:puede_editar="puede_editar"
 		@editar="$emit('editar-asiento', $event)"
 		@borrar="confirmar_borrado"></entry-card>
 
@@ -69,6 +71,14 @@ export default {
 		}
 	},
 	computed: {
+		/**
+		 * ¿El usuario puede escribir en la contabilidad (permiso `contabilidad.editar`)? El dueño siempre puede.
+		 *
+		 * @returns {Boolean}
+		 */
+		puede_editar() {
+			return !!this.can('contabilidad.editar')
+		},
 		asientos() {
 			return this.$store.state.accounting.diario
 		},

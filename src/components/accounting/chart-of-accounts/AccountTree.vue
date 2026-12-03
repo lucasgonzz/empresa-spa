@@ -75,7 +75,9 @@
 					</b-badge>
 				</div>
 
-				<div class="contab-arbol__acciones">
+				<div
+				v-if="puede_editar"
+				class="contab-arbol__acciones">
 					<b-button
 					v-if="fila.es_agrupadora"
 					size="sm"
@@ -124,6 +126,11 @@ import { etiqueta_de_tipo } from '@/store/accounting'
 */
 export default {
 	props: {
+		/* ¿El usuario puede editar el plan? Sin eso no se ofrecen las acciones de alta, edición y borrado. */
+		puede_editar: {
+			type: Boolean,
+			default: false,
+		},
 		/* Plan completo, ordenado por código. */
 		cuentas: {
 			type: Array,

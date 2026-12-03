@@ -4,6 +4,7 @@
 		<p class="contab-roles__ayuda">
 			Cada operación del sistema se asienta en una cuenta. Si cambiás la cuenta de una operación, vale
 			<strong>sólo para los asientos nuevos</strong>: los que ya están hechos no se tocan.
+			<span v-if="!puede_editar">Para cambiarlas hace falta el permiso para editar la contabilidad.</span>
 		</p>
 
 		<div
@@ -34,7 +35,7 @@
 				class="contab-roles__cuenta"
 				:value="fila.rol.accounting_account_id"
 				:options="opciones_de(fila.rol)"
-				:disabled="guardando_id == fila.rol.id"
+				:disabled="!puede_editar || guardando_id == fila.rol.id"
 				:data-testid="'contabilidad-rol-cuenta-' + fila.rol.id"
 				@change="cambiar_cuenta(fila.rol, $event)"></b-form-select>
 
@@ -59,6 +60,14 @@ export default {
 		}
 	},
 	computed: {
+		/**
+		 * ¿El usuario puede escribir en la contabilidad (permiso `contabilidad.editar`)? El dueño siempre puede.
+		 *
+		 * @returns {Boolean}
+		 */
+		puede_editar() {
+			return !!this.can('contabilidad.editar')
+		},
 		/**
 		 * Filas ordenadas: primero los roles generales y después los de cada caja o concepto.
 		 *

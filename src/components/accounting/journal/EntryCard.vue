@@ -122,6 +122,11 @@ import { formato_importe, fecha_corta, etiqueta_de_origen, etiqueta_de_estado } 
 */
 export default {
 	props: {
+		/* ¿El usuario puede editar la contabilidad? Sin eso no se ofrecen Editar ni Borrar. */
+		puede_editar: {
+			type: Boolean,
+			default: false,
+		},
 		/* Asiento ya normalizado por el store (con lines, total_debe y total_haber). */
 		asiento: {
 			type: Object,
@@ -130,12 +135,12 @@ export default {
 	},
 	computed: {
 		/**
-		 * ¿Se puede editar o borrar? Sólo los manuales que no fueron anulados.
+		 * ¿Se puede editar o borrar? Sólo con permiso de edición y en los manuales que no fueron anulados.
 		 *
 		 * @returns {Boolean}
 		 */
 		se_puede_editar() {
-			return this.asiento.is_manual && this.asiento.status == 'active'
+			return this.puede_editar && this.asiento.is_manual && this.asiento.status == 'active'
 		},
 		/**
 		 * Estado del asiento en castellano.

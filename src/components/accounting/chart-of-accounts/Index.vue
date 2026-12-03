@@ -5,6 +5,7 @@
 			<div class="contab-plan__cabecera">
 				<h5 class="contab-plan__titulo">Cuentas</h5>
 				<b-button
+				v-if="puede_editar"
 				variant="primary"
 				class="btn-modulo"
 				data-testid="contabilidad-cuenta-nueva"
@@ -24,6 +25,7 @@
 			<account-tree
 			v-else
 			:cuentas="cuentas"
+			:puede_editar="puede_editar"
 			@nueva="alta_de_subcuenta"
 			@editar="abrir_formulario($event, null)"
 			@borrar="confirmar_borrado"></account-tree>
@@ -63,6 +65,14 @@ export default {
 		}
 	},
 	computed: {
+		/**
+		 * ¿El usuario puede escribir en la contabilidad (permiso `contabilidad.editar`)? El dueño siempre puede.
+		 *
+		 * @returns {Boolean}
+		 */
+		puede_editar() {
+			return !!this.can('contabilidad.editar')
+		},
 		cuentas() {
 			return this.$store.state.accounting.cuentas
 		},
