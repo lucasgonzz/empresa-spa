@@ -578,3 +578,121 @@ export function descripcion_de_trazabilidad_de_remito(fila) {
 	}
 	return 'Remito' + numero + ' a ' + (fila.client_name ? fila.client_name : 'cliente sin nombre')
 }
+
+// --- Factura de remitos (misión remitos-factura-agrupada, a3b) ------------------------------------
+// Contrato con empresa-api: tests/Feature/Remitos/FacturaDeRemitosEscenarios.php
+// (`GET delivery-notes/invoiceable`, `POST delivery-notes/invoice/preview`, `POST delivery-notes/invoice`).
+
+/**
+ * Lee lo que contesta `GET api/delivery-notes/invoiceable` y deja un renglón por cliente con sus
+ * remitos (importes numéricos) y el total. Los clientes salen ordenados por nombre y los remitos por
+ * número; un cliente sin remitos no aparece.
+ *
+ * @param {Object} datos { models: [{ client_id, client_name, delivery_notes: [{ id, num, sale_id, sale_num, total, created_at }] }] }
+ * @returns {Array} [{ client_id, client_name, delivery_notes, total }]
+ */
+export function agrupar_facturables_por_cliente(datos) {
+	let modelos = datos && Array.isArray(datos.models) ? datos.models : []
+	let clientes = []
+	modelos.forEach(function(cliente) {
+		let remitos = []
+		let total = 0
+		;(cliente.delivery_notes || []).forEach(function(remito) {
+			let copia = Object.assign({}, remito, { total: redondear(remito.total) })
+			remitos.push(copia)
+			total += copia.total
+		})
+		if (!remitos.length) {
+			return
+		}
+		remitos.sort(function(a, b) {
+			return Number(a.num) - Number(b.num)
+		})
+		clientes.push({
+			client_id: cliente.client_id,
+			client_name: cliente.client_name,
+			delivery_notes: remitos,
+			total: redondear(total),
+		})
+	})
+	clientes.sort(function(a, b) {
+		return String(a.client_name).localeCompare(String(b.client_name))
+	})
+	return clientes
+}
+
+/**
+ * Total estimado de los remitos tildados.
+ *
+ * @param {Array} remitos [{ id, total }]
+ * @param {Array} ids_elegidos Ids de los remitos tildados.
+ * @returns {Number} Suma redondeada a dos decimales (0 si no hay ninguno).
+ */
+export function total_de_seleccion(remitos, ids_elegidos) {
+	let total = 0
+	let elegidos = (ids_elegidos || []).map(Number)
+	;(remitos || []).forEach(function(remito) {
+		if (elegidos.indexOf(Number(remito.id)) != -1) {
+			total += Number(remito.total) || 0
+		}
+	})
+	return redondear(total)
+}
+
+/**
+ * Arma el cuerpo de `POST api/delivery-notes/invoice`: ids únicos y numéricos (ordenados) y los datos
+ * fiscales; la fecha y la forma de pago viajan sólo si se completaron.
+ *
+ * @param {Object} datos { client_id, delivery_note_ids, afip_information_id, afip_tipo_comprobante_id,
+ *        afip_fecha_emision, forma_de_pago }
+ * @returns {Object}
+ */
+export function armar_payload_factura(datos) {
+	let ids = []
+	;(datos.delivery_note_ids || []).forEach(function(id) {
+		let numero = Number(id)
+		if (numero && ids.indexOf(numero) == -1) {
+			ids.push(numero)
+		}
+	})
+	ids.sort(function(a, b) {
+		return a - b
+	})
+	let payload = {
+		client_id: Number(datos.client_id),
+		delivery_note_ids: ids,
+		afip_information_id: Number(datos.afip_information_id),
+		afip_tipo_comprobante_id: Number(datos.afip_tipo_comprobante_id),
+	}
+	if (datos.afip_fecha_emision) {
+		payload.afip_fecha_emision = datos.afip_fecha_emision
+	}
+	if (datos.forma_de_pago) {
+		payload.forma_de_pago = datos.forma_de_pago
+	}
+	return payload
+}
+
+/**
+ * Texto de la columna "Factura" de un remito: "N° 25 · CAE 71234567890123" si la factura tiene CAE,
+ * "Sin CAE" si está facturado pero ARCA no la autorizó y "—" si no está facturado.
+ *
+ * @param {Object} remito { invoice: { num, afip_tickets: [{ cae }] } | null }
+ * @returns {String}
+ */
+export function texto_de_factura(remito) {
+	let factura = remito ? remito.invoice : null
+	if (!factura) {
+		return '—'
+	}
+	let con_cae = null
+	;(factura.afip_tickets || []).forEach(function(ticket) {
+		if (ticket && ticket.cae && !con_cae) {
+			con_cae = ticket
+		}
+	})
+	if (!con_cae) {
+		return 'Sin CAE'
+	}
+	return 'N° ' + (factura.num || factura.id) + ' · CAE ' + con_cae.cae
+}
