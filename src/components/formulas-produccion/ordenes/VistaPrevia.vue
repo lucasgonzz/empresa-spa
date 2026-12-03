@@ -92,7 +92,7 @@
 							<div
 							v-if="insumo.shortage > 0"
 							class="fp-previa__faltante">
-								Faltan {{ numero(insumo.shortage) }}
+								Faltan {{ texto_de_faltante(insumo) }}
 							</div>
 						</td>
 						<td>
@@ -161,6 +161,7 @@ import {
 	cantidad_con_etiqueta,
 	faltantes_de_vista_previa,
 	fecha_corta,
+	texto_de_faltante,
 	formatear_numero,
 	formatear_plata,
 } from '@/utils/formulas_produccion'
@@ -229,6 +230,13 @@ export default {
 		 */
 		cantidad_de(insumo) {
 			return cantidad_con_etiqueta(insumo.amount, insumo)
+		},
+		/**
+		 * @param {Object} insumo Línea de la vista previa.
+		 * @returns {String} Lo que falta, con unidad y equivalencia.
+		 */
+		texto_de_faltante(insumo) {
+			return texto_de_faltante(insumo)
 		},
 		/**
 		 * @param {Number} valor

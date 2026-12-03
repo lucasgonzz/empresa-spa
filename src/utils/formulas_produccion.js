@@ -381,6 +381,7 @@ export function normalizar_insumo_de_vista_previa(fila, articulos) {
 		medida: articulo.medida,
 		stock_unit: fila.stock_unit || '',
 		stock_equivalent: fila.stock_equivalent === undefined ? null : fila.stock_equivalent,
+		shortage_equivalent: fila.shortage_equivalent === undefined ? null : fila.shortage_equivalent,
 		lot_options: opciones_de_lote,
 		formula_amount: fila.formula_amount,
 		formula_unit: fila.formula_unit,
@@ -451,6 +452,18 @@ export function cantidad_con_etiqueta(valor, datos) {
 }
 
 /**
+ * Cantidad que falta de un insumo, con la etiqueta de su unidad y la equivalencia DE LO QUE FALTA
+ * (`shortage_equivalent`), no la de lo que se descuenta. Si la API no la manda, se calcula con
+ * `medida` sobre el faltante.
+ *
+ * @param {Object} insumo Línea de la vista previa (`normalizar_insumo_de_vista_previa`).
+ * @returns {String} "2,80 u. de 25 kg (70,00 kg)".
+ */
+export function texto_de_faltante(insumo) {
+	return cantidad_con_etiqueta(insumo.shortage, Object.assign({}, insumo, { stock_equivalent: insumo.shortage_equivalent }))
+}
+
+/**
  * Líneas con faltante de stock, en texto: "Leche: faltan 0,50 l".
  *
  * @param {Object} vista_previa Resultado de `normalizar_vista_previa`.
@@ -460,7 +473,7 @@ export function faltantes_de_vista_previa(vista_previa) {
 	let faltantes = []
 	vista_previa.inputs.forEach(function(insumo) {
 		if (insumo.shortage > 0) {
-			faltantes.push(insumo.name + ': faltan ' + cantidad_con_etiqueta(insumo.shortage, insumo))
+			faltantes.push(insumo.name + ': faltan ' + texto_de_faltante(insumo))
 		}
 	})
 	return faltantes
