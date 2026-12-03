@@ -23,6 +23,9 @@ axios.defaults.baseURL = env('VUE_APP_API_URL')
  * - POST api/contabilidad/procesar           -> reintenta los pendientes
  * - POST/PUT/DELETE api/contabilidad/asientos[/{id}]  (asientos manuales)
  * - GET/PUT api/contabilidad/configuracion   -> { model: { locked_until } }
+ * - b2: GET libro-iva/{ventas|compras}, libro-iva/{libro}/txt, PUT libro-iva/compras/documento, GET posicion-iva,
+ *   estado-de-resultados, balance, ejercicios[/{id}/vista-previa], PUT ejercicios/{id}, POST ejercicios/{id}/cerrar|reabrir
+ *   (claves de cada respuesta: docblock de tests/Feature/Contabilidad/LibrosYCierreTestCase.php de empresa-api).
  * - Los errores de validación llegan como 422 con `message` (período cerrado, no balancea, cuenta padre,
  *   automáticos no se editan, cuenta con movimientos): se muestran tal cual los manda la API.
  *
@@ -284,6 +287,318 @@ export function normalizar_asiento(asiento) {
 		total_debe: total_debe,
 		total_haber: total_haber,
 	}
+}
+
+/* ------------------------------------------------------------------------------------------------
+ * Libros de IVA, estados contables y ejercicios (misión contabilidad-libros-cierre, b2).
+ * Funciones puras: las usan los componentes y las prueba tests/contabilidad-libros.test.cjs.
+ * ---------------------------------------------------------------------------------------------- */
+
+/* Tasa (en %) de cada código de alícuota de ARCA (tabla de alícuotas del Libro IVA Digital). */
+const TASAS_DE_ALICUOTA = { '0003': 0, '0004': 10.5, '0005': 21, '0006': 27, '0008': 5, '0009': 2.5 }
+
+/* Nombre de cada mes, para los títulos del libro y de la posición. */
+const NOMBRES_DE_MESES = ['Enero', 'Febrero', 'Marzo', 'Abril', 'Mayo', 'Junio', 'Julio', 'Agosto', 'Septiembre', 'Octubre', 'Noviembre', 'Diciembre']
+
+/* Nombre en castellano de cada movimiento del historial de ejercicios (`action` de accounting_period_logs). */
+const NOMBRES_DE_ACCIONES = {
+	lock: 'Cierre de período',
+	unlock: 'Reapertura de período',
+	close: 'Cierre de ejercicio',
+	reopen: 'Reapertura de ejercicio',
+}
+
+/**
+ * Nombre del archivo TXT del Libro IVA Digital, el mismo que arma la API en su descarga.
+ *
+ * @param {String} libro 'ventas' | 'compras'
+ * @param {String} archivo 'comprobantes' | 'alicuotas'
+ * @param {String} mes 'AAAA-MM'
+ * @returns {String} Por ejemplo 'LIBRO_IVA_DIGITAL_VENTAS_CBTE_203006.txt'.
+ */
+export function nombre_de_archivo_txt(libro, archivo, mes) {
+	let tipo = archivo == 'alicuotas' ? 'ALICUOTAS' : 'CBTE'
+	return 'LIBRO_IVA_DIGITAL_' + String(libro).toUpperCase() + '_' + tipo + '_' + String(mes).replace('-', '') + '.txt'
+}
+
+/**
+ * Alícuota de ARCA en lenguaje claro.
+ *
+ * @param {String} codigo Código de 4 dígitos ('0005').
+ * @returns {String} '21%', '10,5%'...; 'Alícuota 0007' si el código no se conoce.
+ */
+export function etiqueta_de_alicuota(codigo) {
+	if (TASAS_DE_ALICUOTA[codigo] === undefined) {
+		return 'Alícuota ' + codigo
+	}
+	return String(TASAS_DE_ALICUOTA[codigo]).replace('.', ',') + '%'
+}
+
+/**
+ * Códigos de alícuota que aparecen en los totales del libro, ordenados por tasa (no por código: el 0008,
+ * 5%, va antes que el 0004, 10,5%). Son las columnas de la tabla del libro.
+ *
+ * @param {Object} totales `totals` de la respuesta del libro.
+ * @returns {Array} ['0008', '0004', '0005'...]
+ */
+export function codigos_de_alicuotas(totales) {
+	let codigos = []
+	let lista = totales && totales.alicuotas ? totales.alicuotas : []
+	lista.forEach(function(alicuota) {
+		if (codigos.indexOf(alicuota.codigo) == -1) {
+			codigos.push(alicuota.codigo)
+		}
+	})
+	codigos.sort(function(a, b) {
+		let tasa_a = TASAS_DE_ALICUOTA[a] === undefined ? 1000 : TASAS_DE_ALICUOTA[a]
+		let tasa_b = TASAS_DE_ALICUOTA[b] === undefined ? 1000 : TASAS_DE_ALICUOTA[b]
+		return tasa_a == tasa_b ? (a < b ? -1 : 1) : tasa_a - tasa_b
+	})
+	return codigos
+}
+
+/**
+ * Copia cada renglón del libro agregándole una columna de neto y otra de IVA por alícuota
+ * (`neto_0005`, `iva_0005`), con cero donde el comprobante no tiene esa alícuota. Así la tabla
+ * dibuja columnas fijas aunque cada comprobante traiga alícuotas distintas.
+ *
+ * @param {Array} renglones `models` de la respuesta del libro.
+ * @param {Array} codigos Alícuotas que son columnas.
+ * @returns {Array} Renglones nuevos; los originales no se tocan.
+ */
+export function aplanar_renglones(renglones, codigos) {
+	let planos = []
+	renglones.forEach(function(renglon) {
+		let plano = Object.assign({}, renglon)
+		codigos.forEach(function(codigo) {
+			plano['neto_' + codigo] = 0
+			plano['iva_' + codigo] = 0
+		})
+		;(renglon.alicuotas || []).forEach(function(alicuota) {
+			plano['neto_' + alicuota.codigo] = a_numero(alicuota.neto)
+			plano['iva_' + alicuota.codigo] = a_numero(alicuota.iva)
+		})
+		planos.push(plano)
+	})
+	return planos
+}
+
+/**
+ * Aviso de descuadre entre el libro de IVA y el mayor.
+ *
+ * @param {Number} iva_mayor IVA según el mayor contable.
+ * @param {Number} iva_libro IVA según el libro (comprobantes).
+ * @param {Number} diferencia Diferencia entre ambos (se muestra siempre en positivo).
+ * @returns {String}
+ */
+export function texto_de_descuadre(iva_mayor, iva_libro, diferencia) {
+	return 'El IVA del mayor ($ ' + formato_importe(iva_mayor) + ') no coincide con el libro ($ ' + formato_importe(iva_libro) + '): diferencia $ ' + formato_importe(Math.abs(a_numero(diferencia)))
+}
+
+/**
+ * Explica en una oración cada causa del descuadre que manda la API.
+ *
+ * @param {Object} item { motivo, importe?, source_type?, source_id?, comprobante?, libro?, mayor? }
+ * @returns {String}
+ */
+export function texto_de_detalle(item) {
+	let origen = item.comprobante ? String(item.comprobante) : etiqueta_de_origen(item.source_type, item.source_id) || 'Un comprobante'
+	if (item.motivo == 'asientos_manuales') {
+		return 'Asientos manuales a la cuenta de IVA por $ ' + formato_importe(item.importe) + '.'
+	}
+	if (item.motivo == 'sin_asiento') {
+		return origen + ' está en el libro pero no tiene asiento: puede ser anterior a la activación (libro $ ' + formato_importe(item.libro) + ').'
+	}
+	if (item.motivo == 'importe_distinto') {
+		return origen + ': el libro dice $ ' + formato_importe(item.libro) + ' y el mayor $ ' + formato_importe(item.mayor) + '.'
+	}
+	if (item.motivo == 'excluido') {
+		return origen + ' está excluido del libro.'
+	}
+	return item.motivo || ''
+}
+
+/**
+ * Variación porcentual de un período contra el anterior, con un decimal.
+ *
+ * @param {Number} actual
+ * @param {Number} anterior
+ * @returns {Number|null} null si el período anterior es cero (no hay base para comparar).
+ */
+export function variacion_porcentual(actual, anterior) {
+	let base = a_numero(anterior)
+	if (base == 0) {
+		return null
+	}
+	return Math.round(((a_numero(actual) - base) / Math.abs(base)) * 1000) / 10
+}
+
+/**
+ * Nombre de un mes 'AAAA-MM'.
+ *
+ * @param {String} mes
+ * @returns {String} 'Junio 2030'; vacío si no es un mes válido.
+ */
+export function nombre_de_mes(mes) {
+	let partes = /^(\d{4})-(\d{2})$/.exec(String(mes || ''))
+	if (!partes || Number(partes[2]) < 1 || Number(partes[2]) > 12) {
+		return ''
+	}
+	return NOMBRES_DE_MESES[Number(partes[2]) - 1] + ' ' + partes[1]
+}
+
+/**
+ * Nombre de un movimiento del historial de ejercicios.
+ *
+ * @param {String} accion 'lock' | 'unlock' | 'close' | 'reopen'
+ * @returns {String}
+ */
+export function etiqueta_de_accion_del_registro(accion) {
+	return NOMBRES_DE_ACCIONES[accion] || accion || ''
+}
+
+/**
+ * Índice { código: nodo } de todo un árbol de cuentas (sirve para buscar el mismo código en el comparativo).
+ *
+ * @param {Array} nodos Árbol { code, balance, children }.
+ * @param {Object} indice Acumulador (uso interno).
+ * @returns {Object}
+ */
+function indexar_arbol(nodos, indice) {
+	;(nodos || []).forEach(function(nodo) {
+		indice[nodo.code] = nodo
+		indexar_arbol(nodo.children, indice)
+	})
+	return indice
+}
+
+/**
+ * Aplana un árbol de cuentas de un estado contable en las filas que se dibujan, con su nivel de sangría
+ * y, si hay comparativo, el saldo del otro período y la diferencia. Las cuentas plegadas no listan sus hijas.
+ *
+ * @param {Array} nodos Árbol del período actual: [{ code, name, balance, children }].
+ * @param {Array|null} comparados Árbol del período comparado, o null si no se pidió comparativo.
+ * @param {Object} plegados { codigo: true } de las cuentas que el usuario plegó.
+ * @returns {Array} [{ clave, code, name, balance, nivel, tiene_hijos, plegada, comparado, diferencia }]
+ */
+export function filas_de_arbol(nodos, comparados, plegados) {
+	let indice = comparados ? indexar_arbol(comparados, {}) : null
+	let filas = []
+	function recorrer(lista, nivel) {
+		;(lista || []).forEach(function(nodo) {
+			let tiene_hijos = !!(nodo.children && nodo.children.length)
+			let plegada = tiene_hijos && !!plegados[nodo.code]
+			let balance = a_numero(nodo.balance)
+			let comparado = null
+			let diferencia = null
+			if (indice) {
+				comparado = indice[nodo.code] ? a_numero(indice[nodo.code].balance) : 0
+				diferencia = Math.round((balance - comparado) * 100) / 100
+			}
+			filas.push({
+				clave: String(nodo.code),
+				code: nodo.code,
+				name: nodo.name,
+				balance: balance,
+				nivel: nivel,
+				tiene_hijos: tiene_hijos,
+				plegada: plegada,
+				comparado: comparado,
+				diferencia: diferencia,
+			})
+			if (tiene_hijos && !plegada) {
+				recorrer(nodo.children, nivel + 1)
+			}
+		})
+	}
+	recorrer(nodos, 0)
+	return filas
+}
+
+/**
+ * Convierte el cuerpo (texto) de un error de la descarga del TXT en { message, incompletos }. La descarga se
+ * pide como archivo, así que el JSON del 422 llega como texto dentro de un blob.
+ *
+ * @param {String} texto Cuerpo de la respuesta.
+ * @returns {Object} { message: String, incompletos: Array }; vacíos si el texto no es JSON.
+ */
+export function leer_error_de_descarga(texto) {
+	try {
+		let cuerpo = JSON.parse(texto)
+		return { message: cuerpo.message || '', incompletos: cuerpo.incompletos || [] }
+	} catch (e) {
+		return { message: '', incompletos: [] }
+	}
+}
+
+/**
+ * Lee como texto el cuerpo de una respuesta pedida con `responseType: 'blob'` (un error de la API llega así).
+ *
+ * @param {*} datos Blob, texto u objeto.
+ * @returns {Promise<String>}
+ */
+function leer_texto_de_blob(datos) {
+	if (datos && typeof datos.text == 'function') {
+		return datos.text()
+	}
+	if (typeof datos == 'string') {
+		return Promise.resolve(datos)
+	}
+	return Promise.resolve('')
+}
+
+/**
+ * Pide un dato a la API con el indicador global de carga. Si falla deja el error en la consola y devuelve null
+ * (los errores de lectura los avisa el interceptor global).
+ *
+ * @param {Function} commit `commit` de Vuex.
+ * @param {String} mensaje Texto de la carga global.
+ * @param {String} ruta Ruta relativa a `api/contabilidad/`.
+ * @param {Object} parametros Query string (axios omite las claves undefined).
+ * @returns {Promise} Cuerpo de la respuesta, o null si falló.
+ */
+function leer_con_carga(commit, mensaje, ruta, parametros) {
+	commit('auth/setMessage', mensaje, { root: true })
+	commit('auth/setLoading', true, { root: true })
+	return axios.get(BASE_API + ruta, { params: parametros })
+	.then(function(res) {
+		commit('auth/setLoading', false, { root: true })
+		commit('auth/setMessage', '', { root: true })
+		return res.data
+	})
+	.catch(function(err) {
+		console.log(err)
+		commit('auth/setLoading', false, { root: true })
+		commit('auth/setMessage', '', { root: true })
+		return null
+	})
+}
+
+/**
+ * Escribe en la API con el indicador global de carga. El error (422 con su texto) se le deja al que llama
+ * para mostrarlo dentro de su modal, sin el aviso global.
+ *
+ * @param {Function} commit `commit` de Vuex.
+ * @param {String} mensaje Texto de la carga global.
+ * @param {String} metodo 'post' | 'put'
+ * @param {String} ruta Ruta relativa a `api/contabilidad/`.
+ * @param {Object} cuerpo Cuerpo del pedido.
+ * @returns {Promise} Cuerpo de la respuesta.
+ */
+function escribir_con_carga(commit, mensaje, metodo, ruta, cuerpo) {
+	commit('auth/setMessage', mensaje, { root: true })
+	commit('auth/setLoading', true, { root: true })
+	return axios[metodo](BASE_API + ruta, cuerpo, { skip_global_error_event: true, skip_global_validation_toast: true })
+	.then(function(res) {
+		commit('auth/setLoading', false, { root: true })
+		commit('auth/setMessage', '', { root: true })
+		return res.data
+	})
+	.catch(function(err) {
+		commit('auth/setLoading', false, { root: true })
+		commit('auth/setMessage', '', { root: true })
+		throw err
+	})
 }
 
 /**
@@ -792,6 +1107,153 @@ export default {
 				commit('auth/setMessage', '', { root: true })
 				throw err
 			})
+		},
+
+		/* ---- Libros de IVA, estados contables y ejercicios (misión contabilidad-libros-cierre, b2) ---- */
+
+		/**
+		 * Pide el libro de IVA de un mes.
+		 *
+		 * @param {Object} contexto Contexto de Vuex.
+		 * @param {Object} pedido { libro: 'ventas' | 'compras', mes: 'AAAA-MM' }
+		 * @returns {Promise} Cuerpo del libro, o null si falló.
+		 */
+		cargar_libro_de_iva({ commit }, pedido) {
+			return leer_con_carga(commit, 'Armando el libro de IVA', 'libro-iva/' + pedido.libro, { mes: pedido.mes })
+		},
+
+		/**
+		 * Pide la posición de IVA mensual (con el arrastre de los meses anteriores) hasta un mes.
+		 *
+		 * @param {Object} contexto Contexto de Vuex.
+		 * @param {String} mes 'AAAA-MM'
+		 * @returns {Promise} Cuerpo con los meses, o null si falló.
+		 */
+		cargar_posicion_de_iva({ commit }, mes) {
+			return leer_con_carga(commit, 'Calculando la posición de IVA', 'posicion-iva', { mes: mes })
+		},
+
+		/**
+		 * Guarda los datos fiscales de un comprobante de compra o gasto (o lo excluye del libro).
+		 * El error se le deja al modal.
+		 *
+		 * @param {Object} contexto Contexto de Vuex.
+		 * @param {Object} cuerpo { source_type, source_id, cbte_tipo, punto_venta, cbte_numero, doc_tipo, doc_numero, denominacion, net_amount?, vat_rate_code?, excluded }
+		 * @returns {Promise} Cuerpo de la respuesta ({ model }).
+		 */
+		guardar_documento_de_compra({ commit }, cuerpo) {
+			return escribir_con_carga(commit, 'Guardando los datos del comprobante', 'put', 'libro-iva/compras/documento', cuerpo)
+		},
+
+		/**
+		 * Baja uno de los TXT del Libro IVA Digital. Se pide como archivo; si la API contesta 422 (comprobantes
+		 * incompletos) el error trae `detalle` = { message, incompletos } ya leído.
+		 *
+		 * @param {Object} contexto Contexto de Vuex.
+		 * @param {Object} pedido { libro, archivo: 'comprobantes' | 'alicuotas', mes }
+		 * @returns {Promise} { datos: contenido, nombre: nombre del archivo }
+		 */
+		descargar_txt_de_iva({ commit }, pedido) {
+			commit('auth/setMessage', 'Preparando el archivo para ARCA', { root: true })
+			commit('auth/setLoading', true, { root: true })
+			let opciones = {
+				params: { mes: pedido.mes, archivo: pedido.archivo },
+				responseType: 'blob',
+				skip_global_error_event: true,
+				skip_global_validation_toast: true,
+			}
+			return axios.get(BASE_API + 'libro-iva/' + pedido.libro + '/txt', opciones)
+			.then(function(res) {
+				commit('auth/setLoading', false, { root: true })
+				commit('auth/setMessage', '', { root: true })
+				return { datos: res.data, nombre: nombre_de_archivo_txt(pedido.libro, pedido.archivo, pedido.mes) }
+			})
+			.catch(function(err) {
+				commit('auth/setLoading', false, { root: true })
+				commit('auth/setMessage', '', { root: true })
+				let datos = err && err.response ? err.response.data : null
+				return leer_texto_de_blob(datos).then(function(texto) {
+					err.detalle = leer_error_de_descarga(texto)
+					throw err
+				})
+			})
+		},
+
+		/**
+		 * Pide el estado de resultados de un rango (con el mismo rango del año anterior si se pide comparativo).
+		 *
+		 * @param {Object} contexto Contexto de Vuex.
+		 * @param {Object} pedido { desde, hasta, comparar: Boolean }
+		 * @returns {Promise} Cuerpo del estado, o null si falló.
+		 */
+		cargar_estado_de_resultados({ commit }, pedido) {
+			return leer_con_carga(commit, 'Armando el estado de resultados', 'estado-de-resultados', { desde: pedido.desde, hasta: pedido.hasta, comparar: pedido.comparar ? 1 : undefined })
+		},
+
+		/**
+		 * Pide el balance a una fecha (con la misma fecha del año anterior si se pide comparativo).
+		 *
+		 * @param {Object} contexto Contexto de Vuex.
+		 * @param {Object} pedido { fecha, comparar: Boolean }
+		 * @returns {Promise} Cuerpo del balance, o null si falló.
+		 */
+		cargar_balance({ commit }, pedido) {
+			return leer_con_carga(commit, 'Armando el balance', 'balance', { fecha: pedido.fecha, comparar: pedido.comparar ? 1 : undefined })
+		},
+
+		/**
+		 * Pide los ejercicios y el historial de cierres y reaperturas.
+		 *
+		 * @param {Object} contexto Contexto de Vuex.
+		 * @returns {Promise} { models, logs }, o null si falló.
+		 */
+		cargar_ejercicios({ commit }) {
+			return leer_con_carga(commit, 'Cargando los ejercicios', 'ejercicios')
+		},
+
+		/**
+		 * Pide la vista previa del cierre de un ejercicio (no cierra nada).
+		 *
+		 * @param {Object} contexto Contexto de Vuex.
+		 * @param {Number} ejercicio_id
+		 * @returns {Promise} { puede_cerrar, checks, resultado, ... }, o null si falló.
+		 */
+		cargar_vista_previa_de_ejercicio({ commit }, ejercicio_id) {
+			return leer_con_carga(commit, 'Revisando el ejercicio', 'ejercicios/' + ejercicio_id + '/vista-previa')
+		},
+
+		/**
+		 * Cambia las fechas de un ejercicio abierto. El error se le deja al que llama.
+		 *
+		 * @param {Object} contexto Contexto de Vuex.
+		 * @param {Object} ejercicio { id, start_date, end_date }
+		 * @returns {Promise} Cuerpo de la respuesta ({ model }).
+		 */
+		guardar_fechas_de_ejercicio({ commit }, ejercicio) {
+			return escribir_con_carga(commit, 'Guardando las fechas del ejercicio', 'put', 'ejercicios/' + ejercicio.id, { start_date: ejercicio.start_date, end_date: ejercicio.end_date })
+		},
+
+		/**
+		 * Cierra un ejercicio (revaluación, refundición, cierre, apertura y asignación). El error (422 con el
+		 * chequeo que falló) se le deja al modal.
+		 *
+		 * @param {Object} contexto Contexto de Vuex.
+		 * @param {Number} ejercicio_id
+		 * @returns {Promise} Cuerpo de la respuesta ({ model }).
+		 */
+		cerrar_ejercicio({ commit }, ejercicio_id) {
+			return escribir_con_carga(commit, 'Cerrando el ejercicio', 'post', 'ejercicios/' + ejercicio_id + '/cerrar', {})
+		},
+
+		/**
+		 * Reabre un ejercicio cerrado (sólo el dueño; con contraasientos). El error se le deja al modal.
+		 *
+		 * @param {Object} contexto Contexto de Vuex.
+		 * @param {Object} pedido { id, motivo }
+		 * @returns {Promise} Cuerpo de la respuesta ({ model }).
+		 */
+		reabrir_ejercicio({ commit }, pedido) {
+			return escribir_con_carga(commit, 'Reabriendo el ejercicio', 'post', 'ejercicios/' + pedido.id + '/reabrir', { motivo: pedido.motivo })
 		},
 	},
 }
