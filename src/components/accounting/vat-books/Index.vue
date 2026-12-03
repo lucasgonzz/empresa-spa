@@ -181,12 +181,15 @@ export default {
 		gap: 0 12px
 		margin-bottom: 8px
 
-	&__campo
-		flex: 0 1 170px
-		min-width: 140px
+	// Selectores como un filtro: ancho acotado y en un mismo renglón (el .form-group global los estira a todo el ancho).
+	&__barra &__campo
+		flex: 0 0 180px
+		width: 180px
+		max-width: 100%
+		min-width: 0
 		&--anio
-			flex-basis: 110px
-			min-width: 100px
+			flex-basis: 120px
+			width: 120px
 
 	&__nav
 		flex: 1 1 320px
@@ -195,7 +198,8 @@ export default {
 // Teléfono: el mes y el año comparten renglón; la sub-navegación baja entera.
 @media (max-width: 575.98px)
 	.contab-iva
-		&__campo
+		&__barra &__campo
 			flex: 1 1 40%
+			width: auto
 		&__nav
 			flex: 1 0 100%

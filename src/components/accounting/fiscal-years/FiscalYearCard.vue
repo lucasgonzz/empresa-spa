@@ -48,14 +48,6 @@
 				data-testid="contabilidad-ejercicio-fin"></b-form-input>
 			</b-form-group>
 
-			<b-button
-			variant="outline-primary"
-			class="btn-modulo contab-ejercicio__boton"
-			data-testid="contabilidad-ejercicio-guardar-fechas"
-			:disabled="!fechas_cambiaron || !fechas_validas || guardando"
-			@click="guardar_fechas">
-				Guardar fechas
-			</b-button>
 		</div>
 
 		<b-alert
@@ -67,7 +59,18 @@
 			{{ error_de_la_api }}
 		</b-alert>
 
+		<!-- Botones en un solo renglón, alineados a la derecha. -->
 		<div class="contab-ejercicio__acciones">
+			<b-button
+			v-if="!cerrado && puede_editar"
+			variant="outline-primary"
+			class="btn-modulo"
+			data-testid="contabilidad-ejercicio-guardar-fechas"
+			:disabled="!fechas_cambiaron || !fechas_validas || guardando"
+			@click="guardar_fechas">
+				Guardar fechas
+			</b-button>
+
 			<b-button
 			v-if="!cerrado && puede_editar"
 			variant="primary"
@@ -228,12 +231,12 @@ export default {
 		align-items: flex-end
 		gap: 0 12px
 
-	&__campo
-		flex: 0 1 180px
-		min-width: 150px
-
-	&__boton
-		margin-bottom: 1rem
+	// Campos de fecha con ancho fijo en un renglón (el .form-group global los estira o los angosta).
+	&__fechas &__campo
+		flex: 0 0 200px
+		width: 200px
+		max-width: 100%
+		min-width: 0
 
 	&__error
 		margin-bottom: 10px
@@ -241,10 +244,16 @@ export default {
 	&__acciones
 		display: flex
 		flex-wrap: wrap
+		justify-content: flex-end
 		gap: 8px
 
 // Teléfono: cada fecha ocupa todo el ancho.
 @media (max-width: 575.98px)
 	.contab-ejercicio
-		&__campo
+		&__fechas &__campo
 			flex: 1 0 100%
+			width: 100%
+		&__acciones
+			justify-content: stretch
+			.btn
+				flex: 1 1 100%

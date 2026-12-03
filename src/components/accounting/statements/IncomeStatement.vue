@@ -51,7 +51,7 @@
 				:key="linea.clave"
 				class="contab-resultados__linea"
 				:class="{ 'contab-resultados__linea--final': linea.final }">
-					<span>{{ linea.nombre }}</span>
+					<span class="contab-resultados__etiqueta">{{ linea.nombre }}</span>
 					<strong :data-testid="'contabilidad-resultados-' + linea.clave">$ {{ importe(linea.valor) }}</strong>
 					<span
 					v-if="comparativo"
@@ -191,9 +191,26 @@ export default {
 			border-top: 1px solid var(--color-border)
 			font-size: 1.05rem
 
+	// La etiqueta ocupa el espacio que sobra y empuja el importe a la derecha, siempre con aire entre los dos.
+	&__etiqueta
+		flex: 1 1 auto
+		margin-right: 16px
+
 	&__anterior
 		color: var(--color-text-secondary)
+
+	// Las fechas del filtro compartido necesitan lugar para dd/mm/aaaa y el ícono del calendario.
+	.contab-rango__campo
+		flex: 0 0 210px
+		min-width: 210px
 
 	&__nota
 		display: block
 		color: var(--color-text-secondary)
+
+// Teléfono: cada fecha ocupa todo el ancho.
+@media (max-width: 575.98px)
+	.contab-resultados
+		.contab-rango__campo
+			flex: 1 0 100%
+			min-width: 0
