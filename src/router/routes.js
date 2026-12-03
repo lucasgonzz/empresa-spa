@@ -497,6 +497,17 @@ export default [
 		icon: 'truck',
 	},
 	{
+		// Facturas de crédito MiPyME: sin la extensión el ítem no aparece en el menú (ni la pantalla sirve datos).
+		// Seguimiento de cada FCE emitida: vencimiento de pago, plazo de aceptación, cobro y alertas.
+		text: 'Facturas de crédito',
+		path: '/facturas-de-credito',
+		name: 'facturas_de_credito',
+		component: '@/views/FacturasDeCredito',
+		can: 'comprobantes.index',
+		if_has_extencion: 'fce_mipyme',
+		icon: 'bank',
+	},
+	{
 		text: 'Tesoreria',
 		path: '/cajas',
 		name: 'caja',
