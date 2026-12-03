@@ -33,7 +33,7 @@
 
 		<!-- Hay amortización teórica que todavía no se registró: se resuelve con "Amortizar hasta…". -->
 		<b-alert v-if="hay_pendientes" show variant="warning" data-testid="bienes-pendientes">
-			Hay amortizaciones sin registrar hasta {{ periodo_de_la_fecha }}. Usá «Amortizar hasta…» para registrarlas.
+			Hay amortizaciones sin registrar hasta {{ periodo_del_aviso }}. Usá «Amortizar hasta…» para registrarlas.
 		</b-alert>
 
 		<p v-if="!filas.length && !cargando" class="bienes-tabla__vacio" data-testid="bienes-vacio">
@@ -123,6 +123,8 @@ export default {
 			/* Renglones y totales de la respuesta. */
 			filas: [],
 			totales: { origin_value: 0, accumulated: 0, book_value: 0 },
+			/* Último mes que se puede registrar según la API ('AAAA-MM'). */
+			amortizar_hasta: '',
 			/* Rubros para el filtro. */
 			rubros: [],
 			cargando: false,
@@ -150,14 +152,14 @@ export default {
 		 */
 		hay_pendientes() {
 			return this.filas.filter(function(fila) {
-				return fila.pending
+				return fila.pending_to_register
 			}).length > 0
 		},
 		/**
-		 * @returns {String} Mes de la fecha elegida como MM/AAAA.
+		 * @returns {String} Último mes que se puede amortizar (tope de la API) como MM/AAAA.
 		 */
-		periodo_de_la_fecha() {
-			return etiqueta_de_periodo(String(this.fecha).substring(0, 7))
+		periodo_del_aviso() {
+			return etiqueta_de_periodo(this.amortizar_hasta)
 		},
 	},
 	created() {
@@ -211,6 +213,7 @@ export default {
 				self.cargando = false
 				self.filas = res.data.models || []
 				self.totales = res.data.totals || { origin_value: 0, accumulated: 0, book_value: 0 }
+				self.amortizar_hasta = res.data.amortize_until || ''
 			})
 			.catch(function(err) {
 				console.log(err)
