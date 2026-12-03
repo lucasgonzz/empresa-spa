@@ -4,6 +4,9 @@
 		<!-- Encabezado de columnas (en teléfono los renglones se apilan y el encabezado se oculta). -->
 		<div class="contab-renglones__encabezado">
 			<span class="contab-renglones__col-cuenta">Cuenta</span>
+			<span
+			v-if="opciones_centros.length"
+			class="contab-renglones__col-centro">Centro</span>
 			<span class="contab-renglones__col-importe">Debe</span>
 			<span class="contab-renglones__col-importe">Haber</span>
 			<span class="contab-renglones__col-quitar"></span>
@@ -21,6 +24,15 @@
 			:options="opciones_cuentas"
 			:data-testid="'contabilidad-renglon-cuenta-' + index"
 			@change="cambiar(index, 'accounting_account_id', $event)"></b-form-select>
+
+			<!-- Centro de costo del renglón (sólo con la extensión `centros_de_costo`). -->
+			<b-form-select
+			v-if="opciones_centros.length"
+			class="contab-renglones__col-centro"
+			:value="linea.cost_center_id"
+			:options="opciones_centros"
+			:data-testid="'contabilidad-renglon-centro-' + index"
+			@change="cambiar(index, 'cost_center_id', $event)"></b-form-select>
 
 			<b-form-input
 			class="contab-renglones__col-importe"
@@ -72,13 +84,13 @@
 	datos, avisa lo que se tocó y el modal de asiento manual los actualiza y calcula los totales.
 
 	Eventos:
-	- cambiar-renglon: { index, campo, valor }; campo es 'accounting_account_id' | 'debit' | 'credit'.
+	- cambiar-renglon: { index, campo, valor }; campo es 'accounting_account_id' | 'cost_center_id' | 'debit' | 'credit'.
 	- agregar: se pidió un renglón más.
 	- quitar: se pidió sacar el renglón `index` (siempre quedan al menos dos).
 */
 export default {
 	props: {
-		/* Renglones: [{ clave, accounting_account_id, debit, credit }]. */
+		/* Renglones: [{ clave, accounting_account_id, cost_center_id, debit, credit }]. */
 		lineas: {
 			type: Array,
 			required: true,
@@ -87,6 +99,13 @@ export default {
 		opciones_cuentas: {
 			type: Array,
 			required: true,
+		},
+		/* Opciones del select de centros de costo: [{ value, text }]. Vacío = sin la extensión: no hay columna Centro. */
+		opciones_centros: {
+			type: Array,
+			default: function() {
+				return []
+			},
 		},
 	},
 	methods: {
@@ -124,6 +143,10 @@ export default {
 		flex: 1 1 auto
 		min-width: 0
 
+	&__col-centro
+		flex: 0 0 170px
+		width: 170px
+
 	&__col-importe
 		flex: 0 0 130px
 		width: 130px
@@ -146,6 +169,9 @@ export default {
 			border-bottom: 1px solid var(--color-border-secondary)
 		&__col-cuenta
 			flex: 1 0 100%
+		&__col-centro
+			flex: 1 0 100%
+			width: auto
 		&__col-importe
 			flex: 1 1 0
 			width: auto

@@ -560,6 +560,18 @@ export default {
 
 
 		{
+			// Centros de costo (misión centros-de-costo): sólo con la extensión. Se dibuja por el slot
+			// `#cost_center_allocations` de la pantalla de compras y viaja en el payload recién cuando el
+			// usuario reparte; reparte el total de la compra.
+			text: 'Centros de costo',
+			key: 'cost_center_allocations',
+			not_show: true,
+			if_has_extencion: 'centros_de_costo',
+			descriptions: [
+				'Repartí el total de la compra entre uno o varios centros de costo, por porcentaje o por importe.',
+			],
+		},
+		{
 			group_title: 'Total',
 		},
 		{

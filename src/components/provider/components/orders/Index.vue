@@ -129,6 +129,14 @@
 				<total></total>	
 			</template>
 
+			<!-- Centros de costo (extension `centros_de_costo`): reparto del total de la compra. Sin la extension no se dibuja. -->
+			<template #cost_center_allocations="slotProps">
+				<allocation-field
+				tipo="provider_order"
+				:model="slotProps.model"
+				:base="total_para_centros"></allocation-field>
+			</template>
+
 			<template #iva_breakdown="props">
 				<iva-breakdown></iva-breakdown>
 			</template>
@@ -201,6 +209,8 @@ import { filas_de_compra, armar_pedido } from '@/components/provider/components/
 export default {
 	mixins: [models_to_show],
 	components: {
+		// Centros de costo (mision centros-de-costo)
+		AllocationField: () => import('@/components/cost-centers/AllocationField'),
 		Import: () => import('@/components/provider/modals/orders/Import'),
 		// Mision cuenta-corriente-proveedor-en-compras (30/9/2026)
 		CurrentAcounts: () => import('@/components/common/current-acounts/Index'),
@@ -343,6 +353,15 @@ export default {
 		},
 		total() {
 			return this.$store.state.provider_order.total
+		},
+		/**
+		 * Total vivo de la compra (el que muestra "Total Final"), para la leyenda del campo Centros de costo.
+		 *
+		 * @returns {Number|null} null si todavia no hay total.
+		 */
+		total_para_centros() {
+			let total = Number(this.total)
+			return isNaN(total) || !total ? null : total
 		},
 		props_to_send_on_save() {
 			return [

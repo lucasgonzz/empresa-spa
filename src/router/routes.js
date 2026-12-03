@@ -468,6 +468,20 @@ export default [
 		icon: 'journal-text',
 	},
 	{
+		// Centros de costo: sin la extensión ni el permiso el ítem no aparece en el menú (y la pantalla, si se
+		// entra por la URL, muestra el aviso y no pide datos).
+		text: 'Centros de costo',
+		path: '/centros-de-costo',
+		name: 'centros_de_costo',
+		component: '@/views/CostCenters',
+		can: 'centros_de_costo.index',
+		if_has_extencion: 'centros_de_costo',
+		params: {
+			view: 'centros',
+		},
+		icon: 'diagram-3',
+	},
+	{
 		// Fórmulas y producción: sin la extensión el ítem no aparece en el menú (ni la pantalla sirve datos).
 		// Es una pantalla simple (fórmula + orden de un paso); Producción V2 conserva su propio ítem y su gate.
 		text: 'Fórmulas y producción',
