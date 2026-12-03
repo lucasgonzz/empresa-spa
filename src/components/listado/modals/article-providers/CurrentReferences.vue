@@ -81,7 +81,8 @@ export default {
 					items.push({
 						provider: provider.name,
 						provider_code: provider.pivot.provider_code,
-						amount: provider.pivot.amount,
+						// amount llega como texto decimal ("10.00"): se muestra sin ceros de más ("10", "2,5").
+						amount: this.format_number_variable_decimals_display(provider.pivot.amount, 0, 2),
 						cost: this.price(provider.pivot.cost),
 						price: this.price(provider.pivot.price),
 						updated_at: this.date(provider.pivot.updated_at, true),

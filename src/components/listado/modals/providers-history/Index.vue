@@ -71,7 +71,8 @@ export default {
 				this.model.providers.forEach(provider => {
 					items.push({
 						provider: provider.name,
-						amount: provider.pivot.amount,
+						// amount llega como texto decimal ("10.00"): se muestra sin ceros de más ("10", "2,5").
+						amount: this.format_number_variable_decimals_display(provider.pivot.amount, 0, 2),
 						cost: this.price(provider.pivot.cost),
 						price: this.price(provider.pivot.price),
 						created_at: this.date(provider.pivot.created_at),
