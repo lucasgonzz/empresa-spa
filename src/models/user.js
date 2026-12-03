@@ -792,6 +792,28 @@ export default {
 
 
 		{
+			group_title: 'Aviso de precios en compras',
+			if_has_extencion: 'aviso_precio_compras',
+		},
+		/*
+		 * Misión aviso-precio-compras: porcentaje de cambio del costo (hacia arriba o hacia abajo) a partir del
+		 * cual una compra resalta el renglón. Lo guarda sólo el dueño (UserController@update ignora lo que esté
+		 * fuera de 0,01 a 1000). Sin la extensión no se muestra.
+		 */
+		{
+			text: 'Aviso de cambio de costo en compras (%)',
+			key: 'umbral_aviso_precio_porcentaje',
+			type: 'number',
+			value: 10,
+			if_has_extencion: 'aviso_precio_compras',
+			descriptions: [
+				'Al cargar una compra, cada artículo muestra cuánto cambió su costo. Si el cambio (para arriba o para abajo) supera este porcentaje, el renglón se resalta y aparece en el resumen.',
+				'Por defecto es 10.',
+			],
+		},
+
+
+		{
 			group_title: 'Produccion',
 		},
 		{

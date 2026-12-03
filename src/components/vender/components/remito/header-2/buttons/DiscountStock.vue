@@ -4,13 +4,34 @@
 		28/9/2026). La condicion para mostrarlo la calculaba stage-3/IvaYStock.vue, que agrupaba
 		este interruptor con el de IVA y las observaciones; con los diseños cada uno es un campo
 		suelto que se puede ubicar en cualquier etapa, asi que la condicion vive aca.
+
+		Con la extension `remitos_entregas` (mision remitos-entregas, 3/12/2026) el mismo elemento
+		suma el interruptor "Entregar por remitos": el catalogo de elementos de Vender esta fijado
+		en 34 (tests/vender-secciones-personalizables.test.cjs), asi que no se agrega uno nuevo.
 	-->
-	<vender-toggle
+	<div
 	v-if="puede_usar_discount_stock"
-	v-model="discount_stock"
-	:disabled="is_disabled">
-		Descontar stock
-	</vender-toggle>
+	class="descontar-stock-elemento">
+
+		<vender-toggle
+		v-model="discount_stock"
+		:disabled="is_disabled || uses_delivery_notes">
+			Descontar stock
+		</vender-toggle>
+
+		<!--
+			Prendido, el stock no baja al vender: baja con cada remito, por lo realmente entregado.
+			Apaga y bloquea "Descontar stock" (una venta nunca tiene los dos criterios).
+		-->
+		<vender-toggle
+		v-if="muestra_entregar_por_remitos"
+		v-model="uses_delivery_notes"
+		input_id="vender-entregar-por-remitos"
+		:disabled="entregar_por_remitos_bloqueado">
+			Entregar por remitos
+		</vender-toggle>
+
+	</div>
 </template>
 <script>
 import VenderToggle from '@/components/vender/components/VenderToggle'
@@ -53,6 +74,42 @@ export default {
 				&& this.previus_sale.discount_stock == 1
 		},
 
+		/**
+		 * ¿Se ofrece "Entregar por remitos"? Solo con la extension `remitos_entregas`: sin ella este
+		 * elemento se ve exactamente como siempre.
+		 *
+		 * @returns {boolean}
+		 */
+		muestra_entregar_por_remitos() {
+			return !!this.hasExtencion('remitos_entregas')
+		},
+
+		/**
+		 * "Entregar por remitos" no se puede cambiar al editar una venta: una venta por remitos sigue
+		 * siendo por remitos, y una que ya descontó stock al venderse no admite remitos (la API
+		 * responde 422 si se intenta).
+		 *
+		 * @returns {boolean}
+		 */
+		entregar_por_remitos_bloqueado() {
+			return !!(this.previus_sale && this.previus_sale.id)
+		},
+
+		/*
+		 * Computed con getter/setter para enlazar "Entregar por remitos" con el store. Al prenderlo,
+		 * `discount_stock` pasa a 0 (el stock baja con cada remito); al apagarlo vuelve a 1, el valor
+		 * por defecto de una venta nueva.
+		 */
+		uses_delivery_notes: {
+			get() {
+				return this.$store.state.vender.uses_delivery_notes == 1
+			},
+			set(value) {
+				this.$store.commit('vender/set_uses_delivery_notes', value ? 1 : 0)
+				this.$store.commit('vender/set_discount_stock', value ? 0 : 1)
+			},
+		},
+
 		/*
 		 * Computed con getter/setter para enlazar el toggle con el store.
 		 * Lee y escribe el estado vender/discount_stock como boolean.
@@ -68,3 +125,11 @@ export default {
 	},
 }
 </script>
+<style lang="sass">
+/* Los dos interruptores van juntos y bajan de renglon en pantallas angostas. */
+.descontar-stock-elemento
+	display: flex
+	flex-wrap: wrap
+	align-items: center
+	gap: 0 16px
+</style>

@@ -209,6 +209,8 @@ export default {
 
 			// Al limpiar vender, discount_stock vuelve al valor por defecto (true)
 			this.$store.commit('vender/set_discount_stock', 1)
+			// Y "Entregar por remitos" (extension remitos_entregas) vuelve a apagado
+			this.$store.commit('vender/set_uses_delivery_notes', 0)
 			// Al limpiar vender, iva_aplicado vuelve al valor por defecto (true)
 			this.$store.commit('vender/set_iva_aplicado', 1)
 			// Y "Sumar IVA a los artículos sin IVA" vuelve a apagado (precios tal cual el listado)

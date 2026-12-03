@@ -318,6 +318,9 @@ export default {
 						key: 'amount',
 						value: '',
 						type: 'number',
+						// Cantidades con hasta 2 decimales (2,5 kg; 1,25 m), como el stock. Sin ceros de
+						// más: un entero se sigue viendo "10". Da step "0.01" al input.
+						variable_decimals: { min: 0, max: 2 },
 						table_width: 150,
 					},
 					{
@@ -325,6 +328,8 @@ export default {
 						key: 'received',
 						value: '',
 						type: 'number',
+						// Igual que la cantidad pedida: hasta 2 decimales y sin ceros de más.
+						variable_decimals: { min: 0, max: 2 },
 						table_width: 150,
 					},
 					{
@@ -374,6 +379,25 @@ export default {
 						explicit_choice_key: 'update_provider_explicit',
 						implicit_parent_flag: 'update_prices',
 						table_width: 200,
+					},
+					/*
+						Misión aviso-precio-compras: decisión por renglón de si el costo de esta compra actualiza
+						el artículo. Mismo mecanismo que "Cambiar proveedor principal": mientras la persona no la
+						toca sigue a "Actualizar precios" (tildada); al destildarla el pivot queda con
+						update_cost = 0 y update_cost_explicit = 1. Sólo existe con la extensión y sólo en compras
+						que actualizan precios (sin eso no hay nada que decidir). Lo resuelve PivotProp, sin tocar
+						common-vue.
+					*/
+					{
+						text: 'Actualizar costo',
+						key: 'update_cost',
+						value: 0,
+						type: 'checkbox',
+						visible_when: (articulo, compra) => Number(compra && compra.update_prices) === 1,
+						if_has_extencion: 'aviso_precio_compras',
+						explicit_choice_key: 'update_cost_explicit',
+						implicit_parent_flag: 'update_prices',
+						table_width: 160,
 					},
 					{
 						text: 'Iva',

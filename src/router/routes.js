@@ -454,6 +454,60 @@ export default [
 		icon: 'hourglass-split',
 	},
 	{
+		// Contabilidad por partida doble: sin la extensión ni el permiso el ítem no aparece en el menú
+		// (y la pantalla, si se entra por la URL, muestra el aviso y no pide datos).
+		text: 'Contabilidad',
+		path: '/contabilidad',
+		name: 'contabilidad',
+		component: '@/views/Accounting',
+		can: 'contabilidad.index',
+		if_has_extencion: 'contabilidad',
+		params: {
+			view: 'diario',
+		},
+		icon: 'journal-text',
+	},
+	{
+		// Fórmulas y producción: sin la extensión el ítem no aparece en el menú (ni la pantalla sirve datos).
+		// Es una pantalla simple (fórmula + orden de un paso); Producción V2 conserva su propio ítem y su gate.
+		text: 'Fórmulas y producción',
+		path: '/formulas-produccion',
+		name: 'formulas_produccion',
+		component: '@/views/FormulasProduccion',
+		can: 'produccion.index',
+		if_has_extencion: 'formulas_produccion',
+		params: {
+			view: 'ordenes',
+		},
+		icon: 'clipboard-data',
+	},
+	{
+		// Remitos y entregas: sin la extensión el ítem no aparece en el menú (ni la pantalla sirve datos).
+		// La venta por remitos se emite desde Vender / el detalle de la venta; acá se ven y se anulan los
+		// remitos, las entregas pendientes y se emite el remito de muestra (permiso remitos.muestras).
+		text: 'Remitos',
+		path: '/remitos',
+		name: 'remitos',
+		component: '@/views/Remitos',
+		can: 'sale.index',
+		if_has_extencion: 'remitos_entregas',
+		params: {
+			view: 'emitidos',
+		},
+		icon: 'truck',
+	},
+	{
+		// Facturas de crédito MiPyME: sin la extensión el ítem no aparece en el menú (ni la pantalla sirve datos).
+		// Seguimiento de cada FCE emitida: vencimiento de pago, plazo de aceptación, cobro y alertas.
+		text: 'Facturas de crédito',
+		path: '/facturas-de-credito',
+		name: 'facturas_de_credito',
+		component: '@/views/FacturasDeCredito',
+		can: 'comprobantes.index',
+		if_has_extencion: 'fce_mipyme',
+		icon: 'bank',
+	},
+	{
 		text: 'Tesoreria',
 		path: '/cajas',
 		name: 'caja',
