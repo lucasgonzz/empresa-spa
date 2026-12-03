@@ -120,8 +120,23 @@ export default {
 			padding: 6px 8px
 			text-align: left
 			white-space: normal
-			overflow-wrap: anywhere
+			overflow-wrap: break-word
 			border-bottom: 1px solid var(--color-border, #dee2e6)
+		// Reparto del ancho (con table-layout fijo las columnas quedarian iguales): Datos es la que mas texto lleva.
+		th:nth-child(1)
+			width: 14%
+		th:nth-child(2)
+			width: 10%
+		th:nth-child(3)
+			width: 35%
+		th:nth-child(4)
+			width: 12%
+		th:nth-child(5)
+			width: 12%
+		th:nth-child(6)
+			width: 8%
+		th:nth-child(7)
+			width: 9%
 	&__fila--revocada
 		opacity: .6
 	@media (max-width: 1024px)
@@ -141,7 +156,12 @@ export default {
 				justify-content: space-between
 				gap: 12px
 				border-bottom: 0
+				text-align: right
 				&::before
 					content: attr(data-label)
 					font-weight: 600
+					flex: 0 0 auto
+					white-space: nowrap
+					overflow-wrap: normal
+					text-align: left
 </style>
