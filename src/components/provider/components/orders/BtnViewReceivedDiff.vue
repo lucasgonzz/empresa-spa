@@ -25,11 +25,22 @@ export default {
 		},
 	},
 	methods: {
+		/**
+		 * Redondea una cantidad a 2 decimales (la precisión de las columnas) para que restar
+		 * decimales no arrastre ruido de float (2,3 - 2,1 daba 0,1999999...).
+		 *
+		 * @param {number} valor Cantidad a redondear.
+		 * @returns {number}
+		 */
+		redondear_a_dos(valor) {
+			return Math.round(valor * 100) / 100
+		},
 		viewDiff() {
 			const diff = (this.model.articles || []).map(article => {
-				const pedida   = article.pivot ? Number(article.pivot.amount)   : 0
-				const recibida = article.pivot ? Number(article.pivot.received) : 0
-				const d        = recibida - pedida
+				// Las cantidades llegan como texto decimal ("2.30"): se pasan a número y se redondean.
+				const pedida   = article.pivot ? this.redondear_a_dos(Number(article.pivot.amount))   : 0
+				const recibida = article.pivot ? this.redondear_a_dos(Number(article.pivot.received)) : 0
+				const d        = this.redondear_a_dos(recibida - pedida)
 
 				let status
 				if (recibida === pedida)  status = 'completo'

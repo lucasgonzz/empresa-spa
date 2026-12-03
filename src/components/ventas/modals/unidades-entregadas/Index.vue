@@ -20,6 +20,7 @@
 			<template #cell(add_delivered_amount)="data">
 				<b-form-input
 				type="number"
+				step="0.01"
 				placeholder="unidades a entregar"
 				v-model="local_items[data.index].add_delivered_amount"></b-form-input>
 			</template>
@@ -183,10 +184,13 @@ export default {
 		},
 		marcar_todo_como_entregado() {
 			this.local_items.forEach((item, index) => {
-				let add_delivered_amount = item.amount
+				// Las cantidades pueden venir como texto decimal ("2.30"): se pasan a número y el
+				// resultado se redondea a 2 decimales para no arrastrar ruido de float.
+				let add_delivered_amount = Number(item.amount)
 				if (item.delivered_amount) {
-					add_delivered_amount -= item.delivered_amount 
+					add_delivered_amount -= Number(item.delivered_amount)
 				}
+				add_delivered_amount = Math.round(add_delivered_amount * 100) / 100
 				this.$set(this.local_items, index, {
 					...item,
 					add_delivered_amount: add_delivered_amount
