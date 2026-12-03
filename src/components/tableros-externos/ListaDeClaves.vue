@@ -113,10 +113,14 @@ export default {
 		color: var(--color-text-secondary)
 	&__tabla
 		width: 100%
+		max-width: 100%
+		table-layout: fixed
 		border-collapse: collapse
 		th, td
 			padding: 6px 8px
 			text-align: left
+			white-space: normal
+			overflow-wrap: anywhere
 			border-bottom: 1px solid var(--color-border, #dee2e6)
 	&__fila--revocada
 		opacity: .6
