@@ -29,8 +29,16 @@ export default {
 		},
 		hidden_price_properties() {
 			// La lista espejo edita estos mismos campos dentro de la tarjeta.
-			let tiene_precio_final = this.listas_de_la_ficha.some(lista => Number(lista.es_precio_final) === 1)
-			return tiene_precio_final ? ['percentage_gain', 'price', 'final_price'] : []
+			const precio_final = this.listas_de_la_ficha.find(lista => Number(lista.es_precio_final) === 1)
+			if (!precio_final) {
+				return []
+			}
+			const campos = ['percentage_gain', 'price', 'final_price']
+			// Con API vieja el editor general sigue siendo la única opción para el margen del proveedor.
+			if (precio_final.supports_article_price_type_provider_margin === true) {
+				campos.push('apply_provider_percentage_gain')
+			}
+			return campos
 		},
 		price_type_modal_extra_properties() {
 			return build_price_type_modal_extra_properties(this.listas_de_la_ficha)

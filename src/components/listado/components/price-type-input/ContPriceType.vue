@@ -23,18 +23,12 @@
 			</b-button>
 		</div>
 
-		<!-- Una linea que dice de donde salio ese precio, para no tener que deducirlo del interruptor
-		     ni de cual de los dos inputs quedo gris. -->
-		<div class="price-type-card__origen">
-			<template v-if="indicar_final_price">
-				Precio fijado a mano
-			</template>
-			<template v-else>
-				Margen de {{ percentage_texto }}
-			</template>
-		</div>
 
 		<div class="price-type-card__campos">
+			<price-mode-switch
+			:data-tour="anclar_opciones ? 'listado.opciones_lista_precio' : null"
+			:manual="indicar_final_price"
+			@change="cambiar_modo_precio"></price-mode-switch>
 
 			<b-input-group
 			v-if="!indicar_final_price && can('article.percentage_gain')"
@@ -43,7 +37,9 @@
 				<b-form-input
 				type="number"
 				aria-label="Margen de ganancia"
-				v-model="article_price_type.pivot.percentage"
+				:value="margen_editable"
+				:disabled="usa_margen_proveedor"
+				@input="editar_margen"
 				placeholder="Margen de ganancia"></b-form-input>
 			</b-input-group>
 
@@ -57,16 +53,36 @@
 				v-model="article_price_type.pivot.final_price"
 				placeholder="Precio final"></b-form-input>
 			</b-input-group>
+
+			<template v-if="!indicar_final_price">
+				<slot name="provider-margin"></slot>
+			</template>
+		</div>
+
+		<!-- Una linea que dice de donde salio ese precio, para no tener que deducirlo del interruptor
+		     ni de cual de los dos inputs quedo gris. -->
+		<div class="price-type-card__origen mt-2">
+			<template v-if="indicar_final_price">
+				Precio fijado a mano
+			</template>
+			<template v-else>
+				Margen de {{ percentage_texto }}
+			</template>
 		</div>
 	</div>
 </template>
 <script>
 import descripcion_de_lista from '@/components/listado/components/price-type-input/descripcion_de_lista'
+import PriceModeSwitch from './PriceModeSwitch.vue'
 
 export default {
 	mixins: [descripcion_de_lista],
+	components: { PriceModeSwitch },
 	props: {
 		article_price_type: Object,
+		anclar_opciones: Boolean,
+		usa_margen_proveedor: Boolean,
+		margen_proveedor: Number,
 	},
 	computed: {
 		article() {
@@ -75,13 +91,17 @@ export default {
 		indicar_final_price() {
 			return Number(this.article_price_type.pivot.setear_precio_final) === 1
 		},
+		/** Muestra el porcentaje efectivo sin escribirlo sobre el margen guardado. */
+		margen_editable() {
+			return this.usa_margen_proveedor ? this.margen_proveedor : this.article_price_type.pivot.percentage
+		},
 		/**
 		 * El porcentaje del pivot puede venir como string, null, o con muchos decimales (cuando el
 		 * backend lo calcula hacia atras a partir de un precio fijado a mano). Se muestra redondeado
 		 * a dos decimales, solo para el texto: el input sigue mostrando el valor tal cual.
 		 */
 		percentage_texto() {
-			let valor = this.article_price_type.pivot.percentage
+			let valor = this.margen_editable
 
 			if (valor === null || valor === '' || typeof valor == 'undefined') {
 				return '0%'
@@ -92,6 +112,22 @@ export default {
 
 	},
 	methods: {
+		/**
+		 * Cambia el modo de precio sin borrar la preferencia de proveedor.
+		 * @param {Boolean} manual
+		 */
+		cambiar_modo_precio(manual) {
+			this.article_price_type.pivot.setear_precio_final = Number(manual)
+		},
+		/**
+		 * Conserva el margen propio cuando se muestra el del proveedor.
+		 * @param {String} valor
+		 */
+		editar_margen(valor) {
+			if (!this.usa_margen_proveedor) {
+				this.article_price_type.pivot.percentage = valor
+			}
+		},
 		/**
 		 * Pide el desglose del precio de ESTA lista y lo muestra en el mismo modal que ya usa el
 		 * precio final unico (modal-props/FinalPrice.vue). El pedido y sus cuidados (modal que abre
