@@ -1,0 +1,308 @@
+<template>
+	<div class="tabla-fce">
+
+		<!-- Filtros: en teléfono se pliegan detrás del botón. -->
+		<b-button
+		variant="outline-secondary"
+		size="sm"
+		class="tabla-fce__toggle"
+		data-testid="fce-filtros-toggle"
+		@click="filtros_abiertos = !filtros_abiertos">
+			{{ filtros_abiertos ? 'Ocultar filtros' : 'Filtros' }}
+		</b-button>
+
+		<div class="tabla-fce__filtros" :class="{ 'tabla-fce__filtros--abiertos': filtros_abiertos }">
+			<b-form-group class="tabla-fce__filtro" label="Aceptación">
+				<b-form-select
+				:value="filtros.acceptance"
+				:options="opciones_de_aceptacion"
+				data-testid="fce-filtro-aceptacion"
+				@change="cambiar('acceptance', $event)"></b-form-select>
+			</b-form-group>
+			<b-form-group class="tabla-fce__filtro" label="Cobro">
+				<b-form-select
+				:value="filtros.collection"
+				:options="opciones_de_cobro"
+				data-testid="fce-filtro-cobro"
+				@change="cambiar('collection', $event)"></b-form-select>
+			</b-form-group>
+			<b-form-group class="tabla-fce__filtro" label="Emitidas desde">
+				<b-form-input
+				type="date"
+				:value="filtros.from"
+				data-testid="fce-filtro-desde"
+				@change="cambiar('from', $event)"></b-form-input>
+			</b-form-group>
+			<b-form-group class="tabla-fce__filtro" label="Emitidas hasta">
+				<b-form-input
+				type="date"
+				:value="filtros.until"
+				data-testid="fce-filtro-hasta"
+				@change="cambiar('until', $event)"></b-form-input>
+			</b-form-group>
+		</div>
+
+		<p v-if="!filas.length" class="tabla-fce__vacio" data-testid="fce-vacio">
+			No hay facturas de crédito para mostrar.
+		</p>
+
+		<!-- El scroll horizontal es de la tabla, no de la página. -->
+		<div v-else class="tabla-fce__scroll">
+			<table class="table table-sm tabla-fce__tabla">
+				<thead>
+					<tr>
+						<th>Factura</th>
+						<th>Cliente</th>
+						<th>Emisión</th>
+						<th class="text-right">Importe</th>
+						<th>Vence el pago</th>
+						<th>Aceptación</th>
+						<th>Cobro</th>
+						<th></th>
+					</tr>
+				</thead>
+				<tbody>
+					<tr v-for="fila in filas" :key="fila.id" :data-testid="'fce-fila-' + fila.id">
+						<td>
+							<strong>{{ fila.cbte_letra }} {{ fila.number }}</strong>
+							<div class="tabla-fce__chico">FCE {{ fila.cbte_tipo }}</div>
+						</td>
+						<td>{{ fila.client_name }}</td>
+						<td>{{ fecha(fila.issue_date) }}</td>
+						<td class="text-right">$ {{ importe(fila.total) }}</td>
+						<td>
+							{{ fecha(fila.payment_due_date) }}
+							<span v-if="fila.payment_due_date_estimated" class="tabla-fce__chico">(estimada)</span>
+						</td>
+						<td>
+							<span class="tabla-fce__chip" :class="'tabla-fce__chip--' + tono(fila.acceptance)">
+								{{ etiqueta_aceptacion(fila.acceptance) }}
+							</span>
+							<span v-if="fila.transferred_to_agent" class="tabla-fce__chico">
+								· En {{ fila.agent_name }}
+							</span>
+						</td>
+						<td>
+							<span v-if="fila.cancelled_by_credit_note" class="tabla-fce__chip tabla-fce__chip--neutral">
+								Anulada por nota de crédito
+							</span>
+							<span v-else class="tabla-fce__chip" :class="'tabla-fce__chip--' + (fila.overdue ? 'danger' : tono(fila.collection))">
+								{{ etiqueta_cobro(fila.collection) }}<template v-if="fila.overdue"> · vencida</template>
+							</span>
+							<div v-if="fila.collection == 'partial'" class="tabla-fce__chico">
+								Falta cobrar $ {{ importe(fila.pending_amount) }}
+							</div>
+						</td>
+						<td class="text-right tabla-fce__acciones">
+							<b-button
+							size="sm"
+							variant="outline-primary"
+							:data-testid="'fce-ver-' + fila.id"
+							@click="$emit('ver', fila)">
+								Seguimiento
+							</b-button>
+							<router-link
+							v-if="fila.sale_id"
+							class="tabla-fce__venta"
+							:to="{ name: 'sale' }">
+								Ver venta
+							</router-link>
+						</td>
+					</tr>
+				</tbody>
+			</table>
+		</div>
+
+		<div v-if="paginacion.total > paginacion.per_page" class="tabla-fce__paginas">
+			<b-pagination
+			:value="paginacion.page"
+			:total-rows="paginacion.total"
+			:per-page="paginacion.per_page"
+			size="sm"
+			@change="$emit('pagina', $event)"></b-pagination>
+		</div>
+
+	</div>
+</template>
+<script>
+import { etiqueta_de_aceptacion, etiqueta_de_cobro, tono_de_estado } from '@/utils/facturas_de_credito'
+import { formatear_numero } from '@/utils/formulas_produccion'
+
+/*
+	Tabla de facturas de crédito con filtros y chips de estado. No pide datos: recibe las filas y avisa
+	(`filtrar`, `pagina`, `ver`) para que el orquestador (Index.vue) los pida.
+*/
+export default {
+	props: {
+		// Filas de `GET api/fce-trackings`.
+		filas: {
+			type: Array,
+			default: function() {
+				return []
+			},
+		},
+		// Filtros actuales { acceptance, collection, from, until }.
+		filtros: {
+			type: Object,
+			default: function() {
+				return {}
+			},
+		},
+		// Paginación { page, per_page, total }.
+		paginacion: {
+			type: Object,
+			default: function() {
+				return { page: 1, per_page: 25, total: 0 }
+			},
+		},
+	},
+	data() {
+		return {
+			/* Los filtros se pliegan en teléfono. */
+			filtros_abiertos: false,
+		}
+	},
+	computed: {
+		/**
+		 * @returns {Array} Opciones del filtro de aceptación.
+		 */
+		opciones_de_aceptacion() {
+			return [
+				{ value: '', text: 'Todas' },
+				{ value: 'pending', text: etiqueta_de_aceptacion('pending') },
+				{ value: 'accepted', text: etiqueta_de_aceptacion('accepted') },
+				{ value: 'rejected', text: etiqueta_de_aceptacion('rejected') },
+				{ value: 'tacit', text: etiqueta_de_aceptacion('tacit') },
+			]
+		},
+		/**
+		 * @returns {Array} Opciones del filtro de cobro.
+		 */
+		opciones_de_cobro() {
+			return [
+				{ value: '', text: 'Todos' },
+				{ value: 'uncollected', text: etiqueta_de_cobro('uncollected') },
+				{ value: 'partial', text: etiqueta_de_cobro('partial') },
+				{ value: 'collected', text: etiqueta_de_cobro('collected') },
+				{ value: 'no_account', text: etiqueta_de_cobro('no_account') },
+			]
+		},
+	},
+	methods: {
+		/**
+		 * Avisa un cambio de filtro.
+		 *
+		 * @param {String} clave acceptance | collection | from | until.
+		 * @param {String} valor
+		 * @returns {void}
+		 */
+		cambiar(clave, valor) {
+			this.$emit('filtrar', Object.assign({}, this.filtros, { [clave]: valor }))
+		},
+		/**
+		 * @param {String} estado
+		 * @returns {String} Tono de color del chip.
+		 */
+		tono(estado) {
+			return tono_de_estado(estado)
+		},
+		/**
+		 * @param {String} estado
+		 * @returns {String}
+		 */
+		etiqueta_aceptacion(estado) {
+			return etiqueta_de_aceptacion(estado)
+		},
+		/**
+		 * @param {String} estado
+		 * @returns {String}
+		 */
+		etiqueta_cobro(estado) {
+			return etiqueta_de_cobro(estado)
+		},
+		/**
+		 * @param {Number|String} valor
+		 * @returns {String} Importe con coma decimal y punto de miles.
+		 */
+		importe(valor) {
+			return formatear_numero(valor, 2, 2)
+		},
+		/**
+		 * @param {String|null} valor 'AAAA-MM-DD'.
+		 * @returns {String} 'DD/MM/AAAA' ('' si no hay).
+		 */
+		fecha(valor) {
+			if (!valor) {
+				return ''
+			}
+			let partes = String(valor).substr(0, 10).split('-')
+			return partes[2] + '/' + partes[1] + '/' + partes[0]
+		},
+	},
+}
+</script>
+<style lang="sass">
+.tabla-fce
+	&__toggle
+		display: none
+		margin-bottom: 8px
+
+	&__filtros
+		display: flex
+		flex-wrap: wrap
+		gap: 0 16px
+
+	&__filtro
+		min-width: 160px
+
+	&__scroll
+		overflow-x: auto
+
+	&__tabla
+		min-width: 860px
+
+	&__chico
+		font-size: .75rem
+		opacity: .7
+
+	&__vacio
+		color: var(--color-text-secondary)
+
+	&__chip
+		display: inline-block
+		padding: 2px 8px
+		border-radius: 10px
+		font-size: .78rem
+		background: #eef0f3
+		color: #444
+
+		&--danger
+			background: #fdecec
+			color: #a33a3a
+
+		&--warning
+			background: #fff1d6
+			color: #8a5a00
+
+		&--success
+			background: #e4f5e8
+			color: #2b6b3d
+
+	&__acciones
+		white-space: nowrap
+
+	&__venta
+		margin-left: 8px
+		font-size: .8rem
+
+@media (max-width: 575px)
+	.tabla-fce
+		&__toggle
+			display: inline-block
+
+		&__filtros
+			display: none
+
+			&--abiertos
+				display: flex
+</style>
