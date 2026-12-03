@@ -318,6 +318,9 @@ export default {
 						key: 'amount',
 						value: '',
 						type: 'number',
+						// Cantidades con hasta 2 decimales (2,5 kg; 1,25 m), como el stock. Sin ceros de
+						// más: un entero se sigue viendo "10". Da step "0.01" al input.
+						variable_decimals: { min: 0, max: 2 },
 						table_width: 150,
 					},
 					{
@@ -325,6 +328,8 @@ export default {
 						key: 'received',
 						value: '',
 						type: 'number',
+						// Igual que la cantidad pedida: hasta 2 decimales y sin ceros de más.
+						variable_decimals: { min: 0, max: 2 },
 						table_width: 150,
 					},
 					{
