@@ -36,6 +36,8 @@
 						<th class="fp-formulas__numero">Rinde por tanda</th>
 						<th class="fp-formulas__numero">Merma</th>
 						<th class="fp-formulas__numero">Costo por unidad</th>
+						<th class="fp-formulas__numero">Precio</th>
+						<th class="fp-formulas__numero">Margen</th>
 					</tr>
 				</thead>
 				<tbody>
@@ -49,6 +51,11 @@
 						<td class="fp-formulas__numero">{{ cantidad(formula.yield_amount) }}</td>
 						<td class="fp-formulas__numero">{{ porcentaje(formula.waste_percentage) }}</td>
 						<td class="fp-formulas__numero">{{ costo_de(formula) }}</td>
+						<td class="fp-formulas__numero">{{ precio_de(formula) }}</td>
+						<td
+						class="fp-formulas__numero"
+						:class="{ 'fp-formulas__margen--bajo': margen_bajo(formula) }"
+						:title="aviso_de(formula)">{{ margen_de(formula) }}</td>
 					</tr>
 				</tbody>
 			</table>
@@ -62,7 +69,7 @@
 </template>
 <script>
 import FormulaForm from '@/components/formulas-produccion/formulas/FormulaForm'
-import { formatear_numero, formatear_plata } from '@/utils/formulas_produccion'
+import { aviso_de_margen, formatear_numero, formatear_plata, texto_de_margen } from '@/utils/formulas_produccion'
 
 /*
 	Listado de fórmulas. Tocar una fila abre el formulario para modificarla; "Nueva fórmula" abre el
@@ -105,6 +112,34 @@ export default {
 		 */
 		recargar() {
 			this.$store.dispatch('formulas_produccion/cargar_formulas').catch(function() {})
+		},
+		/**
+		 * @param {Object} formula Fórmula del listado.
+		 * @returns {String} Precio final del producto en pesos (vacío si no tiene).
+		 */
+		precio_de(formula) {
+			return formula.margin && formula.margin.sale_price !== null ? formatear_plata(formula.margin.sale_price) : '—'
+		},
+		/**
+		 * @param {Object} formula Fórmula del listado.
+		 * @returns {String} Margen contra el precio ("33,52 %") o "Sin precio de venta".
+		 */
+		margen_de(formula) {
+			return texto_de_margen(formula.margin)
+		},
+		/**
+		 * @param {Object} formula Fórmula del listado.
+		 * @returns {Boolean} Si el margen está por debajo del mínimo (se marca en ámbar).
+		 */
+		margen_bajo(formula) {
+			return !!(formula.margin && formula.margin.below_min_margin)
+		},
+		/**
+		 * @param {Object} formula Fórmula del listado.
+		 * @returns {String} Texto del aviso de margen bajo (vacío si no hay).
+		 */
+		aviso_de(formula) {
+			return aviso_de_margen(formula.margin, formula.min_margin_percentage)
 		},
 		/**
 		 * Abre el formulario vacío.
@@ -210,6 +245,10 @@ export default {
 		cursor: pointer
 		&:hover
 			background: var(--bg-section)
+
+	&__margen--bajo
+		color: var(--color-warning-text, #b45309)
+		font-weight: 600
 
 	&__numero
 		text-align: right
