@@ -25,6 +25,8 @@ import actualizacion_del_sistema from '@/store/actualizacion_del_sistema'
 // Sistema bloqueado por cobranza (misión cobranza-sincronia-y-bloqueo, 30/11/2026): texto y contacto del 403 `sistema_bloqueado`.
 import sistema_bloqueado from '@/store/sistema_bloqueado'
 import implementacion from '@/store/implementacion'
+// Aviso de precio anterior vs nuevo al cargar compras (misión aviso-precio-compras).
+import aviso_precios_compra from '@/store/aviso_precios_compra'
 
 import article from '@/store/article'
 import brand from '@/store/brand'
@@ -363,6 +365,7 @@ export default new Vuex.Store({
         actualizacion_del_sistema,
         sistema_bloqueado,
         implementacion,
+        aviso_precios_compra,
 
         article,
         brand,
