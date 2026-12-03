@@ -96,6 +96,23 @@ export function validar_despacho(form) {
 	if (!Array.isArray(datos.items) || datos.items.length === 0) {
 		errores.push(MENSAJE_SIN_RENGLONES)
 	}
+	// Cada renglón necesita cantidad y FOB mayores a cero (el mismo texto que la API, con el nombre del artículo).
+	;(datos.items || []).forEach(function(renglon) {
+		let cantidad = a_numero(renglon.amount)
+		let fob = a_numero(renglon.fob_unit)
+		if (cantidad === null || cantidad <= 0 || fob === null || fob <= 0) {
+			errores.push((renglon.name || 'Un artículo') + ': la cantidad y el FOB tienen que ser mayores a cero.')
+		}
+	})
+	// Un gasto en dólares de un despacho en pesos necesita su propio tipo de cambio.
+	if (a_numero(datos.moneda_id) === 1) {
+		;(datos.costs || []).forEach(function(gasto) {
+			let tipo_de_cambio = a_numero(gasto.exchange_rate)
+			if (a_numero(gasto.moneda_id) === 2 && (tipo_de_cambio === null || tipo_de_cambio <= 0)) {
+				errores.push('Indicá el tipo de cambio del gasto en dólares «' + etiqueta_tipo_gasto(gasto.type) + '».')
+			}
+		})
+	}
 	return errores
 }
 
@@ -131,6 +148,7 @@ export function armar_payload(form) {
 			description: texto_o_null(gasto.description),
 			provider_id: a_numero(gasto.provider_id),
 			moneda_id: a_numero(gasto.moneda_id) || 1,
+			exchange_rate: a_numero(gasto.exchange_rate),
 			amount: a_importe(gasto.amount),
 			vat: a_importe(gasto.vat),
 			vat_perception: a_importe(gasto.vat_perception),

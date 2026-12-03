@@ -115,6 +115,9 @@
 				<b-form-group label="Moneda" class="despacho-form__campo-chico">
 					<b-form-select v-model="gasto.moneda_id" :options="opciones_de_moneda"></b-form-select>
 				</b-form-group>
+				<b-form-group v-if="gasto.moneda_id == 2" :label="form.moneda_id == 1 ? 'Tipo de cambio del gasto' : 'Tipo de cambio (vacío: el del despacho)'" class="despacho-form__campo-chico">
+					<b-form-input type="number" min="0" step="0.0001" v-model="gasto.exchange_rate" :data-testid="'despacho-gasto-tc-' + i"></b-form-input>
+				</b-form-group>
 				<b-form-group label="Neto (costo)" class="despacho-form__campo-chico">
 					<b-form-input type="number" min="0" step="0.01" v-model="gasto.amount" :data-testid="'despacho-gasto-neto-' + i"></b-form-input>
 				</b-form-group>
@@ -363,6 +366,7 @@ export default {
 				description: '',
 				provider_id: null,
 				moneda_id: 1,
+				exchange_rate: '',
 				amount: '',
 				vat: '',
 				vat_perception: '',
