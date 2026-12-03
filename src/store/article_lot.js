@@ -16,7 +16,7 @@ import moment from 'moment'
  * Contrato (empresa-api, tests/Feature/Lotes):
  * - GET api/article-lots?estado=vencidos|por_vencer_7|por_vencer_30|todos&con_saldo=1|0
  *   &article_id=&address_id=&page= → { models: paginador de Laravel, models.data = lotes }.
- * - Todo con .then()/.catch(), sin async/await.
+ * - Todo con promesas (.then()/.catch()).
  */
 
 /** Formato de fecha que intercambian la SPA y la API. */
