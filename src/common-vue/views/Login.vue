@@ -92,6 +92,7 @@
 import LoginForm from '@/common-vue/components/login/LoginForm'
 import VinculacionNavegadorMaestro from '@/common-vue/components/login/VinculacionNavegadorMaestro'
 import AvisoSistemaActualizando from '@/components/common/AvisoSistemaActualizando'
+import { set_login_light_mode } from '@/utils/dark_mode'
 
 /**
  * Vista de login split-screen (desktop) y apilada (mobile).
@@ -103,6 +104,14 @@ export default {
 		LoginForm,
 		VinculacionNavegadorMaestro,
 		AvisoSistemaActualizando,
+	},
+	/** Aplica la paleta clara antes de mostrar el formulario. */
+	beforeMount() {
+		set_login_light_mode(true)
+	},
+	/** Recupera la preferencia del usuario al salir de la vista. */
+	destroyed() {
+		set_login_light_mode(false)
 	},
 }
 </script>
