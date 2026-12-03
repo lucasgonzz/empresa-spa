@@ -38,6 +38,29 @@
 				</b-button-group>
 
 				<span
+				v-if="muestra_remitos"
+				class="sale-details-buttons__divider"
+				aria-hidden="true"></span>
+
+				<!--
+					Grupo: remitos (extension `remitos_entregas`). Solo una venta que se entrega por
+					remitos (`uses_delivery_notes`): el stock baja con cada remito, no con la venta.
+				-->
+				<b-button-group
+				v-if="muestra_remitos"
+				size="sm"
+				class="sale-details-buttons__group">
+					<b-button
+					variant="outline-primary"
+					title="Emitir remitos de esta venta y ver los que ya se emitieron"
+					data-testid="btn-remitos-de-la-venta"
+					@click="mostrar_remitos">
+						<i class="bi bi-truck"></i>
+						Remitos
+					</b-button>
+				</b-button-group>
+
+				<span
 				v-if="can_edit_sale"
 				class="sale-details-buttons__divider"
 				aria-hidden="true"></span>
@@ -79,6 +102,11 @@
 					<btn-nota-credito></btn-nota-credito>
 				</b-button-group>
 			</div>
+
+			<!-- Modal de remitos de la venta (se abre con el boton "Remitos"; b-modal se dibuja en el body). -->
+			<remitos-de-la-venta
+			v-if="muestra_remitos"
+			:sale="sale_details"></remitos-de-la-venta>
 		</b-col>
 		<b-col 
 		cols="12">
@@ -209,9 +237,12 @@ import previus_sale from '@/mixins/vender/previus_sale/index'
 import se_puede_actualizar from '@/mixins/vender/previus_sale/se_puede_actualizar'
 import print_sale from '@/mixins/print_sale'
 import { env } from '@/runtime_config'
+// El modal de remitos se abre desde este componente con $bvModal.show: se importa directo, no async.
+import RemitosDeLaVenta from '@/components/remitos/modal-venta/Index'
 export default {
 	mixins: [previus_sale, print_sale, se_puede_actualizar],
 	components: {
+		RemitosDeLaVenta,
 		BtnLoader: () => import('@/common-vue/components/BtnLoader'),
 		SalePrintButtons: () => import('@/components/common/SalePrintButtons'),
 		BtnFacturar: () => import('@/components/ventas/modals/details/BtnFacturar'),
@@ -264,6 +295,17 @@ export default {
 		 */
 		show_acopios_actions() {
 			return this.hasExtencion('acopios')
+		},
+		/**
+		 * Indica si se muestra el boton "Remitos": la venta se entrega por remitos y el comercio
+		 * tiene la extension. Sin la extension no cambia nada en este detalle.
+		 *
+		 * @returns {boolean}
+		 */
+		muestra_remitos() {
+			return !!this.hasExtencion('remitos_entregas')
+				&& !!this.sale_details
+				&& this.sale_details.uses_delivery_notes == 1
 		},
 	},
 	watch: {
@@ -329,6 +371,12 @@ export default {
 				params: { vinculos_consolidacion: 1 },
 				skip_global_error_event: true,
 			})
+		},
+		/**
+		 * Abre el modal de remitos de la venta.
+		 */
+		mostrar_remitos() {
+			this.$bvModal.show('remitos-venta')
 		},
 		/**
 		 * Abre el modal de unidades entregadas de la venta.

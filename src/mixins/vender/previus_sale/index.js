@@ -587,6 +587,8 @@ export default {
 			this.$store.commit('vender/set_sale_status_id', model.sale_status_id)
 			// Seteamos discount_stock desde la venta que se está actualizando
 			this.$store.commit('vender/set_discount_stock', model.discount_stock)
+			// "Entregar por remitos": una venta por remitos se edita siempre por remitos (el interruptor queda bloqueado)
+			this.$store.commit('vender/set_uses_delivery_notes', model.uses_delivery_notes)
 			// Seteamos iva_aplicado desde la venta que se está actualizando
 			this.$store.commit('vender/set_iva_aplicado', model.iva_aplicado)
 			/*
