@@ -243,3 +243,47 @@ test('tipo de comprobante de compra según la letra elegida en el formulario', (
 	assert.equal(modulo.tipo_de_comprobante_de_letra('M'), 51)
 	assert.equal(modulo.tipo_de_comprobante_de_letra('Z'), null)
 })
+
+// ---- Alineación con el contrato real de la API (.mision/CONTRATO-API.md) ----
+
+test('detalle del descuadre: motivos que la API agrega (ajuste de período cerrado, asiento sin comprobante, percepciones)', () => {
+	assert.equal(
+		modulo.texto_de_detalle({ motivo: 'ajuste_periodo_cerrado', source_type: 'afip_tickets', source_id: 4, libro: 0, mayor: 210 }),
+		'Factura electrónica de venta #4: ajuste de un período ya cerrado (libro $ 0,00, mayor $ 210,00).'
+	)
+	assert.equal(
+		modulo.texto_de_detalle({ motivo: 'asiento_sin_comprobante', source_type: 'expenses', source_id: 8, libro: 0, mayor: 50 }),
+		'Gasto #8 tiene asiento en el mayor pero no figura en el libro (mayor $ 50,00).'
+	)
+	assert.equal(
+		modulo.texto_de_detalle({ motivo: 'percepciones_distintas', campo: 'percepcion_iibb', libro: 500, mayor: 450 }),
+		'Percepciones de Ingresos Brutos: el libro dice $ 500,00 y el mayor $ 450,00.'
+	)
+	assert.equal(
+		modulo.texto_de_detalle({ motivo: 'percepciones_distintas', campo: 'percepcion_iva', libro: 600, mayor: 0 }),
+		'Percepciones de IVA: el libro dice $ 600,00 y el mayor $ 0,00.'
+	)
+})
+
+test('árbol de estados: el nodo virtual (resultado sin cerrar) conserva su marca y no se pliega', () => {
+	const nodos = [
+		{ code: '3.1', name: 'Capital', balance: 100, children: [] },
+		{ id: null, code: '', name: 'Resultado del ejercicio (sin cerrar)', balance: 3000, virtual: true, children: [] },
+	]
+	const filas = modulo.filas_de_arbol(nodos, [{ code: '3.1', balance: 100, children: [] }], {})
+	assert.equal(filas.length, 2)
+	assert.equal(filas[0].virtual, false)
+	assert.equal(filas[1].virtual, true)
+	assert.equal(filas[1].tiene_hijos, false)
+	// Sin código no hay clave vacía repetida: la clave sale del nombre.
+	assert.notEqual(filas[1].clave, '')
+	assert.equal(filas[1].comparado, 0)
+	assert.equal(filas[1].diferencia, 3000)
+})
+
+test('vista previa del cierre: tipos de revaluación en castellano', () => {
+	assert.equal(modulo.etiqueta_de_tipo_de_revaluacion('cuenta_corriente_cliente'), 'Cuenta corriente de cliente')
+	assert.equal(modulo.etiqueta_de_tipo_de_revaluacion('cuenta_corriente_proveedor'), 'Cuenta corriente de proveedor')
+	assert.equal(modulo.etiqueta_de_tipo_de_revaluacion('caja'), 'Caja')
+	assert.equal(modulo.etiqueta_de_tipo_de_revaluacion('otro'), 'otro')
+})
