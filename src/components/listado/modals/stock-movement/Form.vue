@@ -77,6 +77,62 @@
 
 
 
+		<!--
+			Lotes y vencimientos (extensión `lotes_vencimientos`, solo en artículos que controlan lotes).
+			- Ingreso: se puede indicar el lote (uno que ya existe o uno nuevo) y su vencimiento.
+			  Sin lote, lo que entra queda en «Sin identificar».
+			- Egreso: se elige de qué lote sale, o «Automático» (sale primero lo que vence antes).
+		-->
+		<div
+		v-if="usa_lotes_activo && modo_de_lote"
+		class="stock-movement-lotes"
+		data-testid="stock-movement-lotes">
+
+			<b-form-group
+			v-if="modo_de_lote == 'egreso'"
+			label="Lote">
+				<b-form-select
+				v-model="lot_id_elegido"
+				:options="opciones_de_lote_para_egreso"
+				data-testid="stock-movement-lote-egreso"></b-form-select>
+			</b-form-group>
+
+			<template v-else>
+
+				<b-form-group
+				label="Lote"
+				description="Indicá uno que ya exista o escribí uno nuevo. Si lo dejás vacío, queda en «Sin identificar».">
+					<b-form-input
+					v-model="lot_code"
+					list="stock-movement-lotes-existentes"
+					maxlength="60"
+					placeholder="Código del lote"
+					data-testid="stock-movement-lote-codigo"></b-form-input>
+					<datalist id="stock-movement-lotes-existentes">
+						<option
+						v-for="lote in lotes_con_codigo"
+						:key="'lote-existente-' + lote.id"
+						:value="lote.code"></option>
+					</datalist>
+				</b-form-group>
+
+				<b-form-group
+				v-if="lot_code.trim() != ''"
+				label="Vence"
+				:description="lote_existente ? 'Es un lote que ya existe: conserva su vencimiento.' : null">
+					<b-form-input
+					type="date"
+					v-model="lot_expiration_date"
+					:disabled="!!lote_existente"
+					data-testid="stock-movement-lote-vencimiento"></b-form-input>
+				</b-form-group>
+
+			</template>
+
+		</div>
+
+
+
 		<!-- Observaciones -->
 		<b-form-group
 		label="Observaciones">
@@ -95,12 +151,79 @@
 </template>
 <script>
 import { ref } from 'vue'
+import { normalizar_lote, fecha_corta } from '@/store/article_lot'
 export default {
 	components: {
 		SearchComponent: () => import('@/common-vue/components/search/Index'),
 		BtnLoader: () => import('@/common-vue/components/BtnLoader'),
 	},
 	computed: {
+		/**
+		 * ¿Hay que ofrecer los campos de lote? Solo con la extensión `lotes_vencimientos` y en un
+		 * artículo que controla lotes: sin eso el modal es exactamente el de siempre.
+		 *
+		 * @returns {Boolean}
+		 */
+		usa_lotes_activo() {
+			return !!this.hasExtencion('lotes_vencimientos')
+				&& Number(this.article.usa_lotes) == 1
+				&& !this.article.article_variants.length
+		},
+		/**
+		 * Qué campos de lote corresponden según el signo de la cantidad.
+		 *
+		 * @returns {String} 'ingreso' (cantidad positiva), 'egreso' (negativa) o '' (sin cantidad).
+		 */
+		modo_de_lote() {
+			let cantidad = Number(this.amount_)
+			if (this.amount_ === '' || isNaN(cantidad) || cantidad == 0) {
+				return ''
+			}
+			return cantidad > 0 ? 'ingreso' : 'egreso'
+		},
+		/**
+		 * Lotes ya existentes del artículo que tienen código (todos menos «Sin identificar»).
+		 *
+		 * @returns {Array}
+		 */
+		lotes_con_codigo() {
+			return this.lotes_disponibles.filter(function(lote) {
+				return !lote.is_unidentified
+			})
+		},
+		/**
+		 * El lote existente que coincide con el código escrito en un ingreso (null si es nuevo).
+		 *
+		 * @returns {Object|null}
+		 */
+		lote_existente() {
+			let codigo = this.lot_code.trim()
+			if (codigo == '') {
+				return null
+			}
+			let coincidencias = this.lotes_con_codigo.filter(function(lote) {
+				return lote.code == codigo
+			})
+			return coincidencias.length ? coincidencias[0] : null
+		},
+		/**
+		 * Opciones del selector de lote de un egreso: «Automático» y cada lote con saldo.
+		 *
+		 * @returns {Array}
+		 */
+		opciones_de_lote_para_egreso() {
+			let self = this
+			let opciones = [{ value: 0, text: 'Automático (sale primero lo que vence antes)' }]
+			this.lotes_disponibles.forEach(function(lote) {
+				let nombre = lote.is_unidentified ? 'Sin identificar' : lote.code
+				let vence = lote.expiration_date ? ' · vence ' + fecha_corta(lote.expiration_date) : ''
+				opciones.push({
+					value: lote.id,
+					text: nombre + vence + ' · saldo ' + self.numero_es(self.saldo_del_lote_en_deposito(lote)),
+				})
+			})
+			return opciones
+		},
 		/*
 			El redondeo NO es cosmetico: mata la basura del float de la multiplicacion.
 			`Number(amount_) * Number(unidades_individuales)` con 12 x 102.88 da
@@ -179,7 +302,37 @@ export default {
 			amount_: '',
 			observations: '',
 			loading: false,
+			// Lotes del artículo que se ofrecen en el selector / la lista de códigos (ya normalizados).
+			lotes_disponibles: [],
+			// Egreso: id del lote elegido (0 = automático, sale primero lo que vence antes).
+			lot_id_elegido: 0,
+			// Ingreso: código del lote (existente o nuevo) y su vencimiento.
+			lot_code: '',
+			lot_expiration_date: '',
 		}
+	},
+	watch: {
+		/*
+			Los lotes que se ofrecen dependen del signo de la cantidad (egreso: solo con saldo en el
+			depósito; ingreso: todos para poder reusar el código) y del depósito elegido. Se vuelven a
+			pedir cuando cambia alguno de los dos; con el modal sin lotes no pasa nada.
+		*/
+		modo_de_lote() {
+			this.lot_id_elegido = 0
+			this.cargar_lotes_disponibles()
+		},
+		to_address_id() {
+			this.lot_id_elegido = 0
+			if (this.modo_de_lote == 'egreso') {
+				this.cargar_lotes_disponibles()
+			}
+		},
+		/* Al escribir el código de un lote que ya existe, se copia su vencimiento (y no se edita). */
+		lote_existente(lote) {
+			if (lote) {
+				this.lot_expiration_date = lote.expiration_date ? String(lote.expiration_date).substring(0, 10) : ''
+			}
+		},
 	},
 	/**
 	 * Preselecciona el depósito destino en cada apertura del modal.
@@ -204,14 +357,19 @@ export default {
 		save() {
 			if (this.check()) {
 				this.loading = true 
-				this.$api.post('stock-movement', {
+				// Cuerpo del movimiento. Los datos de lotes (`lots`, y `from_address_id` en un egreso de
+				// un lote elegido) solo se suman si el artículo controla lotes: sin ellos el pedido es
+				// idéntico al de siempre.
+				let movimiento = {
 					model_id: this.article.id, 
 					amount: this.amount_,
 					observations: this.observations,
 					provider_id: this.article.provider_id,
 					to_address_id: this.to_address_id,
 					article_variant_id: this.article_variant_id,
-				})
+				}
+				Object.assign(movimiento, this.datos_de_lotes())
+				this.$api.post('stock-movement', movimiento)
 				.then(res => {
 					this.loading = false 
 					this.$toast.success('Movimiento guardado')
@@ -246,6 +404,112 @@ export default {
 					console.log(err)
 				})
 			}
+		},
+		/**
+		 * Cantidad real de unidades del movimiento: la cargada, multiplicada por las unidades
+		 * individuales si el artículo las tiene (el motor hace la misma cuenta). Es lo que tiene que
+		 * sumar el reparto por lote.
+		 *
+		 * @returns {Number}
+		 */
+		cantidad_real_del_movimiento() {
+			let cantidad = Number(this.amount_)
+			if (this.article.unidades_individuales) {
+				cantidad = this.unidades_a_agregar
+			}
+			return cantidad
+		},
+		/**
+		 * Saldo de un lote en el depósito elegido (o el total, si no se eligió depósito o el lote no
+		 * trae el desglose).
+		 *
+		 * @param {Object} lote Lote ya normalizado.
+		 * @returns {Number}
+		 */
+		saldo_del_lote_en_deposito(lote) {
+			let address_id = this.to_address_id
+			let del_deposito = lote.saldos.filter(function(saldo) {
+				return Number(address_id) > 0 && saldo.address_id == address_id
+			})
+			return del_deposito.length ? del_deposito[0].amount : lote.saldo_total
+		},
+		/**
+		 * Pide los lotes del artículo para el selector (egreso) o la lista de códigos (ingreso).
+		 *
+		 * Con la extensión apagada, un artículo sin lotes o sin cantidad no se pide nada.
+		 *
+		 * @returns {void}
+		 */
+		cargar_lotes_disponibles() {
+			if (!this.usa_lotes_activo || !this.modo_de_lote || !this.article.id) {
+				this.lotes_disponibles = []
+				return
+			}
+			let self = this
+			let es_egreso = this.modo_de_lote == 'egreso'
+			let parametros = {
+				article_id: this.article.id,
+				estado: 'todos',
+				// Un egreso solo puede salir de lotes con saldo; un ingreso reusa cualquier código.
+				con_saldo: es_egreso ? 1 : 0,
+			}
+			if (es_egreso && Number(this.to_address_id) > 0) {
+				parametros.address_id = this.to_address_id
+			}
+			this.$store.commit('auth/setMessage', 'Cargando los lotes del artículo')
+			this.$store.commit('auth/setLoading', true)
+			this.$api.get('article-lots', { params: parametros })
+			.then(function(res) {
+				self.$store.commit('auth/setLoading', false)
+				self.$store.commit('auth/setMessage', '')
+				let paginador = res.data.models
+				let filas = Array.isArray(paginador) ? paginador : (paginador.data || [])
+				let lotes = []
+				filas.forEach(function(fila) {
+					lotes.push(normalizar_lote(fila))
+				})
+				self.lotes_disponibles = lotes
+			})
+			.catch(function(err) {
+				console.log(err)
+				self.$store.commit('auth/setLoading', false)
+				self.$store.commit('auth/setMessage', '')
+				self.lotes_disponibles = []
+			})
+		},
+		/**
+		 * Claves extra del movimiento cuando el artículo controla lotes.
+		 *
+		 * - Ingreso con lote escrito: `lots` con el lote existente (por id) o uno nuevo (código y
+		 *   vencimiento). Sin lote escrito no se manda nada: la API lo deja en «Sin identificar».
+		 * - Egreso con un lote elegido: `lots` con ese lote y `from_address_id` (la salida se indica
+		 *   por el depósito de origen). En «Automático» no se manda nada: sale primero lo que vence antes.
+		 *
+		 * @returns {Object} {} si no corresponde nada (el pedido queda idéntico al de siempre).
+		 */
+		datos_de_lotes() {
+			if (!this.usa_lotes_activo) {
+				return {}
+			}
+			let cantidad = this.cantidad_real_del_movimiento()
+			if (this.modo_de_lote == 'ingreso' && this.lot_code.trim() != '') {
+				let lote_a_enviar = this.lote_existente
+					? { article_lot_id: this.lote_existente.id, amount: cantidad }
+					: {
+						code: this.lot_code.trim(),
+						expiration_date: this.lot_expiration_date ? this.lot_expiration_date : null,
+						amount: cantidad,
+					}
+				return { lots: [lote_a_enviar] }
+			}
+			if (this.modo_de_lote == 'egreso' && Number(this.lot_id_elegido) > 0) {
+				return {
+					lots: [{ article_lot_id: this.lot_id_elegido, amount: cantidad }],
+					from_address_id: this.to_address_id,
+					to_address_id: null,
+				}
+			}
+			return {}
 		},
 		check() {
 			// El depósito se exige solo cuando el selector está a la vista (dos o más sucursales,
