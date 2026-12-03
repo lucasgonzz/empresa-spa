@@ -46,7 +46,10 @@
 			No hay facturas de crédito para mostrar.
 		</p>
 
-		<!-- El scroll horizontal es de la tabla, no de la página. -->
+		<!--
+			El scroll horizontal es de la tabla, no de la página. En teléfono (< 576 px) cada fila es una tarjeta
+			apilada (ver el SASS): las celdas con rótulo llevan `data-label` y el CSS lo dibuja como título.
+		-->
 		<div v-else class="tabla-fce__scroll">
 			<table class="table table-sm tabla-fce__tabla">
 				<thead>
@@ -63,18 +66,18 @@
 				</thead>
 				<tbody>
 					<tr v-for="fila in filas" :key="fila.id" :data-testid="'fce-fila-' + fila.id">
-						<td>
+						<td class="tabla-fce__factura">
 							<strong>{{ fila.cbte_letra }} {{ fila.number }}</strong>
 							<div class="tabla-fce__chico">FCE {{ fila.cbte_tipo }}</div>
 						</td>
-						<td>{{ fila.client_name }}</td>
-						<td>{{ fecha(fila.issue_date) }}</td>
-						<td class="text-right">{{ simbolo(fila.currency) }} {{ importe(fila.total) }}</td>
-						<td>
+						<td class="tabla-fce__cliente">{{ fila.client_name }}</td>
+						<td class="tabla-fce__dato" data-label="Emisión">{{ fecha(fila.issue_date) }}</td>
+						<td class="text-right tabla-fce__dato" data-label="Importe">{{ simbolo(fila.currency) }} {{ importe(fila.total) }}</td>
+						<td class="tabla-fce__dato" data-label="Vence el pago">
 							{{ fecha(fila.payment_due_date) }}
 							<span v-if="fila.payment_due_date_estimated" class="tabla-fce__chico">(estimada)</span>
 						</td>
-						<td>
+						<td class="tabla-fce__estado" data-label="Aceptación">
 							<span class="tabla-fce__chip" :class="'tabla-fce__chip--' + tono(fila.acceptance)">
 								{{ etiqueta_aceptacion(fila.acceptance) }}
 							</span>
@@ -82,7 +85,7 @@
 								· En {{ fila.agent_name }}
 							</span>
 						</td>
-						<td>
+						<td class="tabla-fce__estado" data-label="Cobro">
 							<span v-if="fila.cancelled_by_credit_note" class="tabla-fce__chip tabla-fce__chip--neutral">
 								Anulada por nota de crédito
 							</span>
@@ -328,4 +331,70 @@ export default {
 
 			&--abiertos
 				display: flex
+
+// Teléfono: cada factura es una tarjeta apilada, sin scroll lateral (mismo patrón que TablaRemitos).
+@media (max-width: 575.98px)
+	.tabla-fce
+		&__scroll
+			overflow-x: visible
+
+		&__tabla, tbody
+			display: block
+			min-width: 0
+
+		// El encabezado sobra: cada celda trae su rótulo. Queda accesible para lectores de pantalla.
+		thead
+			position: absolute
+			width: 1px
+			height: 1px
+			overflow: hidden
+			clip: rect(0, 0, 0, 0)
+
+		&__tabla tr
+			display: grid
+			grid-template-columns: repeat(6, minmax(0, 1fr))
+			gap: 6px 10px
+			margin-bottom: 10px
+			padding: 10px 12px
+			border: 1px solid var(--color-border, #dee2e6)
+			border-radius: 12px
+			background: var(--bg-card, #fff)
+
+		&__tabla td
+			display: block
+			min-width: 0
+			padding: 0
+			border-top: none
+			// `.text-right` de bootstrap es !important: en la tarjeta todo va alineado a la izquierda.
+			text-align: left !important
+
+		&__tabla td[data-label]::before
+			content: attr(data-label)
+			display: block
+			color: var(--color-text-secondary)
+			font-size: 0.75rem
+			font-weight: 600
+
+		// Factura y cliente arriba, uno al lado del otro.
+		&__factura, &__cliente
+			grid-column: span 3
+
+		// Emisión, importe y vencimiento del pago en una sola línea.
+		&__dato
+			grid-column: span 2
+
+		// Las etiquetas de aceptación y de cobro, cada una a lo ancho.
+		&__estado
+			grid-column: 1 / -1
+
+		// Los dos botones, uno debajo del otro y a ancho completo.
+		&__acciones
+			grid-column: 1 / -1
+			display: flex
+			flex-direction: column
+			gap: 6px
+			white-space: normal
+			.btn
+				width: 100%
+				margin: 0
 </style>
