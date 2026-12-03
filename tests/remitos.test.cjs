@@ -418,3 +418,20 @@ test('texto_de_error_de_factura: si la factura quedó creada avisa que se reinte
 	assert.equal(sin_respuesta.creada, false)
 	assert.ok(sin_respuesta.texto.length > 0)
 })
+
+// --- Factura de remitos: sin FCE por ahora ---------------------------------------------------------------
+
+test('tipos_de_comprobante_sin_fce: el selector de la factura de remitos no ofrece FCE (201, 206, 211)', () => {
+	const tipos = [
+		{ id: 1, codigo: '1', name: 'Factura A' },
+		{ id: 2, codigo: 6, name: 'Factura B' },
+		{ id: 3, codigo: '201', name: 'Factura de Crédito Electrónica MiPyME A' },
+		{ id: 4, codigo: 206, name: 'Factura de Crédito Electrónica MiPyME B' },
+		{ id: 5, codigo: '211', name: 'Factura de Crédito Electrónica MiPyME C' },
+		{ id: 6, codigo: 11, name: 'Factura C' },
+	]
+	assert.deepEqual(r.tipos_de_comprobante_sin_fce(tipos).map((t) => t.id), [1, 2, 6])
+	assert.deepEqual(r.tipos_de_comprobante_sin_fce(undefined), [])
+	assert.equal(r.es_tipo_fce({ codigo: '201' }), true)
+	assert.equal(r.es_tipo_fce({ codigo: 1 }), false)
+})
