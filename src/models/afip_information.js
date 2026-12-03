@@ -56,6 +56,18 @@ export default {
 			type: 'checkbox',
 		},
 		{
+			text: 'CBU (Factura de Crédito Electrónica)',
+			key: 'cbu',
+			type: 'text',
+			description: 'CBU de 22 números donde tus clientes te pagan las Facturas de Crédito Electrónica MiPyME. Es obligatorio para emitirlas: sin CBU cargado no se envía nada a ARCA.',
+		},
+		{
+			text: 'Alias del CBU (opcional)',
+			key: 'cbu_alias',
+			type: 'text',
+			description: 'Alias del CBU de arriba (de 6 a 20 caracteres). Se informa junto al CBU en la Factura de Crédito Electrónica.',
+		},
+		{
 			text: 'Alícuota IIBB CABA (%)',
 			key: 'isib_caba_alicuota',
 			type: 'number',
