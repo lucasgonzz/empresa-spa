@@ -42,6 +42,31 @@ export function url_csv(base, dataset) {
 }
 
 /**
+ * URL de un dataset en CSV para equipos y hojas con configuración regional de Argentina: `region=ar` pide punto y
+ * coma como separador, coma decimal, sin separador de miles y UTF-8 con BOM (sin eso, 270.00 se lee como 27000).
+ *
+ * @param {String} base URL base.
+ * @param {String} dataset Slug del dataset.
+ * @returns {String}
+ */
+export function url_csv_ar(base, dataset) {
+	return url_csv(base, dataset) + '&region=ar'
+}
+
+/**
+ * Fórmula de Google Sheets con `region=ar`. El segundo argumento (";") le dice a IMPORTDATA que separe por punto y
+ * coma; los argumentos de una fórmula se separan con `;` en una hoja con configuración regional de Argentina.
+ *
+ * @param {String} base URL base.
+ * @param {String} dataset Slug del dataset.
+ * @param {String} clave Clave de acceso (o el marcador).
+ * @returns {String}
+ */
+export function formula_importdata_ar(base, dataset, clave) {
+	return '=IMPORTDATA("' + url_csv_ar(base, dataset) + '&clave=' + clave + '";";")'
+}
+
+/**
  * Fórmula de Google Sheets que trae un dataset en CSV (el camino de Looker Studio). La clave queda escrita en la
  * hoja: la guía lo advierte.
  *

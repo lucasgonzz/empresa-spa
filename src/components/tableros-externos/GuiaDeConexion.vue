@@ -19,7 +19,7 @@
 					<li>Elegí «Cuenta anónima» cuando te pida credenciales: la clave ya va en el encabezado.</li>
 				</ol>
 				<pre class="guia-de-conexion__codigo" data-testid="tableros-externos-consulta-power-bi">{{ consulta_power_bi_del_dataset }}</pre>
-				<p>Más simple, con CSV: Obtener datos, Web, Avanzado, URL <code>{{ url_del_csv }}</code> y el encabezado <code>Authorization</code> con el valor <code>Bearer &lt;TU_CLAVE&gt;</code>.</p>
+				<p>Más simple, con CSV: Obtener datos, Web, Avanzado, URL <code>{{ url_del_csv }}</code> y el encabezado <code>Authorization</code> con el valor <code>Bearer &lt;TU_CLAVE&gt;</code>. El <code>region=ar</code> de la URL hace que los decimales lleguen con coma y las columnas separadas por punto y coma, como espera Power BI con la configuración regional de Argentina.</p>
 			</b-tab>
 
 			<b-tab title="Excel">
@@ -28,6 +28,7 @@
 					<li>URL: <code>{{ url_del_csv }}</code></li>
 					<li>Cuando pida credenciales elegí «Básica»: usuario cualquiera (por ejemplo <code>x</code>) y como contraseña tu clave.</li>
 				</ol>
+				<p>La URL lleva <code>region=ar</code>: los decimales llegan con coma y las columnas separadas por punto y coma, como espera Excel con la configuración regional de Argentina.</p>
 			</b-tab>
 
 			<b-tab title="Looker Studio">
@@ -36,12 +37,17 @@
 					<li>En Looker Studio conectá esa hoja como fuente de datos.</li>
 				</ol>
 				<pre class="guia-de-conexion__codigo" data-testid="tableros-externos-formula">{{ formula_del_dataset }}</pre>
+				<p>Si tu hoja está en inglés (o con otra región), la fórmula te va a dar un error o los números se van a leer mal: en Google Sheets elegí Archivo, Configuración, Configuración regional: Argentina. Si necesitás dejarla en inglés, cambiá en la fórmula las comas por punto y coma o al revés según te lo pida la hoja, y usá la URL sin <code>&amp;region=ar</code>.</p>
 				<b-alert show variant="warning">
 					Atención: con este método la clave queda escrita en la hoja. Creá una clave solo para esto, con únicamente los datos que necesitás, y revocala si compartís la hoja.
 				</b-alert>
 			</b-tab>
 
 		</b-tabs>
+
+		<p class="guia-de-conexion__nota" data-testid="tableros-externos-tope">
+			Un CSV trae como máximo 50.000 filas. Si el conjunto de datos tiene más, la API responde con un aviso en lugar de cortarlo: acotá con <code>desde</code> y <code>hasta</code> (por ejemplo un mes por vez) o usá la conexión paginada de Power BI de la pestaña de arriba.
+		</p>
 
 		<p class="guia-de-conexion__nota">
 			Los datos se pueden pedir con filtros de fecha (<code>desde</code> y <code>hasta</code>, formato AAAA-MM-DD). Para actualizar, volvé a traer todo el conjunto de datos: las páginas se recorren por cursor y no ven los cambios hechos a filas viejas.
@@ -50,7 +56,7 @@
 	</section>
 </template>
 <script>
-import { alcances_ofrecidos, consulta_power_bi, formula_importdata, url_csv, MARCADOR_DE_CLAVE } from '@/utils/tableros_externos'
+import { alcances_ofrecidos, consulta_power_bi, formula_importdata_ar, url_csv_ar, MARCADOR_DE_CLAVE } from '@/utils/tableros_externos'
 
 /*
 	Guía de conexión para Power BI, Excel y Looker Studio. Arma los ejemplos con la lógica pura de
@@ -89,7 +95,7 @@ export default {
 		 * @returns {String}
 		 */
 		url_del_csv() {
-			return url_csv(this.base_url, this.dataset)
+			return url_csv_ar(this.base_url, this.dataset)
 		},
 		/**
 		 * Consulta M de Power BI del dataset elegido.
@@ -105,7 +111,7 @@ export default {
 		 * @returns {String}
 		 */
 		formula_del_dataset() {
-			return formula_importdata(this.base_url, this.dataset, MARCADOR_DE_CLAVE)
+			return formula_importdata_ar(this.base_url, this.dataset, MARCADOR_DE_CLAVE)
 		},
 	},
 }
