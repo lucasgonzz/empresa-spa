@@ -16,7 +16,7 @@ import article_purchase from '@/store/reportes/article_purchase'
  * unico dia del rango (desde == hasta). En 'rango-de-fechas' se mandan las fechas elegidas.
  *
  * @param {Object} state - state del modulo reportes
- * @param {Boolean} incluir_moneda - si el endpoint acepta dimension de moneda (posicion-fiscal no)
+ * @param {Boolean} incluir_moneda - si el endpoint acepta dimension de moneda (desde la mision iva-posicion-fiscal-pv la posicion fiscal tambien: filtra las operaciones por su moneda)
  * @returns {Object} parametros listos para pasar como `params` de axios
  *
  * Se exporta (ademas de usarse aca adentro) para que la solapa Articulos arme sus fechas con el
@@ -43,6 +43,99 @@ export function fecha_moneda_params(state, incluir_moneda) {
 	}
 
 	return params
+}
+
+/**
+ * Separa la clave de un punto de venta ('CUIT-PUNTO', por ejemplo '20111111112-7') en sus dos partes.
+ * La clave vacia ('') es "Todos los puntos de venta".
+ *
+ * El CUIT puede venir vacio (un punto de venta visto en comprobantes viejos sin CUIT de emisor): en ese
+ * caso solo se manda el punto de venta.
+ *
+ * @param {String} clave - state.punto_venta_clave
+ * @returns {{punto_venta: String, cuit: String}|null} null si no hay un punto de venta elegido
+ */
+export function partes_de_punto_venta(clave) {
+	if (!clave) {
+		return null
+	}
+
+	let posicion = String(clave).lastIndexOf('-')
+	let punto_venta = posicion >= 0 ? String(clave).substring(posicion + 1) : String(clave)
+	let cuit = posicion >= 0 ? String(clave).substring(0, posicion) : ''
+
+	return { punto_venta: punto_venta, cuit: cuit }
+}
+
+/**
+ * Suma a unos params ya armados el punto de venta elegido (`punto_venta` y, si lo hay, `cuit`).
+ * Con "Todos" no agrega nada: el servidor interpreta la ausencia como todos los puntos de venta.
+ *
+ * @param {Object} params - params de axios
+ * @param {Object} state - state del modulo reportes
+ * @returns {Object} los mismos params, para encadenar
+ */
+export function sumar_punto_venta(params, state) {
+	let partes = partes_de_punto_venta(state.punto_venta_clave)
+
+	if (partes) {
+		params.punto_venta = partes.punto_venta
+
+		if (partes.cuit) {
+			params.cuit = partes.cuit
+		}
+	}
+
+	return params
+}
+
+/**
+ * Lee un Blob como texto. Un error de un pedido con responseType 'blob' trae el JSON del servidor
+ * adentro de un Blob: hay que leerlo para saber que paso.
+ *
+ * @param {Blob} blob
+ * @returns {Promise<String>} el texto ('' si no se pudo leer)
+ */
+function leer_blob_como_texto(blob) {
+	if (blob && typeof blob.text == 'function') {
+		return blob.text().catch(() => '')
+	}
+
+	return new Promise(resolve => {
+		let lector = new FileReader()
+		lector.onload = () => resolve(String(lector.result))
+		lector.onerror = () => resolve('')
+		lector.readAsText(blob)
+	})
+}
+
+/**
+ * Mensaje de un error de la exportacion a Excel. El cuerpo del error es un Blob con el JSON del servidor
+ * (por ejemplo el 422 de "rango de mas de 366 dias"): se lee y se pasa por el mismo criterio que el resto
+ * de los reportes (nunca un "Server Error" crudo).
+ *
+ * @param {Object} err - error de axios
+ * @returns {Promise<String>} mensaje en castellano para el usuario
+ */
+function mensaje_de_error_de_exportacion(err) {
+	let respuesta = err && err.response
+	let datos = respuesta ? respuesta.data : null
+
+	if (!datos || typeof datos != 'object' || typeof datos.size != 'number') {
+		return Promise.resolve(mensaje_de_error_de_reporte(err))
+	}
+
+	return leer_blob_como_texto(datos).then(texto => {
+		let cuerpo = null
+
+		try {
+			cuerpo = JSON.parse(texto)
+		} catch (e) {
+			cuerpo = null
+		}
+
+		return mensaje_de_error_de_reporte({ response: { status: respuesta.status, data: cuerpo } })
+	})
 }
 
 /* Texto genérico para cuando el servidor no explicó el problema (5xx, red caída, timeout) */
@@ -138,6 +231,14 @@ export default {
 		posicion_fiscal: {},
 		posicion_fiscal_loading: false,
 
+		/* Punto de venta de ARCA elegido en la barra de Posicion Fiscal: '' = Todos; si no, la clave
+		   'CUIT-PUNTO' (por ejemplo '20111111112-7'). Se manda como punto_venta + cuit. */
+		punto_venta_clave: '',
+
+		/* Puntos de venta del negocio (api/reportes/posicion-fiscal/puntos-de-venta):
+		   [{clave, cuit, punto_venta, nombre, etiqueta, configurado}] */
+		puntos_de_venta: [],
+
 		/* Flujo de caja percibido (api/reportes/flujo-caja) */
 		flujo_caja: {},
 		flujo_caja_loading: false,
@@ -228,6 +329,15 @@ export default {
 		},
 		setPosicionFiscalLoading(state, value) {
 			state.posicion_fiscal_loading = value
+		},
+
+		/* Punto de venta elegido ('' = Todos, o 'CUIT-PUNTO') */
+		setPuntoVentaClave(state, value) {
+			state.punto_venta_clave = value
+		},
+		/* Lista de puntos de venta del negocio para la barra de Posicion Fiscal */
+		setPuntosDeVenta(state, value) {
+			state.puntos_de_venta = value
 		},
 
 		setFlujoCaja(state, value) {
@@ -366,14 +476,16 @@ export default {
 		},
 
 		/**
-		 * Posicion fiscal (IVA / IIBB / Ganancias). No tiene dimension de moneda.
+		 * Posicion fiscal (IVA / IIBB / Ganancias). Manda la moneda de la barra (filtra las operaciones
+		 * por su moneda; para declarar se usa Consolidado) y, si se eligio un punto de venta de ARCA,
+		 * `punto_venta` y `cuit`. Con "Todos" no manda ninguno de los dos.
 		 */
 		getPosicionFiscal({state, commit}) {
 			commit('setPosicionFiscalLoading', true)
 			commit('setErrorPosicionFiscal', '')
 
 			// Return necesario -- ver comentario de getEstadoResultados, misma razon.
-			return axios.get('api/reportes/posicion-fiscal', Object.assign({params: fecha_moneda_params(state, false)}, CONFIG_SIN_AVISO_GLOBAL))
+			return axios.get('api/reportes/posicion-fiscal', Object.assign({params: sumar_punto_venta(fecha_moneda_params(state, true), state)}, CONFIG_SIN_AVISO_GLOBAL))
 			.then(res => {
 				commit('setPosicionFiscalLoading', false)
 				commit('setPosicionFiscal', res.data.posicion_fiscal)
@@ -383,6 +495,59 @@ export default {
 				commit('setPosicionFiscalLoading', false)
 				commit('setPosicionFiscal', {})
 				commit('setErrorPosicionFiscal', mensaje_de_error_de_reporte(err))
+			})
+		},
+
+		/**
+		 * Puntos de venta de ARCA del negocio, para la barra de Posicion Fiscal. Si falla deja la lista
+		 * vacia: la barra no aparece y la pantalla sigue mostrando "Todos" (no es un error que corte nada).
+		 */
+		getPuntosDeVenta({commit}) {
+			return axios.get('api/reportes/posicion-fiscal/puntos-de-venta', CONFIG_SIN_AVISO_GLOBAL)
+			.then(res => {
+				commit('setPuntosDeVenta', res.data.puntos_de_venta || [])
+			})
+			.catch(err => {
+				console.log(err)
+				commit('setPuntosDeVenta', [])
+			})
+		},
+
+		/**
+		 * Exporta la posicion fiscal a Excel con los mismos parametros que la pantalla (rango, moneda y
+		 * punto de venta). Enciende el indicador global de carga mientras el servidor arma el archivo y lo
+		 * apaga en exito y en error.
+		 *
+		 * No descarga nada por su cuenta (el store no toca el DOM): devuelve el blob para que el boton lo
+		 * baje. El error nunca rechaza: devuelve el mensaje en castellano (el 422 del servidor, leido del blob).
+		 *
+		 * @returns {Promise<{ok: Boolean, blob: Blob, nombre: String}|{ok: Boolean, message: String}>}
+		 */
+		exportarPosicionFiscal({state, commit}) {
+			commit('auth/setMessage', 'Generando el Excel de la posición fiscal', {root: true})
+			commit('auth/setLoading', true, {root: true})
+
+			let params = sumar_punto_venta(fecha_moneda_params(state, true), state)
+
+			return axios.get('api/reportes/posicion-fiscal/exportar', Object.assign({params: params, responseType: 'blob'}, CONFIG_SIN_AVISO_GLOBAL))
+			.then(res => {
+				commit('auth/setLoading', false, {root: true})
+				commit('auth/setMessage', '', {root: true})
+
+				return {
+					ok: true,
+					blob: res.data,
+					nombre: 'posicion-fiscal_' + params.desde + '_' + params.hasta + '.xlsx',
+				}
+			})
+			.catch(err => {
+				console.log(err)
+				commit('auth/setLoading', false, {root: true})
+				commit('auth/setMessage', '', {root: true})
+
+				return mensaje_de_error_de_exportacion(err).then(mensaje => {
+					return { ok: false, message: mensaje }
+				})
 			})
 		},
 
@@ -418,6 +583,14 @@ export default {
 			commit('setDetalleLoading', true)
 
 			let params = fecha_moneda_params(state, true)
+
+			// El IVA debito y el de notas de credito dependen del punto de venta: el detalle manda el mismo
+			// que la tarjeta para que sus filas sumen lo que ella muestra. Compras, percepciones y retenciones
+			// son del negocio entero y no lo llevan.
+			if (payload.concepto == 'iva_debito' || payload.concepto == 'iva_notas_credito') {
+				sumar_punto_venta(params, state)
+			}
+
 			params.concepto = payload.concepto
 			params.page = payload.page || 1
 			params.per_page = state.detalle.paginacion.per_page
