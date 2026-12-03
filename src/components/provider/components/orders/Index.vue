@@ -247,6 +247,19 @@ export default {
 				return null
 			}
 
+			/*
+				El buscador entrega el articulo como objeto ya observado por Vue y ModelForm le asigna `pivot = {}`
+				despues, con una asignacion comun: ese pivote NO es reactivo, asi que tipear el costo en el input
+				cambia el modelo pero ningun computed se entera (el aviso quedaba con el primer pedido). Sin tocar
+				common-vue, aca se lo observa en el lugar (Vue.observable es idempotente y conserva el objeto)
+				ANTES de leerlo, para que el computed quede suscripto a `cost` y `cost_in_dollars`.
+			*/
+			;(compra.articles || []).forEach(articulo => {
+				if (articulo && articulo.pivot && !articulo.pivot.__ob__) {
+					this.$options._base.observable(articulo.pivot)
+				}
+			})
+
 			return armar_pedido(compra, filas_de_compra(compra.articles), this.hasExtencion('aviso_precio_compras'))
 		},
 		/**
