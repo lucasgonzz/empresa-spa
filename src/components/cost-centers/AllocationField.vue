@@ -328,19 +328,23 @@ export default {
 	&__modo
 		margin-bottom: 10px
 
+	// La fila envuelve por el ancho del CONTENEDOR (el formulario es una columna angosta): cuando el centro no
+	// entra con su ancho minimo, pasa a su propia linea y el valor con el boton de quitar quedan abajo.
 	&__fila
 		display: flex
+		flex-wrap: wrap
 		align-items: center
 		gap: 8px
 		margin-bottom: 8px
 
 	&__centro
-		flex: 1 1 auto
-		min-width: 0
+		flex: 1 1 200px
+		min-width: 180px
 
 	&__valor
-		flex: 0 0 170px
-		width: 170px
+		flex: 1 1 130px
+		max-width: 200px
+		width: auto
 
 	&__quitar
 		flex: 0 0 38px
@@ -359,15 +363,4 @@ export default {
 			color: var(--bs-success, #28a745)
 		&--falta, &--sobra
 			color: var(--bs-danger, #dc3545)
-
-// Teléfono: el centro arriba y el valor con el botón de quitar abajo.
-@media (max-width: 575.98px)
-	.cc-alloc
-		&__fila
-			flex-wrap: wrap
-		&__centro
-			flex: 1 0 100%
-		&__valor
-			flex: 1 1 0
-			width: auto
 </style>
