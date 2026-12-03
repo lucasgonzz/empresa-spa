@@ -441,6 +441,19 @@ export default [
 		icon: 'gear-wide-connected',
 	},
 	{
+		// Lotes y vencimientos: sin la extensión el ítem no aparece en el menú (ni la pantalla sirve datos).
+		text: 'Lotes y vencimientos',
+		path: '/lotes',
+		name: 'lotes',
+		component: '@/views/Lotes',
+		can: 'lotes.index',
+		if_has_extencion: 'lotes_vencimientos',
+		params: {
+			view: 'vencimientos',
+		},
+		icon: 'hourglass-split',
+	},
+	{
 		text: 'Tesoreria',
 		path: '/cajas',
 		name: 'caja',

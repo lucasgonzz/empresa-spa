@@ -223,6 +223,12 @@ const routes = [
         component: () => import('@/views/MercadoLibre')
     },
     {
+        // Lotes y vencimientos (extensión 'lotes_vencimientos'): /lotes/vencimientos y /lotes/articulos.
+        path: '/lotes/:view?',
+        name: 'lotes',
+        component: () => import('@/views/Lotes')
+    },
+    {
         path: '/agenda/:view?',
         name: 'pending',
         component: () => import('@/views/Pending')
