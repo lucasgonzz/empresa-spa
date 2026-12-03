@@ -696,3 +696,22 @@ export function texto_de_factura(remito) {
 	}
 	return 'N° ' + (factura.num || factura.id) + ' · CAE ' + con_cae.cae
 }
+
+/**
+ * Texto de un error de `POST api/delivery-notes/invoice`. Si la API avisa que la factura ya quedó
+ * creada (`factura_creada`) pero ARCA falló, el texto lo dice y manda a reintentar desde Ventas.
+ *
+ * @param {Object} error Error de axios.
+ * @returns {Object} { creada: Boolean, texto: String }
+ */
+export function texto_de_error_de_factura(error) {
+	let datos = error && error.response && error.response.data ? error.response.data : {}
+	let motivo = mensaje_de_error(error)
+	if (datos.factura_creada) {
+		return {
+			creada: true,
+			texto: 'La factura quedó creada pero ARCA no la autorizó: reintentala desde Ventas → Ver consolidadas. Motivo: ' + motivo,
+		}
+	}
+	return { creada: false, texto: motivo }
+}

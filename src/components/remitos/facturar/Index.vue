@@ -111,6 +111,7 @@ import {
 	agrupar_facturables_por_cliente,
 	armar_payload_factura,
 	mensaje_de_error,
+	texto_de_error_de_factura,
 	total_de_seleccion,
 } from '@/utils/remitos'
 import { formatear_plata } from '@/utils/formulas_produccion'
@@ -320,7 +321,10 @@ export default {
 				self.ocupado = false
 				self.$store.commit('auth/setLoading', false)
 				self.$store.commit('auth/setMessage', '')
-				self.error = mensaje_de_error(err)
+				// Si la factura quedó creada y ARCA falló, se avisa que se reintenta desde Ventas.
+				let aviso = texto_de_error_de_factura(err)
+				self.error = aviso.creada ? '' : aviso.texto
+				self.resultado = aviso.creada ? { variante: 'warning', texto: aviso.texto } : null
 				self.cargar()
 			})
 		},
