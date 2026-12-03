@@ -236,6 +236,12 @@ const routes = [
         component: () => import('@/views/Accounting')
     },
     {
+        // Bienes de uso y amortizaciones (extensión 'bienes_de_uso'): /bienes-de-uso/bienes y /bienes-de-uso/rubros.
+        path: '/bienes-de-uso/:view?',
+        name: 'bienes_de_uso',
+        component: () => import('@/views/FixedAssets')
+    },
+    {
         // Fórmulas y producción (extensión 'formulas_produccion'): /formulas-produccion/ordenes y /formulas-produccion/formulas.
         path: '/formulas-produccion/:view?',
         name: 'formulas_produccion',

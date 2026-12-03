@@ -468,6 +468,20 @@ export default [
 		icon: 'journal-text',
 	},
 	{
+		// Bienes de uso y amortizaciones: sin la extensión ni el permiso el ítem no aparece en el menú (y la
+		// pantalla, si se entra por la URL, muestra el aviso y no pide datos).
+		text: 'Bienes de uso',
+		path: '/bienes-de-uso',
+		name: 'bienes_de_uso',
+		component: '@/views/FixedAssets',
+		can: 'bienes_uso.index',
+		if_has_extencion: 'bienes_de_uso',
+		params: {
+			view: 'bienes',
+		},
+		icon: 'building',
+	},
+	{
 		// Fórmulas y producción: sin la extensión el ítem no aparece en el menú (ni la pantalla sirve datos).
 		// Es una pantalla simple (fórmula + orden de un paso); Producción V2 conserva su propio ítem y su gate.
 		text: 'Fórmulas y producción',
