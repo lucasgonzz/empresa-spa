@@ -1,5 +1,9 @@
 <template>
-	<!-- El scroll lateral en teléfono es de la tabla, no de la página. -->
+	<!--
+		En escritorio y tablet es una tabla. En teléfono (< 576 px) cada remito se apila como una tarjeta
+		(ver el SASS): número y fecha arriba, destinatario, total y estado, y las acciones debajo. Las celdas
+		con rótulo llevan `data-label`: el CSS lo dibuja como título de la celda.
+	-->
 	<div class="remitos-tabla">
 		<table
 		class="remitos-tabla__tabla"
@@ -30,11 +34,11 @@
 							Muestra
 						</b-badge>
 					</td>
-					<td>{{ fecha(remito.created_at) }}</td>
-					<td class="remitos-tabla__para">{{ destinatario(remito) }}</td>
-					<td v-if="mostrar_venta">{{ venta_de(remito) }}</td>
-					<td class="remitos-tabla__numero">{{ total_de(remito) }}</td>
-					<td>
+					<td data-label="Fecha">{{ fecha(remito.created_at) }}</td>
+					<td class="remitos-tabla__para" data-label="Para">{{ destinatario(remito) }}</td>
+					<td v-if="mostrar_venta" data-label="Venta">{{ venta_de(remito) }}</td>
+					<td class="remitos-tabla__numero" data-label="Total">{{ total_de(remito) }}</td>
+					<td data-label="Estado">
 						<b-badge :variant="remito.annulled_at ? 'secondary' : 'success'">{{ estado(remito) }}</b-badge>
 					</td>
 					<td class="remitos-tabla__acciones">
@@ -273,4 +277,64 @@ export default {
 
 	&__fila--anulada
 		color: var(--color-text-secondary)
+
+// Teléfono: cada remito es una tarjeta con todo a la vista, sin scroll lateral.
+@media (max-width: 575.98px)
+	.remitos-tabla
+		overflow-x: visible
+		border: none
+		background: transparent
+
+		&__tabla, tbody
+			display: block
+
+		// El encabezado sobra: cada celda trae su rótulo. Queda accesible para lectores de pantalla.
+		thead
+			position: absolute
+			width: 1px
+			height: 1px
+			overflow: hidden
+			clip: rect(0, 0, 0, 0)
+
+		&__tabla tr
+			display: grid
+			grid-template-columns: repeat(2, minmax(0, 1fr))
+			gap: 6px 10px
+			margin-bottom: 10px
+			padding: 10px 12px
+			border: 1px solid var(--color-border)
+			border-radius: 12px
+			background: var(--bg-card)
+
+		&__tabla td
+			display: block
+			min-width: 0
+			padding: 0
+			border-top: none
+			text-align: left
+
+		&__tabla td[data-label]::before
+			content: attr(data-label)
+			display: block
+			color: var(--color-text-secondary)
+			font-size: 0.75rem
+			font-weight: 600
+
+		&__para
+			min-width: 0
+			grid-column: 1 / -1
+
+		&__numero
+			white-space: normal
+
+		// Las acciones ocupan toda la tarjeta y pasan a otra línea si no entran.
+		&__acciones
+			grid-column: 1 / -1
+			display: flex
+			flex-wrap: wrap
+			align-items: center
+			gap: 6px
+			white-space: normal
+			.btn.m-l-5
+				margin-left: 0 !important
 </style>

@@ -1,5 +1,9 @@
 <template>
-	<!-- El scroll lateral en teléfono es de la tabla, no de la página. -->
+	<!--
+		En escritorio y tablet es una tabla. En teléfono (< 576 px) cada renglón se apila como una tarjeta
+		(ver el SASS): el artículo arriba; pedido, remitido y pendiente en una línea; la cantidad a ancho
+		completo. Por eso las celdas con rótulo llevan `data-label`: el CSS lo dibuja como título de la celda.
+	-->
 	<div class="remito-lineas">
 		<table
 		class="remito-lineas__tabla"
@@ -25,13 +29,13 @@
 				data-testid="remito-linea">
 					<td class="remito-lineas__nombre">{{ linea.name }}</td>
 					<template v-if="es_de_venta">
-						<td class="remito-lineas__numero">{{ numero(linea.ordered) }}</td>
-						<td class="remito-lineas__numero">{{ numero(linea.delivered) }}</td>
-						<td class="remito-lineas__numero">
+						<td class="remito-lineas__numero" data-label="Pedido">{{ numero(linea.ordered) }}</td>
+						<td class="remito-lineas__numero" data-label="Remitido">{{ numero(linea.delivered) }}</td>
+						<td class="remito-lineas__numero" data-label="Pendiente">
 							<strong>{{ numero(linea.pending) }}</strong>
 						</td>
 					</template>
-					<td class="remito-lineas__numero">
+					<td class="remito-lineas__numero remito-lineas__celda-cantidad" :data-label="es_de_venta ? 'Este remito' : 'Cantidad'">
 						<b-form-input
 						size="sm"
 						type="number"
@@ -45,7 +49,7 @@
 						@input="$emit('cambiar-cantidad', { clave: linea.clave, amount: $event, confirmado: false })"
 						@change="$emit('cambiar-cantidad', { clave: linea.clave, amount: $event, confirmado: true })"></b-form-input>
 					</td>
-					<td v-if="muestra_lotes">
+					<td v-if="muestra_lotes" class="remito-lineas__celda-ancha" data-label="Lote">
 						<selector-de-lotes
 						v-if="linea.usa_lotes && cantidad(linea) > 0"
 						:linea="linea"
@@ -58,7 +62,7 @@
 							{{ linea.usa_lotes ? '' : 'No usa lotes' }}
 						</span>
 					</td>
-					<td v-if="!es_de_venta">
+					<td v-if="!es_de_venta" class="remito-lineas__celda-ancha">
 						<b-button
 						size="sm"
 						variant="outline-danger"
@@ -204,4 +208,62 @@ export default {
 	&__sin-lotes
 		color: var(--color-text-secondary)
 		font-size: 0.85rem
+
+// Teléfono: cada renglón es una tarjeta, sin scroll lateral para llegar al campo de cantidad.
+@media (max-width: 575.98px)
+	.remito-lineas
+		overflow-x: visible
+		border: none
+		background: transparent
+
+		&__tabla, tbody
+			display: block
+
+		// El encabezado sobra: cada celda trae su rótulo. Queda accesible para lectores de pantalla.
+		thead
+			position: absolute
+			width: 1px
+			height: 1px
+			overflow: hidden
+			clip: rect(0, 0, 0, 0)
+
+		&__tabla tr
+			display: grid
+			grid-template-columns: repeat(3, minmax(0, 1fr))
+			gap: 6px 10px
+			margin-bottom: 10px
+			padding: 10px 12px
+			border: 1px solid var(--color-border)
+			border-radius: 12px
+			background: var(--bg-card)
+
+		&__tabla td
+			display: block
+			min-width: 0
+			padding: 0
+			border-top: none
+			text-align: left
+
+		&__tabla td[data-label]::before
+			content: attr(data-label)
+			display: block
+			color: var(--color-text-secondary)
+			font-size: 0.75rem
+			font-weight: 600
+
+		// Artículo, cantidad, lote y botón ocupan toda la tarjeta.
+		&__nombre, &__celda-cantidad, &__celda-ancha
+			grid-column: 1 / -1
+
+		&__nombre
+			min-width: 0
+			font-weight: 600
+
+		&__numero
+			white-space: normal
+
+		&__cantidad
+			width: 100%
+			margin-left: 0
+			text-align: left
 </style>

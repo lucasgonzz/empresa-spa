@@ -107,14 +107,20 @@
 			ref="pendientes"
 			@remitir="abrir_remitos_de_venta"></pendientes-de-remitir>
 
-			<!-- Los dos modales se abren desde afuera ($bvModal.show), por eso se importan directo. -->
-			<remito-de-muestra @emitida="recargar"></remito-de-muestra>
-
-			<remitos-de-la-venta
-			:sale="venta_elegida"
-			@emitido="recargar"></remitos-de-la-venta>
-
 		</template>
+
+		<!--
+			Los dos modales se abren desde afuera ($bvModal.show), por eso se importan directo. Viven FUERA
+			del <template v-else>: ahí adentro se destruyen y se vuelven a crear cada vez que `tiene_acceso`
+			cambia (los permisos y extensiones del usuario se refrescan después de cargar la pantalla), y un
+			b-modal que se monta o se recrea justo después del primer `show` no llega a abrirse (el primer clic
+			en «Remito de muestra» se perdía y el segundo funcionaba). Acá montan una sola vez con la pantalla.
+		-->
+		<remito-de-muestra @emitida="recargar"></remito-de-muestra>
+
+		<remitos-de-la-venta
+		:sale="venta_elegida"
+		@emitido="recargar"></remitos-de-la-venta>
 
 	</div>
 </template>
@@ -331,7 +337,11 @@ export default {
 		 * @returns {void}
 		 */
 		abrir_muestra() {
-			this.$bvModal.show('remito-muestra')
+			let self = this
+			/* En el próximo tick, igual que `abrir_remitos_de_venta`: deja que el modal termine de montarse. */
+			this.$nextTick(function() {
+				self.$bvModal.show('remito-muestra')
+			})
 		},
 		/**
 		 * Abre el modal de remitos de una venta pendiente.
