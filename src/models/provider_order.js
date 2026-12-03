@@ -380,6 +380,25 @@ export default {
 						implicit_parent_flag: 'update_prices',
 						table_width: 200,
 					},
+					/*
+						Misión aviso-precio-compras: decisión por renglón de si el costo de esta compra actualiza
+						el artículo. Mismo mecanismo que "Cambiar proveedor principal": mientras la persona no la
+						toca sigue a "Actualizar precios" (tildada); al destildarla el pivot queda con
+						update_cost = 0 y update_cost_explicit = 1. Sólo existe con la extensión y sólo en compras
+						que actualizan precios (sin eso no hay nada que decidir). Lo resuelve PivotProp, sin tocar
+						common-vue.
+					*/
+					{
+						text: 'Actualizar costo',
+						key: 'update_cost',
+						value: 0,
+						type: 'checkbox',
+						visible_when: (articulo, compra) => Number(compra && compra.update_prices) === 1,
+						if_has_extencion: 'aviso_precio_compras',
+						explicit_choice_key: 'update_cost_explicit',
+						implicit_parent_flag: 'update_prices',
+						table_width: 160,
+					},
 					{
 						text: 'Iva',
 						key: 'iva_id',
