@@ -18,6 +18,7 @@ export const MENSAJE_ORIGEN = 'El valor de origen tiene que ser mayor a cero.'
 export const MENSAJE_VIDA_UTIL = 'La vida útil tiene que ser de al menos 1 mes.'
 export const MENSAJE_RESIDUAL = 'El valor residual tiene que ser menor al valor de origen.'
 export const MENSAJE_SIN_PRECIO = 'Poné el precio de venta.'
+export const MENSAJE_BAJA_FUTURA = 'La fecha de la baja no puede ser posterior a hoy'
 export const MENSAJE_YA_DADO_DE_BAJA = 'El bien ya está dado de baja.'
 
 /**
@@ -122,9 +123,10 @@ export function armar_payload_bien(form) {
  *
  * @param {Object} form { date, type: 'sale'|'write_off', price }
  * @param {Object} bien { acquired_at, disposed_at }
+ * @param {String} [hoy] 'AAAA-MM-DD'; si se pasa, la fecha no puede ser posterior (misma regla que la API).
  * @returns {Array} Textos de error (vacío si es válida).
  */
-export function validar_baja(form, bien) {
+export function validar_baja(form, bien, hoy) {
 	let datos = form || {}
 	let el_bien = bien || {}
 	if (limpiar(el_bien.disposed_at) !== '') {
@@ -133,6 +135,9 @@ export function validar_baja(form, bien) {
 	let errores = []
 	let fecha = limpiar(datos.date)
 	let alta = limpiar(el_bien.acquired_at).substring(0, 10)
+	if (fecha !== '' && limpiar(hoy) !== '' && fecha > limpiar(hoy)) {
+		errores.push(MENSAJE_BAJA_FUTURA)
+	}
 	if (fecha !== '' && alta !== '' && fecha < alta) {
 		errores.push('La fecha de baja no puede ser anterior a la fecha de alta (' + fecha_corta(alta) + ').')
 	}

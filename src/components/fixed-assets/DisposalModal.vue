@@ -25,7 +25,7 @@
 					<b-form-radio-group v-model="form.type" :options="opciones_de_tipo" data-testid="baja-tipo" @change="calcular"></b-form-radio-group>
 				</b-form-group>
 				<b-form-group label="Fecha">
-					<b-form-input type="date" v-model="form.date" data-testid="baja-fecha" @change="calcular"></b-form-input>
+					<b-form-input type="date" v-model="form.date" :max="hoy()" data-testid="baja-fecha" @change="calcular"></b-form-input>
 				</b-form-group>
 				<b-form-group v-if="form.type == 'sale'" label="Precio de venta (neto)">
 					<b-form-input type="number" min="0" step="0.01" v-model="form.price" data-testid="baja-precio" @change="calcular"></b-form-input>
@@ -90,6 +90,15 @@ export default {
 	},
 	methods: {
 		/**
+		 * @returns {String} Hoy como 'AAAA-MM-DD' (fecha local).
+		 */
+		hoy() {
+			let ahora = new Date()
+			let mes = ahora.getMonth() + 1
+			let dia = ahora.getDate()
+			return ahora.getFullYear() + '-' + (mes < 10 ? '0' + mes : mes) + '-' + (dia < 10 ? '0' + dia : dia)
+		},
+		/**
 		 * Deja el formulario con la fecha de hoy y sin vista previa.
 		 *
 		 * @returns {void}
@@ -142,7 +151,7 @@ export default {
 		 */
 		confirmar(evento) {
 			evento.preventDefault()
-			this.errores = validar_baja(this.form, this.bien)
+			this.errores = validar_baja(this.form, this.bien, this.hoy())
 			if (this.errores.length) {
 				return
 			}
