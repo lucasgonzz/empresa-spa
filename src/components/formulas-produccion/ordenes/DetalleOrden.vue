@@ -282,9 +282,13 @@ export default {
 		display: flex
 		flex-direction: column
 		min-width: 0
-		span
+		/* Solo la etiqueta (primer hijo): un selector `span` pelado también pintaba el texto del badge de Estado. */
+		> span:first-child
 			color: var(--color-text-secondary)
 			font-size: 0.8rem
+		/* El badge conserva su ancho: en un flex en columna se estiraba como una barra. */
+		.badge
+			align-self: flex-start
 
 	&__titulo
 		margin: 8px 0
