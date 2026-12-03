@@ -228,3 +228,43 @@ test('descripcion_de_trazabilidad_de_produccion cuenta de dónde vino y a dónde
 	)
 	assert.equal(f.descripcion_de_trazabilidad_de_produccion({ tipo: 'venta' }), '')
 })
+
+// --- Insumos en bulto y lotes para elegir (ronda 2) --------------------------------------------
+
+test('cantidad_con_etiqueta usa la etiqueta y la equivalencia que manda la API', () => {
+	assert.equal(
+		f.cantidad_con_etiqueta(0.032, { stock_unit: 'bolsa (25 kg)', stock_equivalent: '0,80 kg', unit_name: 'Kilo', medida: 25 }),
+		'0,032 bolsa (25 kg) (0,80 kg)'
+	)
+	assert.equal(
+		f.cantidad_con_etiqueta(0.032, { stock_unit: 'bolsa (25 kg)', stock_equivalent: { amount: 0.8, unit: 'kg' }, unit_name: 'Kilo', medida: 25 }),
+		'0,032 bolsa (25 kg) (0,80 kg)'
+	)
+})
+
+test('cantidad_con_etiqueta calcula la equivalencia con la medida cuando la API no la manda', () => {
+	assert.equal(f.cantidad_con_etiqueta(0.032, { unit_name: 'Kilo', medida: 25 }), '0,032 kilo (0,80 kilo)')
+})
+
+test('cantidad_con_etiqueta no agrega equivalencia si el insumo no es un bulto', () => {
+	assert.equal(f.cantidad_con_etiqueta(2.9, { unit_name: 'Litro' }), '2,90 litro')
+	assert.equal(f.cantidad_con_etiqueta(2.9, { unit_name: 'Litro', medida: 1 }), '2,90 litro')
+	assert.equal(f.cantidad_con_etiqueta(2.9, { stock_unit: 'l', unit_name: 'Litro' }), '2,90 l')
+	assert.equal(f.cantidad_con_etiqueta(null, { stock_unit: 'l' }), '')
+})
+
+test('la vista previa lee la etiqueta de stock y los lotes con saldo del depósito de la orden', () => {
+	const vp = f.normalizar_vista_previa({
+		inputs: [{
+			article_id: 1, amount: 17.4, shortage: 0.5, lots: [], stock_unit: 'l',
+			lot_options: [
+				{ article_lot_id: 101, code: 'L1', expiration_date: '2027-01-10', balance: 3 },
+				{ article_lot_id: 102, code: null, expiration_date: null, balance: 40 },
+			],
+		}],
+	}, { 1: { name: 'Leche', unit_name: 'Litro', medida: 1 } })
+	assert.equal(vp.inputs[0].stock_unit, 'l')
+	assert.deepEqual(vp.inputs[0].lot_options[0], { id: 101, code: 'L1', expiration_date: '2027-01-10', saldo: 3 })
+	assert.equal(vp.inputs[0].lot_options[1].code, 'Sin identificar')
+	assert.deepEqual(f.faltantes_de_vista_previa(vp), ['Leche: faltan 0,50 l'])
+})

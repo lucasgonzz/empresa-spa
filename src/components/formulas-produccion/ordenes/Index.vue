@@ -81,6 +81,8 @@
 	</div>
 </template>
 <script>
+import NuevaOrden from '@/components/formulas-produccion/ordenes/NuevaOrden'
+import DetalleOrden from '@/components/formulas-produccion/ordenes/DetalleOrden'
 import { fecha_corta, formatear_cantidad, formatear_plata } from '@/utils/formulas_produccion'
 
 /*
@@ -89,8 +91,9 @@ import { fecha_corta, formatear_cantidad, formatear_plata } from '@/utils/formul
 */
 export default {
 	components: {
-		NuevaOrden: () => import('@/components/formulas-produccion/ordenes/NuevaOrden'),
-		DetalleOrden: () => import('@/components/formulas-produccion/ordenes/DetalleOrden'),
+		/* Imports directos: un componente asíncrono todavía no montó su b-modal al primer clic. */
+		NuevaOrden,
+		DetalleOrden,
 	},
 	data() {
 		return {

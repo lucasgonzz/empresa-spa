@@ -143,6 +143,7 @@
 	</b-modal>
 </template>
 <script>
+import SearchComponent from '@/common-vue/components/search/Index'
 import {
 	armar_payload_formula,
 	problemas_de_la_formula,
@@ -164,6 +165,8 @@ import {
 */
 export default {
 	components: {
+		/* Buscador de common-vue: sin registrarlo, el producto no se puede elegir. */
+		SearchComponent,
 		InsumosDeLaFormula: () => import('@/components/formulas-produccion/formulas/InsumosDeLaFormula'),
 	},
 	props: {

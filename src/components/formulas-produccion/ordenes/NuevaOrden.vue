@@ -93,7 +93,6 @@
 			<vista-previa
 			v-else
 			:vista_previa="vista_previa"
-			:lotes_disponibles="lotes_disponibles"
 			:lotes_elegidos="lotes_elegidos"
 			:lot_code.sync="orden.lot_code"
 			:expiration_date.sync="orden.expiration_date"
@@ -128,6 +127,7 @@
 	</b-modal>
 </template>
 <script>
+import VistaPrevia from '@/components/formulas-produccion/ordenes/VistaPrevia'
 import {
 	armar_payload_orden,
 	generar_client_token,
@@ -154,7 +154,7 @@ import {
 */
 export default {
 	components: {
-		VistaPrevia: () => import('@/components/formulas-produccion/ordenes/VistaPrevia'),
+		VistaPrevia,
 	},
 	data() {
 		return {
@@ -162,8 +162,6 @@ export default {
 			orden: this.orden_vacia(),
 			/* Vista previa vigente (null: todavía no se pidió o los datos cambiaron). */
 			vista_previa: null,
-			/* Lotes con saldo por insumo: { article_id: [{ id, code, expiration_date, saldo }] }. */
-			lotes_disponibles: {},
 			/* Lote elegido a mano por insumo: { article_id: article_lot_id } (sin clave: automático). */
 			lotes_elegidos: {},
 			/* Insumos de la fórmula elegida: { article_id: { name, unit_name } }. */
@@ -264,7 +262,6 @@ export default {
 			this.orden = this.orden_vacia()
 			this.vista_previa = null
 			this.lotes_elegidos = {}
-			this.lotes_disponibles = {}
 			this.articulos = {}
 			this.error = ''
 			this.client_token = generar_client_token()
@@ -283,7 +280,6 @@ export default {
 			this.error = ''
 			if (borrar_lotes) {
 				this.lotes_elegidos = {}
-				this.lotes_disponibles = {}
 			}
 		},
 		/**
@@ -310,7 +306,7 @@ export default {
 							unidad = unidad_medida.name
 						}
 					})
-					mapa[insumo.article_id] = { name: insumo.name, unit_name: unidad }
+					mapa[insumo.article_id] = { name: insumo.name, unit_name: unidad, medida: insumo.medida }
 				})
 				self.articulos = mapa
 			})
@@ -345,7 +341,6 @@ export default {
 					return
 				}
 				self.vista_previa = normalizar_vista_previa(datos, self.articulos)
-				self.cargar_lotes_de_los_insumos()
 			})
 			.catch(function(err) {
 				self.trabajando = false
@@ -353,28 +348,6 @@ export default {
 					self.vista_previa = null
 					self.error = mensaje_de_error(err)
 				}
-			})
-		},
-		/**
-		 * Trae los lotes con saldo de cada insumo que ya trabaja con lotes (el que la API propuso
-		 * lotes), para que el select de la vista previa pueda ofrecer otro distinto del propuesto.
-		 *
-		 * @returns {void}
-		 */
-		cargar_lotes_de_los_insumos() {
-			let self = this
-			this.vista_previa.inputs.forEach(function(insumo) {
-				if (!insumo.lots.length || self.lotes_disponibles[insumo.article_id]) {
-					return
-				}
-				self.$store.dispatch('formulas_produccion/cargar_lotes_disponibles', {
-					article_id: insumo.article_id,
-					address_id: self.orden.address_id,
-				})
-				.then(function(lotes) {
-					self.$set(self.lotes_disponibles, insumo.article_id, lotes)
-				})
-				.catch(function() {})
 			})
 		},
 		/**

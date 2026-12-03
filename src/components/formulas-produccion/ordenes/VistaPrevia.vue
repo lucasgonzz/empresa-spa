@@ -158,9 +158,9 @@
 </template>
 <script>
 import {
+	cantidad_con_etiqueta,
 	faltantes_de_vista_previa,
 	fecha_corta,
-	formatear_cantidad,
 	formatear_numero,
 	formatear_plata,
 } from '@/utils/formulas_produccion'
@@ -171,7 +171,7 @@ import {
 
 	Props:
 	- vista_previa: resultado de `normalizar_vista_previa`.
-	- lotes_disponibles: { article_id: [{ id, code, expiration_date, saldo }] } para elegir lote a mano.
+	(Los lotes para elegir a mano salen de `insumo.lot_options`: los calcula la API para el depósito de la orden.)
 	- lotes_elegidos: { article_id: article_lot_id } de lo elegido a mano.
 	- lot_code, expiration_date: lo que escribió la persona (vacío = el sugerido por la API).
 	- confirmar_igual: si aceptó dejar el stock en negativo.
@@ -185,12 +185,6 @@ export default {
 		vista_previa: {
 			type: Object,
 			required: true,
-		},
-		lotes_disponibles: {
-			type: Object,
-			default: function() {
-				return {}
-			},
 		},
 		lotes_elegidos: {
 			type: Object,
@@ -231,10 +225,10 @@ export default {
 	methods: {
 		/**
 		 * @param {Object} insumo Línea de la vista previa.
-		 * @returns {String} Cantidad a descontar en la unidad de stock ("17,40 litro").
+		 * @returns {String} Cantidad a descontar con la etiqueta de la unidad ("17,40 l", "0,03 bolsa (25 kg) (0,80 kg)").
 		 */
 		cantidad_de(insumo) {
-			return formatear_cantidad(insumo.amount, insumo.unit_name ? insumo.unit_name.toLowerCase() : '')
+			return cantidad_con_etiqueta(insumo.amount, insumo)
 		},
 		/**
 		 * @param {Number} valor
@@ -259,14 +253,13 @@ export default {
 			return fecha_corta(valor)
 		},
 		/**
-		 * ¿Hay lotes para ofrecer en el select de este insumo? Solo si ya se pudieron pedir.
+		 * ¿Hay lotes para ofrecer en el select de este insumo? Solo si la API mandó opciones.
 		 *
 		 * @param {Object} insumo Línea de la vista previa.
 		 * @returns {Boolean}
 		 */
 		hay_lotes_para_elegir(insumo) {
-			let lotes = this.lotes_disponibles[insumo.article_id]
-			return !!lotes && lotes.length > 0
+			return insumo.lot_options.length > 0
 		},
 		/**
 		 * @param {Object} insumo Línea de la vista previa.
@@ -283,7 +276,7 @@ export default {
 		 */
 		opciones_de_lote(insumo) {
 			let opciones = [{ value: '', text: 'Automático (vence antes)' }]
-			;(this.lotes_disponibles[insumo.article_id] || []).forEach(function(lote) {
+			insumo.lot_options.forEach(function(lote) {
 				let vence = lote.expiration_date ? ' · vence ' + fecha_corta(lote.expiration_date) : ''
 				opciones.push({
 					value: lote.id,

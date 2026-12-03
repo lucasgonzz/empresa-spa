@@ -364,10 +364,24 @@ export function normalizar_insumo_de_vista_previa(fila, articulos) {
 			amount: Number(lote.amount || 0),
 		})
 	})
+	/* Lotes con saldo en el depósito de la orden, para elegir uno a mano (los calcula la API). */
+	let opciones_de_lote = []
+	;(fila.lot_options || []).forEach(function(opcion) {
+		opciones_de_lote.push({
+			id: opcion.article_lot_id,
+			code: opcion.code || 'Sin identificar',
+			expiration_date: opcion.expiration_date || null,
+			saldo: Number(opcion.balance || 0),
+		})
+	})
 	return {
 		article_id: fila.article_id,
 		name: fila.article_name || fila.name || articulo.name || ('Artículo ' + fila.article_id),
 		unit_name: articulo.unit_name || '',
+		medida: articulo.medida,
+		stock_unit: fila.stock_unit || '',
+		stock_equivalent: fila.stock_equivalent === undefined ? null : fila.stock_equivalent,
+		lot_options: opciones_de_lote,
 		formula_amount: fila.formula_amount,
 		formula_unit: fila.formula_unit,
 		exact_amount: fila.exact_amount === undefined ? null : Number(fila.exact_amount),
@@ -404,6 +418,39 @@ export function normalizar_vista_previa(datos, articulos) {
 }
 
 /**
+ * Cantidad de un insumo con la etiqueta de su unidad de stock y, si el insumo se compra por bulto,
+ * su equivalencia entre paréntesis: "0,03 bolsa (25 kg) (0,80 kg)".
+ *
+ * Usa lo que manda la API (`stock_unit` y `stock_equivalent`); si no viene, arma la etiqueta con el
+ * nombre de la unidad y calcula la equivalencia con `medida` (contenido de un bulto).
+ *
+ * @param {Number|String} valor Cantidad en unidad de stock.
+ * @param {Object} datos { stock_unit, stock_equivalent, unit_name, medida }.
+ *        `stock_equivalent` puede ser un texto ("0,80 kg") o { amount, unit }.
+ * @returns {String}
+ */
+export function cantidad_con_etiqueta(valor, datos) {
+	let info = datos || {}
+	let nombre = info.unit_name ? String(info.unit_name).toLowerCase() : ''
+	let etiqueta = info.stock_unit ? String(info.stock_unit) : nombre
+	let texto = formatear_cantidad(valor, etiqueta)
+	if (texto === '') {
+		return ''
+	}
+	let equivalencia = ''
+	let eq = info.stock_equivalent
+	if (typeof eq == 'string' && eq !== '') {
+		equivalencia = eq
+	} else if (eq && typeof eq == 'object' && eq.amount !== undefined) {
+		equivalencia = formatear_cantidad(eq.amount, eq.unit || '')
+	} else if (nombre && Number(info.medida) > 0 && Number(info.medida) != 1) {
+		/* Sin dato de la API: la unidad de stock es un bulto de `medida` unidades del contenido. */
+		equivalencia = formatear_cantidad(Number(valor) * Number(info.medida), nombre)
+	}
+	return equivalencia ? texto + ' (' + equivalencia + ')' : texto
+}
+
+/**
  * Líneas con faltante de stock, en texto: "Leche: faltan 0,50 l".
  *
  * @param {Object} vista_previa Resultado de `normalizar_vista_previa`.
@@ -413,7 +460,7 @@ export function faltantes_de_vista_previa(vista_previa) {
 	let faltantes = []
 	vista_previa.inputs.forEach(function(insumo) {
 		if (insumo.shortage > 0) {
-			faltantes.push(insumo.name + ': faltan ' + formatear_cantidad(insumo.shortage, insumo.unit_name ? insumo.unit_name.toLowerCase() : ''))
+			faltantes.push(insumo.name + ': faltan ' + cantidad_con_etiqueta(insumo.shortage, insumo))
 		}
 	})
 	return faltantes

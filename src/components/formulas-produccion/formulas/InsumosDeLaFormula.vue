@@ -87,15 +87,15 @@
 	</div>
 </template>
 <script>
+import SearchComponent from '@/common-vue/components/search/Index'
 import {
 	UNIDADES_DE_FORMULA,
 	UNIDAD_IGUAL_QUE_EL_INSUMO,
 	magnitud_de_unidad_medida,
 	unidades_para_magnitud,
 	unidad_inicial_para_magnitud,
-	formatear_cantidad,
+	cantidad_con_etiqueta,
 	formatear_plata,
-	texto_de_unidad,
 } from '@/utils/formulas_produccion'
 
 /*
@@ -115,6 +115,10 @@ import {
 	- cambio: hay que volver a calcular el costo.
 */
 export default {
+	components: {
+		/* Buscador de common-vue: sin registrarlo, no se puede agregar ningún insumo. */
+		SearchComponent,
+	},
 	props: {
 		value: {
 			type: Array,
@@ -220,7 +224,13 @@ export default {
 				return '—'
 			}
 			let unidad = this.unidad_de_stock(insumo)
-			return formatear_cantidad(linea.stock_amount, texto_de_unidad(UNIDAD_IGUAL_QUE_EL_INSUMO, unidad ? unidad.name : ''))
+			/* Con insumos en bulto la API manda la etiqueta ("bolsa (25 kg)") y la equivalencia en unidad base. */
+			return cantidad_con_etiqueta(linea.stock_amount, {
+				stock_unit: linea.stock_unit,
+				stock_equivalent: linea.stock_equivalent,
+				unit_name: unidad ? unidad.name : '',
+				medida: insumo.medida,
+			})
 		},
 		/**
 		 * @param {Object} insumo Línea de la fórmula.

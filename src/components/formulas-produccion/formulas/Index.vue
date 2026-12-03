@@ -61,6 +61,7 @@
 	</div>
 </template>
 <script>
+import FormulaForm from '@/components/formulas-produccion/formulas/FormulaForm'
 import { formatear_numero, formatear_plata } from '@/utils/formulas_produccion'
 
 /*
@@ -70,7 +71,8 @@ import { formatear_numero, formatear_plata } from '@/utils/formulas_produccion'
 */
 export default {
 	components: {
-		FormulaForm: () => import('@/components/formulas-produccion/formulas/FormulaForm'),
+		/* Import directo: el b-modal tiene que existir al primer clic en "Nueva fórmula". */
+		FormulaForm,
 	},
 	data() {
 		return {

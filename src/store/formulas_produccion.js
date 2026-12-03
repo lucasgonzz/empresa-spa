@@ -4,7 +4,6 @@ axios.defaults.withCredentials = true
 axios.defaults.baseURL = env('VUE_APP_API_URL')
 
 import { normalizar_formula, normalizar_orden } from '@/utils/formulas_produccion'
-import { normalizar_lote } from '@/store/article_lot'
 
 /**
  * Store de "Fórmulas y producción" (extensión `formulas_produccion`).
@@ -268,43 +267,6 @@ export default {
 		anular_orden({ commit }, id) {
 			return con_carga_global(commit, 'Anulando la orden', function() {
 				return axios.post('api/production-runs/' + id + '/cancel')
-			})
-		},
-
-		/**
-		 * Lotes con saldo de un insumo en un depósito, para elegir uno a mano en la vista previa.
-		 *
-		 * @param {Object} contexto Contexto de Vuex.
-		 * @param {Object} payload { article_id, address_id }
-		 * @returns {Promise} Resuelve con [{ id, code, expiration_date, saldo }].
-		 */
-		cargar_lotes_disponibles({ commit }, payload) {
-			return con_carga_global(commit, 'Buscando los lotes del insumo', function() {
-				let params = { article_id: payload.article_id, con_saldo: 1, estado: 'todos', per_page: 100 }
-				if (payload.address_id) {
-					params.address_id = payload.address_id
-				}
-				return axios.get('api/article-lots', { params: params })
-			})
-			.then(function(res) {
-				let lotes = []
-				filas_de(res.data.models).forEach(function(fila) {
-					let lote = normalizar_lote(fila)
-					let saldo = lote.saldo_total
-					/* Con depósito elegido, el saldo que importa es el de ese depósito. */
-					if (payload.address_id) {
-						saldo = 0
-						lote.saldos.forEach(function(saldo_de_deposito) {
-							if (saldo_de_deposito.address_id == payload.address_id) {
-								saldo += saldo_de_deposito.amount
-							}
-						})
-					}
-					if (saldo > 0 && !lote.is_unidentified) {
-						lotes.push({ id: lote.id, code: lote.code, expiration_date: lote.expiration_date, saldo: saldo })
-					}
-				})
-				return lotes
 			})
 		},
 	},
