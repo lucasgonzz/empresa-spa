@@ -102,6 +102,11 @@
 
 			</div>
 
+			<!-- Facturar remitos: una factura electrónica por lo entregado en varios remitos de un cliente. -->
+			<facturar-remitos
+			v-else-if="vista == 'facturar'"
+			@facturado="recargar"></facturar-remitos>
+
 			<pendientes-de-remitir
 			v-else
 			ref="pendientes"
@@ -128,6 +133,7 @@
 import HorizontalNav from '@/common-vue/components/horizontal-nav/Index'
 import RemitoDeMuestra from '@/components/remitos/modal-muestra/Index'
 import RemitosDeLaVenta from '@/components/remitos/modal-venta/Index'
+import FacturarRemitos from '@/components/remitos/facturar/Index'
 import PendientesDeRemitir from '@/components/remitos/listado/PendientesDeRemitir'
 import TablaRemitos from '@/components/remitos/listado/TablaRemitos'
 import { mensaje_de_error } from '@/utils/remitos'
@@ -139,12 +145,13 @@ import { mensaje_de_error } from '@/utils/remitos'
 	  imprimirlos (con o sin precios) o anularlos.
 	- Pendientes de remitir: las ventas por remitos que todavía tienen unidades por entregar; con
 	  «Remitir» se abre el modal de esa venta.
+	- Facturar remitos: una factura electrónica por lo entregado en varios remitos de un cliente.
 
 	El botón «Remito de muestra» (sólo con el permiso `remitos.muestras`) abre el modal de la muestra.
 
-	La vista activa se refleja en la URL (/remitos/emitidos, /remitos/pendientes).
+	La vista activa se refleja en la URL (/remitos/emitidos, /remitos/pendientes, /remitos/facturar).
 */
-const VISTAS_VALIDAS = ['emitidos', 'pendientes']
+const VISTAS_VALIDAS = ['emitidos', 'pendientes', 'facturar']
 
 export default {
 	components: {
@@ -152,6 +159,7 @@ export default {
 		RemitoDeMuestra,
 		RemitosDeLaVenta,
 		PendientesDeRemitir,
+		FacturarRemitos,
 		TablaRemitos,
 	},
 	data() {
@@ -197,6 +205,7 @@ export default {
 			return [
 				{ name: 'Remitos emitidos', route_value: 'emitidos', testid: 'remitos-vista-emitidos' },
 				{ name: 'Pendientes de remitir', route_value: 'pendientes', testid: 'remitos-vista-pendientes' },
+				{ name: 'Facturar remitos', route_value: 'facturar', testid: 'remitos-vista-facturar' },
 			]
 		},
 		/**

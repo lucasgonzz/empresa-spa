@@ -16,6 +16,7 @@
 					<th v-if="mostrar_venta">Venta</th>
 					<th class="remitos-tabla__numero">Total</th>
 					<th>Estado</th>
+					<th>Factura</th>
 					<th>Acciones</th>
 				</tr>
 			</thead>
@@ -41,6 +42,7 @@
 					<td data-label="Estado">
 						<b-badge :variant="remito.annulled_at ? 'secondary' : 'success'">{{ estado(remito) }}</b-badge>
 					</td>
+					<td data-label="Factura" data-testid="remito-factura">{{ factura(remito) }}</td>
 					<td class="remitos-tabla__acciones">
 						<b-button-group size="sm">
 							<b-button
@@ -61,11 +63,14 @@
 								{{ es_muestra(remito) ? 'Imprimir' : 'Sin precios' }}
 							</b-button>
 						</b-button-group>
+						<!-- Un remito facturado no se anula: la factura se corrige con una nota de crédito. -->
 						<b-button
 						v-if="!remito.annulled_at"
 						size="sm"
 						variant="outline-danger"
 						class="m-l-5"
+						:disabled="!!remito.invoice"
+						:title="remito.invoice ? 'Está en una factura: para corregirla hacé una nota de crédito sobre esa factura' : ''"
 						data-testid="remito-anular"
 						@click="confirmar_anulacion(remito)">
 							Anular
@@ -83,6 +88,7 @@ import {
 	destinatario_de_remito,
 	estado_de_remito,
 	mensaje_de_error,
+	texto_de_factura,
 	titulo_de_remito,
 	total_con_precios,
 } from '@/utils/remitos'
@@ -149,6 +155,13 @@ export default {
 		 */
 		estado(remito) {
 			return estado_de_remito(remito)
+		},
+		/**
+		 * @param {Object} remito
+		 * @returns {String} Factura del remito ("N° 25 · CAE …", "Sin CAE" o un guion).
+		 */
+		factura(remito) {
+			return texto_de_factura(remito)
 		},
 		/**
 		 * @param {Object} remito
