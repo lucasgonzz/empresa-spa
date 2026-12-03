@@ -71,7 +71,7 @@ export default {
 		 * @returns {String} '' si no hay sucursales tildadas.
 		 */
 		acompanan_texto() {
-			return this.form.address_ids.length ? 'Las cajas y puntos de venta de las sucursales tildadas pasan a esta unidad con ellas.' : ''
+			return this.form.address_ids.length ? 'Las cajas y puntos de venta de esta sucursal se mueven con ella. Si alguno tiene que quedar en otra unidad, asignalo desde esa unidad después de guardar.' : ''
 		},
 		/**
 		 * @returns {Array} Opciones de sucursales con su unidad actual.
@@ -101,7 +101,7 @@ export default {
 	watch: {
 		/*
 			Al tildar una sucursal, sus cajas y puntos de venta la acompañan (la API los mueve con ella): se tildan solos y
-			se marcan "(acompaña a ...)" para que se vea. Destildarla no los destilda: se sacan a mano si no corresponde.
+			se marcan "acompaña a su sucursal" para que se vea. Si la sucursal cambia de unidad en este guardado, la API los mueve con ella aunque se destilden: lo que deba quedar en otra unidad se asigna desde esa unidad después de guardar.
 		*/
 		'form.address_ids'(nuevos, anteriores) {
 			let self = this
@@ -130,6 +130,21 @@ export default {
 	},
 	methods: {
 		/**
+		 * ¿La API mueve este registro con una sucursal tildada? Es la regla de `acompanantes_de_la_sucursal`.
+		 *
+		 * @param {Object} modelo Caja o punto de venta.
+		 * @returns {Boolean}
+		 */
+		acompana_a_una_sucursal_tildada(modelo) {
+			if (!modelo.address_id || this.form.address_ids.indexOf(modelo.address_id) == -1) {
+				return false
+			}
+			let sucursal = this.$store.state.address.models.filter(function(address) {
+				return address.id == modelo.address_id
+			})[0]
+			return !!sucursal && acompanantes_de_la_sucursal([modelo], sucursal).length == 1
+		},
+		/**
 		 * Arma las opciones de una lista de casillas: nombre y, entre paréntesis, la unidad a la que pertenece hoy.
 		 *
 		 * @param {Array} modelos Registros del store.
@@ -147,8 +162,9 @@ export default {
 				if (actual) {
 					texto += ' (' + actual.name + ')'
 				}
-				// Las que pertenecen a una sucursal tildada se marcan como acompañantes.
-				if (modelo.address_id && self.form.address_ids.indexOf(modelo.address_id) != -1) {
+				// Se marcan como acompañantes sólo las que la API mueve con la sucursal tildada (sin unidad o en la unidad
+				// de la que sale la sucursal); las asignadas a una tercera unidad no se mueven y no llevan el rótulo.
+				if (self.acompana_a_una_sucursal_tildada(modelo)) {
 					texto += ' · acompaña a su sucursal'
 				}
 				opciones.push({ value: modelo.id, text: texto })
