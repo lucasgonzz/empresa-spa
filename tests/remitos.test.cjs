@@ -395,3 +395,26 @@ test('texto_de_factura: "N° 25 · CAE …" con CAE, "Sin CAE" si ARCA no autori
 	assert.equal(r.texto_de_factura({ invoice: null }), '—')
 	assert.equal(r.texto_de_factura({}), '—')
 })
+
+// --- Factura de remitos, ronda 2: la factura quedó creada pero ARCA falló ------------------------------
+
+test('texto_de_error_de_factura: si la factura quedó creada avisa que se reintenta desde Ventas', () => {
+	const creada = r.texto_de_error_de_factura({
+		response: { status: 422, data: { message: 'ARCA no respondió', factura_creada: true } },
+	})
+	assert.equal(creada.creada, true)
+	assert.equal(
+		creada.texto,
+		'La factura quedó creada pero ARCA no la autorizó: reintentala desde Ventas → Ver consolidadas. Motivo: ARCA no respondió'
+	)
+	// Un rechazo común (nada se grabó) sólo muestra el motivo.
+	const comun = r.texto_de_error_de_factura({
+		response: { status: 422, data: { message: 'El remito N° 1 ya está en la factura de remitos N° 5' } },
+	})
+	assert.equal(comun.creada, false)
+	assert.equal(comun.texto, 'El remito N° 1 ya está en la factura de remitos N° 5')
+	// Sin respuesta de la API: texto genérico y no se asume que la factura exista.
+	const sin_respuesta = r.texto_de_error_de_factura({})
+	assert.equal(sin_respuesta.creada, false)
+	assert.ok(sin_respuesta.texto.length > 0)
+})
