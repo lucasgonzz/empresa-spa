@@ -386,6 +386,30 @@ export default {
 						size: 'md',
 						table_width: 200,
 					},
+					/*
+						Lotes y vencimientos (extensión `lotes_vencimientos`): el lote y el vencimiento de lo
+						que entra con esta compra. Solo existen con la extensión (la tabla común oculta la
+						columna si `hasExtencion` da falso), así que sin ella la compra no cambia.
+
+						Sin `value` a propósito: el formulario le pone al pivot lo que diga `value`, y un
+						texto vacío viajaría a la API como lote en blanco (y un '' como fecha de vencimiento).
+						Sin valor, la clave no viaja hasta que la persona escribe algo.
+						Un artículo = un renglón por compra, así que un solo lote por artículo y compra.
+					*/
+					{
+						text: 'Lote',
+						key: 'lot_code',
+						type: 'text',
+						if_has_extencion: 'lotes_vencimientos',
+						table_width: 160,
+					},
+					{
+						text: 'Vence',
+						key: 'lot_expiration_date',
+						type: 'date',
+						if_has_extencion: 'lotes_vencimientos',
+						table_width: 180,
+					},
 					{
 						text: 'Notas',
 						key: 'notes',
