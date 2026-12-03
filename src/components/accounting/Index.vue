@@ -68,6 +68,18 @@
 			v-else-if="vista == 'plan-de-cuentas'"
 			:key="'plan-' + refresco"></chart-of-accounts>
 
+			<vat-books
+			v-else-if="vista == 'iva'"
+			:key="'iva-' + refresco"></vat-books>
+
+			<statements
+			v-else-if="vista == 'estados'"
+			:key="'estados-' + refresco"></statements>
+
+			<fiscal-years
+			v-else-if="vista == 'ejercicios'"
+			:key="'ejercicios-' + refresco"></fiscal-years>
+
 			<pending-events
 			v-else-if="vista == 'pendientes'"
 			:key="'pendientes-' + refresco"></pending-events>
@@ -92,11 +104,14 @@
 	- sumas-y-saldos: balance de sumas y saldos en árbol.
 	- plan-de-cuentas: cuentas y "a qué cuenta va cada operación".
 	- pendientes: documentos que no se pudieron asentar (la solapa sólo aparece si hay).
+	- iva: libros de IVA ventas y compras con TXT para ARCA, y posición de IVA.
+	- estados: estado de resultados y balance.
+	- ejercicios: cierre y reapertura de ejercicios.
 	- cierre: cierre de período.
 
 	Sin la extensión `contabilidad` (o sin el permiso `contabilidad.index`) muestra un aviso y no pide datos.
 */
-const VISTAS_VALIDAS = ['diario', 'mayor', 'sumas-y-saldos', 'plan-de-cuentas', 'pendientes', 'cierre']
+const VISTAS_VALIDAS = ['diario', 'mayor', 'sumas-y-saldos', 'plan-de-cuentas', 'iva', 'estados', 'ejercicios', 'pendientes', 'cierre']
 
 export default {
 	components: {
@@ -105,6 +120,9 @@ export default {
 		Ledger: () => import('@/components/accounting/ledger/Index'),
 		TrialBalance: () => import('@/components/accounting/trial-balance/Index'),
 		ChartOfAccounts: () => import('@/components/accounting/chart-of-accounts/Index'),
+		VatBooks: () => import('@/components/accounting/vat-books/Index'),
+		Statements: () => import('@/components/accounting/statements/Index'),
+		FiscalYears: () => import('@/components/accounting/fiscal-years/Index'),
 		PendingEvents: () => import('@/components/accounting/pending-events/Index'),
 		PeriodLock: () => import('@/components/accounting/period-lock/Index'),
 		ManualEntry: () => import('@/components/accounting/manual-entry/Index'),
@@ -164,6 +182,9 @@ export default {
 				{ name: 'Mayor', route_value: 'mayor', testid: 'contabilidad-vista-mayor' },
 				{ name: 'Sumas y saldos', route_value: 'sumas-y-saldos', testid: 'contabilidad-vista-sumas' },
 				{ name: 'Plan de cuentas', route_value: 'plan-de-cuentas', testid: 'contabilidad-vista-plan' },
+				{ name: 'IVA', route_value: 'iva', testid: 'contabilidad-vista-iva' },
+				{ name: 'Estados contables', route_value: 'estados', testid: 'contabilidad-vista-estados' },
+				{ name: 'Ejercicios', route_value: 'ejercicios', testid: 'contabilidad-vista-ejercicios' },
 			]
 			if (this.hay_pendientes || this.vista == 'pendientes') {
 				items.push({ name: 'Pendientes', route_value: 'pendientes', testid: 'contabilidad-vista-pendientes', alert: this.cantidad_pendientes || null })
