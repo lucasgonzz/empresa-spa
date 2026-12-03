@@ -10,7 +10,7 @@ const tarjeta = cargar(carpeta + 'Index.vue').default
 const propiedades = cargar('mixins/listado/payment_method_discounts_addresses_columns.js').default.computed
 
 function abrir_tarjeta({ espejo = false, proveedor = { id: 40, percentage_gain: '70.00' }, pivot = {}, soporte = true,
-	legacy = 0, margen_propio = null, nueva = false, lista_proveedor = null } = {}) {
+	legacy = 0, margen_propio = null, precio = null, nueva = false, lista_proveedor = null } = {}) {
 	const lista = {
 		id: espejo ? 7 : 8,
 		es_precio_final: Number(espejo),
@@ -24,6 +24,7 @@ function abrir_tarjeta({ espejo = false, proveedor = { id: 40, percentage_gain: 
 		provider: proveedor,
 		provider_price_list: lista_proveedor,
 		percentage_gain: margen_propio,
+		price: precio,
 		apply_provider_percentage_gain: legacy,
 		price_types: nueva ? [otra] : [fila, otra],
 	}
@@ -69,6 +70,18 @@ test('Precio final hereda el margen del proveedor histórico sin completar el pi
 	assert.equal(vista.conserva_margen_propio_legacy, false)
 	assert.equal(articulo.percentage_gain, 10)
 	assert.equal(articulo.apply_provider_percentage_gain, '1')
+})
+
+test('al reabrir Precio final, el precio manual prima aunque conserve el margen propio y el del proveedor', () => {
+	const { vista, articulo, fila } = abrir_tarjeta({
+		espejo: true, legacy: 1, margen_propio: 10, precio: 1234, pivot: { use_provider_margin: true },
+	})
+	assert.equal(vista.precio_final_manual, true)
+	vista.cambiar_modo_precio_final(false)
+	assert.equal(vista.precio_final_manual, false)
+	assert.equal(articulo.price, null)
+	assert.equal(articulo.percentage_gain, 10)
+	assert.equal(fila.pivot.use_provider_margin, true)
 })
 
 test('la lista asignada del proveedor tiene prioridad, incluido cero, y un proveedor ajeno no influye', () => {
