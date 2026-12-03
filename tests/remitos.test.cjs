@@ -309,3 +309,129 @@ test('descripcion_de_trazabilidad_de_remito: remito, muestra y anulación', () =
 	assert.equal(r.es_trazabilidad_de_remito({ tipo: 'remito' }), true)
 	assert.equal(r.es_trazabilidad_de_remito({ tipo: 'venta' }), false)
 })
+
+// --- Factura de remitos (misión remitos-factura-agrupada, a3b, CA16) ----------------------------
+// Contrato con empresa-api: tests/Feature/Remitos/FacturaDeRemitosEscenarios.php
+// (`GET delivery-notes/invoiceable`, `POST delivery-notes/invoice`).
+
+test('agrupar_facturables_por_cliente: un renglón por cliente con sus remitos, importes numéricos y total', () => {
+	const clientes = r.agrupar_facturables_por_cliente({
+		models: [
+			{
+				client_id: 7, client_name: 'Heladería Sur',
+				delivery_notes: [
+					{ id: 1, num: 1, sale_id: 10, sale_num: 10, total: '600.00', created_at: '2027-01-01 10:00:00' },
+					{ id: 3, num: 3, sale_id: 11, sale_num: 11, total: '1000.00', created_at: '2027-01-02 10:00:00' },
+				],
+			},
+			{
+				client_id: 4, client_name: 'Almacén Norte',
+				delivery_notes: [{ id: 2, num: 2, sale_id: 12, sale_num: 12, total: 250.5, created_at: '2027-01-01 11:00:00' }],
+			},
+		],
+	})
+	assert.equal(clientes.length, 2)
+	// Ordenados por nombre de cliente.
+	assert.deepEqual(clientes.map((c) => c.client_name), ['Almacén Norte', 'Heladería Sur'])
+	const sur = clientes[1]
+	assert.equal(sur.client_id, 7)
+	assert.equal(sur.delivery_notes.length, 2)
+	assert.equal(sur.delivery_notes[0].total, 600)
+	assert.equal(sur.delivery_notes[1].total, 1000)
+	assert.equal(sur.total, 1600)
+	assert.equal(clientes[0].total, 250.5)
+	// Sin datos o sin remitos: lista vacía.
+	assert.deepEqual(r.agrupar_facturables_por_cliente({}), [])
+	assert.deepEqual(r.agrupar_facturables_por_cliente({ models: [{ client_id: 9, client_name: 'X', delivery_notes: [] }] }), [])
+})
+
+test('total_de_seleccion: suma sólo los remitos tildados (600 + 1.000 = 1.600) sin errores de coma flotante', () => {
+	const remitos = [
+		{ id: 1, total: 600 },
+		{ id: 2, total: 250.5 },
+		{ id: 3, total: '1000.00' },
+	]
+	assert.equal(r.total_de_seleccion(remitos, [1, 3]), 1600)
+	assert.equal(r.total_de_seleccion(remitos, [2]), 250.5)
+	assert.equal(r.total_de_seleccion(remitos, []), 0)
+	assert.equal(r.total_de_seleccion(remitos, [99]), 0)
+	assert.equal(r.total_de_seleccion([{ id: 1, total: 0.1 }, { id: 2, total: 0.2 }], [1, 2]), 0.3)
+})
+
+test('armar_payload_factura: ids únicos y numéricos, datos fiscales y sólo los opcionales que se completaron', () => {
+	const payload = r.armar_payload_factura({
+		client_id: '7',
+		delivery_note_ids: ['3', 1, 3],
+		afip_information_id: '2',
+		afip_tipo_comprobante_id: 1,
+		afip_fecha_emision: '2027-01-05',
+		forma_de_pago: '',
+	})
+	assert.deepEqual(payload, {
+		client_id: 7,
+		delivery_note_ids: [1, 3],
+		afip_information_id: 2,
+		afip_tipo_comprobante_id: 1,
+		afip_fecha_emision: '2027-01-05',
+	})
+	// La forma de pago sólo viaja si se eligió una.
+	const con_forma = r.armar_payload_factura({
+		client_id: 7, delivery_note_ids: [1], afip_information_id: 2, afip_tipo_comprobante_id: 1, afip_fecha_emision: '', forma_de_pago: 'Contado',
+	})
+	assert.equal(con_forma.forma_de_pago, 'Contado')
+	assert.equal('afip_fecha_emision' in con_forma, false)
+})
+
+test('texto_de_factura: "N° 25 · CAE …" con CAE, "Sin CAE" si ARCA no autorizó y "—" si no está facturado', () => {
+	assert.equal(
+		r.texto_de_factura({ invoice: { id: 50, num: 25, afip_tickets: [{ resultado: 'A', cae: '71234567890123' }] } }),
+		'N° 25 · CAE 71234567890123'
+	)
+	assert.equal(
+		r.texto_de_factura({ invoice: { id: 50, num: 25, afip_tickets: [{ resultado: 'R', cae: null }] } }),
+		'Sin CAE'
+	)
+	assert.equal(r.texto_de_factura({ invoice: { id: 50, num: 25, afip_tickets: [] } }), 'Sin CAE')
+	assert.equal(r.texto_de_factura({ invoice: null }), '—')
+	assert.equal(r.texto_de_factura({}), '—')
+})
+
+// --- Factura de remitos, ronda 2: la factura quedó creada pero ARCA falló ------------------------------
+
+test('texto_de_error_de_factura: si la factura quedó creada avisa que se reintenta desde Ventas', () => {
+	const creada = r.texto_de_error_de_factura({
+		response: { status: 422, data: { message: 'ARCA no respondió', factura_creada: true } },
+	})
+	assert.equal(creada.creada, true)
+	assert.equal(
+		creada.texto,
+		'La factura quedó creada pero ARCA no la autorizó: reintentala desde Ventas → Ver consolidadas. Motivo: ARCA no respondió'
+	)
+	// Un rechazo común (nada se grabó) sólo muestra el motivo.
+	const comun = r.texto_de_error_de_factura({
+		response: { status: 422, data: { message: 'El remito N° 1 ya está en la factura de remitos N° 5' } },
+	})
+	assert.equal(comun.creada, false)
+	assert.equal(comun.texto, 'El remito N° 1 ya está en la factura de remitos N° 5')
+	// Sin respuesta de la API: texto genérico y no se asume que la factura exista.
+	const sin_respuesta = r.texto_de_error_de_factura({})
+	assert.equal(sin_respuesta.creada, false)
+	assert.ok(sin_respuesta.texto.length > 0)
+})
+
+// --- Factura de remitos: sin FCE por ahora ---------------------------------------------------------------
+
+test('tipos_de_comprobante_sin_fce: el selector de la factura de remitos no ofrece FCE (201, 206, 211)', () => {
+	const tipos = [
+		{ id: 1, codigo: '1', name: 'Factura A' },
+		{ id: 2, codigo: 6, name: 'Factura B' },
+		{ id: 3, codigo: '201', name: 'Factura de Crédito Electrónica MiPyME A' },
+		{ id: 4, codigo: 206, name: 'Factura de Crédito Electrónica MiPyME B' },
+		{ id: 5, codigo: '211', name: 'Factura de Crédito Electrónica MiPyME C' },
+		{ id: 6, codigo: 11, name: 'Factura C' },
+	]
+	assert.deepEqual(r.tipos_de_comprobante_sin_fce(tipos).map((t) => t.id), [1, 2, 6])
+	assert.deepEqual(r.tipos_de_comprobante_sin_fce(undefined), [])
+	assert.equal(r.es_tipo_fce({ codigo: '201' }), true)
+	assert.equal(r.es_tipo_fce({ codigo: 1 }), false)
+})
