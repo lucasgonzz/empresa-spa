@@ -101,6 +101,28 @@
 					<btn-nota-credito
 					:model="extras.model"></btn-nota-credito>
 				</div>
+
+				<!--
+					Mision aviso-precio-compras: resumen debajo de la tabla de articulos de la compra (cuantos
+					cambian de costo mas que el umbral). Solo con la extension; usa el mismo punto aditivo de
+					arriba, sin tocar common-vue.
+				-->
+				<aviso-precios
+				v-if="extras.prop.key == 'articles' && hasExtencion('aviso_precio_compras')"
+				:avisos="avisos_de_la_compra"
+				:articulos="articulos_de_la_compra"
+				:umbral="umbral_del_aviso"
+				:update_prices="update_prices_de_la_compra"></aviso-precios>
+			</template>
+
+			<!--
+				Mision aviso-precio-compras: costo anterior y variacion de cada renglon, en la celda de opciones
+				de la derecha de la tabla de articulos (`#belongs`, tambien sin tocar common-vue).
+			-->
+			<template #belongs="belongs_props">
+				<renglon-aviso
+				v-if="hasExtencion('aviso_precio_compras')"
+				:aviso="aviso_del_articulo(belongs_props.model.id)"></renglon-aviso>
 			</template>
 
 			<template #total="props">
@@ -175,6 +197,7 @@
 <script>
 import moment from 'moment'
 import models_to_show from '@/mixins/provider_order/models_to_show'
+import { filas_de_compra, armar_pedido } from '@/components/provider/components/orders/aviso-precios/pedido_de_avisos'
 export default {
 	mixins: [models_to_show],
 	components: {
@@ -206,8 +229,71 @@ export default {
 		// Mision `compras-factura-manual-alicuotas` (17/9/2026): las alicuotas de IVA de una
 		// factura de compra (ver el comentario del slot en el template)
 		AlicuotasIva: () => import('@/components/provider/components/orders/afip-ticket/AlicuotasIva'),
+		// Mision aviso-precio-compras: resumen y aviso por renglon (carpeta aviso-precios)
+		AvisoPrecios: () => import('@/components/provider/components/orders/aviso-precios/Index'),
+		RenglonAviso: () => import('@/components/provider/components/orders/aviso-precios/RenglonAviso'),
 	},
 	computed: {
+		/**
+		 * Mision aviso-precio-compras: cuerpo del pedido de avisos para la compra que se esta cargando.
+		 * Es null (no se pide nada) sin la extension, sin proveedor o sin renglones con articulo y costo.
+		 *
+		 * @returns {Object|null}
+		 */
+		pedido_de_avisos() {
+			let compra = this.$store.state.provider_order.model
+
+			if (!compra) {
+				return null
+			}
+
+			return armar_pedido(compra, filas_de_compra(compra.articles), this.hasExtencion('aviso_precio_compras'))
+		},
+		/**
+		 * Avisos devueltos por el servidor, como lista (para el resumen).
+		 *
+		 * @returns {Array}
+		 */
+		avisos_de_la_compra() {
+			let por_articulo = this.$store.state.aviso_precios_compra.por_articulo
+			let avisos = []
+
+			Object.keys(por_articulo).forEach(article_id => {
+				avisos.push(por_articulo[article_id])
+			})
+
+			return avisos
+		},
+		/**
+		 * Articulos de la compra en edicion (para ponerle nombre a cada aviso del resumen).
+		 *
+		 * @returns {Array}
+		 */
+		articulos_de_la_compra() {
+			let compra = this.$store.state.provider_order.model
+
+			return compra && compra.articles ? compra.articles : []
+		},
+		/**
+		 * Umbral que contesto el servidor (10 mientras no haya respuesta).
+		 *
+		 * @returns {Number}
+		 */
+		umbral_del_aviso() {
+			let umbral = Number(this.$store.state.aviso_precios_compra.umbral)
+
+			return umbral > 0 ? umbral : 10
+		},
+		/**
+		 * Si la compra en edicion actualiza precios.
+		 *
+		 * @returns {Number}
+		 */
+		update_prices_de_la_compra() {
+			let compra = this.$store.state.provider_order.model
+
+			return compra && Number(compra.update_prices) ? 1 : 0
+		},
 		/**
 		 * El select de facturacion (Con y sin factura / Solo CON / Solo SIN) esta filtrando.
 		 *
@@ -282,7 +368,31 @@ export default {
 			return moment().format('YYYY-MM-DD')
 		},
 	},
+	watch: {
+		/*
+		 * Mision aviso-precio-compras: cada vez que cambia lo que se compara (articulo, costo, moneda del
+		 * costo, proveedor, IVA incluido o moneda) se pide el aviso al store, que espera 600 ms y junta los
+		 * pedidos seguidos. Sin la extension `pedido_de_avisos` es null y no se pide nada.
+		 */
+		pedido_de_avisos: {
+			handler(pedido) {
+				if (pedido) {
+					this.$store.dispatch('aviso_precios_compra/pedir', pedido)
+				}
+			},
+			deep: true,
+		},
+	},
 	methods: {
+		/**
+		 * Aviso de precio de un articulo de la compra (null si el servidor todavia no contesto).
+		 *
+		 * @param {Number} article_id
+		 * @returns {Object|null}
+		 */
+		aviso_del_articulo(article_id) {
+			return this.$store.state.aviso_precios_compra.por_articulo[article_id] || null
+		},
 		/**
 		 * Guarda en la compra en edicion la fecha que el usuario eligio a mano.
 		 *
