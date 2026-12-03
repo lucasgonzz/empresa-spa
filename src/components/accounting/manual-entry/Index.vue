@@ -36,6 +36,7 @@
 		<entry-lines
 		:lineas="lineas"
 		:opciones_cuentas="opciones_cuentas"
+		:opciones_centros="opciones_centros"
 		@cambiar-renglon="cambiar_renglon"
 		@agregar="agregar_renglon"
 		@quitar="quitar_renglon"></entry-lines>
@@ -148,6 +149,33 @@ export default {
 	computed: {
 		titulo() {
 			return this.asiento ? 'Editar asiento manual N° ' + this.asiento.num : 'Nuevo asiento manual'
+		},
+		/**
+		 * Opciones del select de centros de costo del renglón: vacío sin la extensión `centros_de_costo` (no hay
+		 * columna Centro). Incluye los centros que ya usa el asiento que se edita, aunque hoy estén desactivados.
+		 *
+		 * @returns {Array}
+		 */
+		opciones_centros() {
+			if (!this.hasExtencion('centros_de_costo')) {
+				return []
+			}
+			let usados = {}
+			if (this.asiento) {
+				this.asiento.lines.forEach(function(linea) {
+					if (linea.cost_center_id) {
+						usados[linea.cost_center_id] = true
+					}
+				})
+			}
+			let opciones = [{ value: null, text: 'Sin centro' }]
+			this.$store.state.cost_center.centros.forEach(function(centro) {
+				let activo = Number(centro.is_active) == 1
+				if (activo || usados[centro.id]) {
+					opciones.push({ value: centro.id, text: centro.code + ' · ' + centro.name + (activo ? '' : ' (desactivado)') })
+				}
+			})
+			return opciones
 		},
 		/**
 		 * Opciones del select de cuentas: las imputables activas, más las que ya usa el asiento que se
@@ -272,7 +300,7 @@ export default {
 		 * @returns {Object}
 		 */
 		renglon_vacio() {
-			return { clave: proxima_clave++, accounting_account_id: null, debit: '', credit: '' }
+			return { clave: proxima_clave++, accounting_account_id: null, cost_center_id: null, debit: '', credit: '' }
 		},
 		/**
 		 * Se abre el modal: carga el asiento a editar o deja el formulario en blanco con dos renglones.
@@ -281,6 +309,10 @@ export default {
 		 */
 		preparar_formulario() {
 			let self = this
+			// Centros de costo para la columna Centro (sólo con la extensión).
+			if (this.hasExtencion('centros_de_costo')) {
+				this.$store.dispatch('cost_center/cargar')
+			}
 			this.error_de_la_api = ''
 			this.guardando = false
 			if (this.asiento) {
@@ -290,6 +322,7 @@ export default {
 				this.asiento.lines.forEach(function(linea) {
 					let renglon = self.renglon_vacio()
 					renglon.accounting_account_id = linea.accounting_account_id
+					renglon.cost_center_id = linea.cost_center_id ? linea.cost_center_id : null
 					renglon.debit = linea.debit > 0 ? linea.debit : ''
 					renglon.credit = linea.credit > 0 ? linea.credit : ''
 					self.lineas.push(renglon)
@@ -378,11 +411,16 @@ export default {
 			let self = this
 			let renglones = []
 			this.lineas_con_datos.forEach(function(linea) {
-				renglones.push({
+				let renglon = {
 					accounting_account_id: linea.accounting_account_id,
 					debit: a_numero(linea.debit),
 					credit: a_numero(linea.credit),
-				})
+				}
+				// El centro viaja sólo si se eligió uno (sin la extensión la clave no existe).
+				if (linea.cost_center_id) {
+					renglon.cost_center_id = linea.cost_center_id
+				}
+				renglones.push(renglon)
 			})
 			this.guardando = true
 			this.error_de_la_api = ''
