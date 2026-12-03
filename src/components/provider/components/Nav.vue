@@ -25,6 +25,10 @@ export default {
 			if (this.can('provider_order.index') || this.can('provider_order.create')) {
 				items.push({name: 'compras', call_models: 'provider_order', data_tour: 'compras.solapa_compras'})
 			} 
+			// Importaciones (misión importaciones-despachos): solo con la extensión y el permiso de lectura.
+			if (this.hasExtencion('importaciones') && this.can('importaciones.index')) {
+				items.push({name: 'importaciones'})
+			}
 			return items
 		}
 	},
