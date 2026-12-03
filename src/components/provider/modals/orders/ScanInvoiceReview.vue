@@ -5,6 +5,7 @@
 	title="Revisar el escaneo"
 	hide-footer
 	no-close-on-backdrop
+	@hidden="limpiar_avisos_del_escaneo"
 	@show="construir">
 		<div
 		class="scan-review"
@@ -1312,7 +1313,9 @@ export default {
 		pedido_de_avisos: {
 			handler(pedido) {
 				if (pedido) {
-					this.$store.dispatch('aviso_precios_compra/pedir', pedido)
+					this.$store.dispatch('aviso_precios_compra/pedir_escaneo', pedido)
+				} else {
+					this.$store.dispatch('aviso_precios_compra/limpiar_escaneo')
 				}
 			},
 			deep: true,
@@ -1363,7 +1366,13 @@ export default {
 		 * @returns {Object|null}
 		 */
 		aviso_de(articulo) {
-			return this.$store.state.aviso_precios_compra.por_articulo[articulo.article_id] || null
+			return this.$store.state.aviso_precios_compra.escaneo.por_articulo[articulo.article_id] || null
+		},
+		/**
+		 * Vacía los avisos de esta revisión (al ocultarse el modal, confirme o cancele): no quedan en la compra.
+		 */
+		limpiar_avisos_del_escaneo() {
+			this.$store.dispatch('aviso_precios_compra/limpiar_escaneo')
 		},
 		/**
 		 * Estado del interruptor "Actualizar costo": mientras la persona no lo toca sigue a la compra (tildado).

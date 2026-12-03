@@ -20,7 +20,7 @@ function hay_costo(costo) {
  * Filas del pedido a partir de los artículos de la compra.
  *
  * @param {Array} articulos Artículos del formulario: [{id, pivot: {cost, cost_in_dollars}}].
- * @returns {Array} [{article_id, cost, cost_in_dollars}] sólo de los renglones con artículo y costo cargado.
+ * @returns {Array} [{article_id, cost, cost_in_dollars, iva_id?}] sólo de los renglones con artículo y costo cargado.
  */
 export function filas_de_compra(articulos) {
 	const filas = []
@@ -32,11 +32,18 @@ export function filas_de_compra(articulos) {
 			return
 		}
 
-		filas.push({
+		const fila = {
 			article_id: articulo.id,
 			cost: pivote.cost,
 			cost_in_dollars: Number(pivote.cost_in_dollars) ? 1 : 0,
-		})
+		}
+
+		// El IVA del renglón (el que usa la compra al guardar) manda sobre el del catálogo: sólo si lo tiene.
+		if (pivote.iva_id) {
+			fila.iva_id = pivote.iva_id
+		}
+
+		filas.push(fila)
 	})
 
 	return filas
@@ -56,11 +63,18 @@ export function filas_de_escaneo(articulos) {
 			return
 		}
 
-		filas.push({
+		const fila = {
 			article_id: articulo.article_id,
 			cost: articulo.costo_unitario,
 			cost_in_dollars: 0,
-		})
+		}
+
+		// Alícuota de la factura para este renglón (null = la del catálogo): sólo si la tiene.
+		if (articulo.iva_id) {
+			fila.iva_id = articulo.iva_id
+		}
+
+		filas.push(fila)
 	})
 
 	return filas

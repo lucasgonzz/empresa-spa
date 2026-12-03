@@ -256,10 +256,18 @@ export default {
 		 */
 		avisos_de_la_compra() {
 			let por_articulo = this.$store.state.aviso_precios_compra.por_articulo
+			let presentes = {}
 			let avisos = []
 
+			// Sólo los artículos que están en la compra: lo que quedó en el store de otra compra no se lista.
+			this.articulos_de_la_compra.forEach(articulo => {
+				presentes[articulo.id] = true
+			})
+
 			Object.keys(por_articulo).forEach(article_id => {
-				avisos.push(por_articulo[article_id])
+				if (presentes[article_id]) {
+					avisos.push(por_articulo[article_id])
+				}
 			})
 
 			return avisos
@@ -370,14 +378,25 @@ export default {
 	},
 	watch: {
 		/*
+		 * Mision aviso-precio-compras: al abrir otra compra (nueva o existente) se vacian los avisos y se cancela el
+		 * temporizador que quedaba, para que nada de la compra anterior se aplique a esta. Va ANTES del watcher del
+		 * pedido para que, si los dos disparan juntos, primero se limpie y despues se pida.
+		 */
+		'$store.state.provider_order.model'() {
+			this.$store.dispatch('aviso_precios_compra/limpiar_compra')
+		},
+		/*
 		 * Mision aviso-precio-compras: cada vez que cambia lo que se compara (articulo, costo, moneda del
 		 * costo, proveedor, IVA incluido o moneda) se pide el aviso al store, que espera 600 ms y junta los
-		 * pedidos seguidos. Sin la extension `pedido_de_avisos` es null y no se pide nada.
+		 * pedidos seguidos. Sin la extension `pedido_de_avisos` es null: no se pide nada y se limpia.
 		 */
 		pedido_de_avisos: {
 			handler(pedido) {
 				if (pedido) {
 					this.$store.dispatch('aviso_precios_compra/pedir', pedido)
+				} else {
+					// Sin proveedor o sin renglones con costo no hay nada que avisar: se borra lo anterior.
+					this.$store.dispatch('aviso_precios_compra/limpiar_compra')
 				}
 			},
 			deep: true,
