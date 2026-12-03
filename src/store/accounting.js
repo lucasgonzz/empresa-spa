@@ -76,6 +76,12 @@ const NOMBRES_DE_ROLES = {
 	depreciation_expense: 'Amortizaciones del ejercicio (gasto)',
 	fixed_asset_disposal_result: 'Resultado por venta o baja de bienes de uso',
 	fixed_asset_sale_receivable: 'Lo que deben por la venta de bienes de uso',
+	// Importaciones: despachos con costo puesto (misión importaciones-despachos, d3).
+	goods_in_transit: 'Mercadería en tránsito (importaciones)',
+	import_vat: 'IVA de importación (crédito fiscal)',
+	import_vat_perceptions: 'Percepciones de IVA en aduana',
+	income_tax_perceptions: 'Percepciones de Ganancias que nos hicieron',
+	import_iibb_perceptions: 'Percepciones de Ingresos Brutos en aduana',
 }
 
 /** Nombre en castellano del documento de origen de un asiento o de un pendiente (tabla de origen). */
@@ -94,6 +100,9 @@ const NOMBRES_DE_ORIGENES = {
 	// Bienes de uso: la corrida mensual (o anual) de amortización y la baja o venta de un bien.
 	fixed_asset_depreciation_runs: 'Amortización de bienes de uso',
 	fixed_assets: 'Baja de bien de uso',
+	// Importaciones: el registro de los gastos del despacho y su liquidación (el ingreso al stock).
+	import_dispatches: 'Gastos del despacho de importación',
+	import_dispatch_settlements: 'Liquidación de despacho de importación',
 }
 
 /** Nombre en castellano del estado de un asiento (`status` en la base: active | reversed | reversal). */
