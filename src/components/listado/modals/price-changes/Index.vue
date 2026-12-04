@@ -336,6 +336,7 @@ export default {
 				activar_listas: 'Activación de listas',
 				desactivar_listas: 'Desactivación de listas',
 				formula: 'Costo de la fórmula',
+				importacion_despacho: 'Despacho de importación',
 			}
 			return nombres[origen] || origen || 'Sin registro de origen'
 		},
