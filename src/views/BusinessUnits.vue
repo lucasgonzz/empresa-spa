@@ -29,12 +29,12 @@ export default {
 	},
 	computed: {
 		/**
-		 * ¿El comercio tiene la extensión y el usuario el permiso de ver las unidades de negocio?
+		 * ¿El comercio tiene la extensión y el usuario el permiso de ver las unidades de negocio o las transferencias?
 		 *
 		 * @returns {Boolean}
 		 */
 		tiene_acceso() {
-			return !!this.hasExtencion('multiempresa') && !!this.can('unidades_negocio.index')
+			return !!this.hasExtencion('multiempresa') && (!!this.can('unidades_negocio.index') || !!this.can('unidades_transferencias.index'))
 		},
 	},
 }
