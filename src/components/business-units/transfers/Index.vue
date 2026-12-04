@@ -18,8 +18,8 @@
 			</b-button-group>
 
 			<div v-if="estado == 'cerradas'" class="tr__fechas">
-				<b-form-input v-model="desde" type="date" size="sm" @change="cargar"></b-form-input>
-				<b-form-input v-model="hasta" type="date" size="sm" @change="cargar"></b-form-input>
+				<b-form-input v-model="desde" type="date" size="sm" class="tr__fecha" data-testid="transferencias-desde" @change="cargar"></b-form-input>
+				<b-form-input v-model="hasta" type="date" size="sm" class="tr__fecha" data-testid="transferencias-hasta" @change="cargar"></b-form-input>
 			</div>
 
 			<b-button
@@ -90,9 +90,9 @@ export default {
 		return {
 			/* 'abiertas' o 'cerradas'. */
 			estado: 'abiertas',
-			/* Rango de las cerradas ('' = los últimos 30 días). */
-			desde: '',
-			hasta: '',
+			/* Rango de las cerradas, cargado con el mismo que usa la API por defecto: los últimos 30 días. */
+			desde: this.fecha_iso(-30),
+			hasta: this.fecha_iso(0),
 			/* Transferencia sobre la que se abrió un modal. */
 			elegida: null,
 			/* Si se ve el detalle de «En camino». */
@@ -140,6 +140,19 @@ export default {
 		}
 	},
 	methods: {
+		/**
+		 * Fecha de hoy más (o menos) unos días, como la espera un input date.
+		 *
+		 * @param {Number} dias Desplazamiento respecto de hoy (negativo = hacia atrás).
+		 * @returns {String} AAAA-MM-DD en hora local.
+		 */
+		fecha_iso(dias) {
+			let fecha = new Date()
+			fecha.setDate(fecha.getDate() + dias)
+			let mes = ('0' + (fecha.getMonth() + 1)).slice(-2)
+			let dia = ('0' + fecha.getDate()).slice(-2)
+			return fecha.getFullYear() + '-' + mes + '-' + dia
+		},
 		/**
 		 * @param {Number|String} valor
 		 * @returns {String} Cantidad con coma decimal.
@@ -257,7 +270,15 @@ export default {
 
 	&__fechas
 		display: flex
+		flex-wrap: wrap
 		gap: 6px
+		min-width: 0
+		max-width: 100%
+
+	&__fecha
+		flex: 1 1 140px
+		min-width: 0
+		max-width: 100%
 
 	&__nueva
 		margin-left: auto
@@ -275,4 +296,8 @@ export default {
 		margin: 6px 0 0
 		padding-left: 18px
 		font-size: 13px
+
+@media (max-width: 575px)
+	.tr__fechas
+		width: 100%
 </style>
