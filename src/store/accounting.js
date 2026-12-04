@@ -1292,7 +1292,8 @@ export default {
 		 * Pide el estado de resultados de un rango (con el mismo rango del año anterior si se pide comparativo).
 		 *
 		 * @param {Object} contexto Contexto de Vuex.
-		 * @param {Object} pedido { desde, hasta, comparar: Boolean, centro: null|0|id (filtro de centro de costo) }
+		 * @param {Object} pedido { desde, hasta, comparar: Boolean, centro: null|0|id (filtro de centro de costo),
+		 *                          unidad: null|0|id (filtro de unidad de negocio, cuentas por unidad) }
 		 * @returns {Promise} Cuerpo del estado, o null si falló.
 		 */
 		cargar_estado_de_resultados({ commit }, pedido) {
@@ -1300,6 +1301,10 @@ export default {
 			// Filtro por centro de costo: sólo viaja si el usuario eligió uno (0 = renglones sin centro).
 			if (pedido.centro !== null && pedido.centro !== undefined) {
 				parametros.cost_center_id = pedido.centro
+			}
+			// Filtro por unidad de negocio: sólo viaja si se eligió una (0 = asientos sin unidad).
+			if (pedido.unidad !== null && pedido.unidad !== undefined) {
+				parametros.business_unit_id = pedido.unidad
 			}
 			return leer_con_carga(commit, 'Armando el estado de resultados', 'estado-de-resultados', parametros)
 		},

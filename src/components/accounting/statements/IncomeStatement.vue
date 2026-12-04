@@ -16,6 +16,18 @@
 			@change="al_cambiar_comparativo"></b-form-select>
 		</b-form-group>
 
+		<!-- Filtro por unidad de negocio (cuentas por unidad, c3; sólo con la extensión `multiempresa`). -->
+		<b-form-group
+		v-if="opciones_unidades.length"
+		class="contab-resultados__centro"
+		label="Unidad">
+			<b-form-select
+			v-model="unidad"
+			:options="opciones_unidades"
+			data-testid="contabilidad-resultados-unidad"
+			@change="al_cambiar_comparativo"></b-form-select>
+		</b-form-group>
+
 		<b-form-checkbox
 		v-model="comparar"
 		class="contab-resultados__comparar"
@@ -104,9 +116,26 @@ export default {
 			comparar: false,
 			/* Filtro de centro de costo: null = todos, 0 = sin centro, id = ese centro. */
 			centro: null,
+			/* Filtro de unidad de negocio: null = todas, 0 = sin unidad, id = esa unidad (cuentas por unidad, c3). */
+			unidad: null,
 		}
 	},
 	computed: {
+		/**
+		 * Opciones del filtro de unidad: vacío sin la extensión `multiempresa` (el filtro no se dibuja).
+		 *
+		 * @returns {Array}
+		 */
+		opciones_unidades() {
+			if (!this.hasExtencion('multiempresa')) {
+				return []
+			}
+			let opciones = [{ value: null, text: 'Todas las unidades' }, { value: 0, text: 'Sin unidad' }]
+			;(this.$store.state.business_unit.opciones || []).forEach(function(unidad) {
+				opciones.push({ value: unidad.id, text: unidad.name })
+			})
+			return opciones
+		},
 		/**
 		 * Opciones del filtro de centro: vacío sin la extensión `centros_de_costo` (el filtro no se dibuja).
 		 *
@@ -147,6 +176,9 @@ export default {
 		if (this.hasExtencion('centros_de_costo')) {
 			this.$store.dispatch('cost_center/cargar')
 		}
+		if (this.hasExtencion('multiempresa')) {
+			this.$store.dispatch('business_unit/cargar_opciones')
+		}
 		this.cargar()
 	},
 	methods: {
@@ -158,7 +190,7 @@ export default {
 		cargar() {
 			let self = this
 			let rango = this.$store.state.accounting
-			this.$store.dispatch('accounting/cargar_estado_de_resultados', { desde: rango.desde, hasta: rango.hasta, comparar: this.comparar, centro: this.centro })
+			this.$store.dispatch('accounting/cargar_estado_de_resultados', { desde: rango.desde, hasta: rango.hasta, comparar: this.comparar, centro: this.centro, unidad: this.unidad })
 			.then(function(datos) {
 				self.datos = datos
 				self.cargado = true

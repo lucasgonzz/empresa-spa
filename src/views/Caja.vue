@@ -66,6 +66,7 @@
 </template>
 <script>
 import { ve_en_tesoreria } from '@/utils/visibilidad_de_caja'
+import { cajas_de_tesoreria } from '@/utils/cuentas_por_unidad'
 
 export default {
 	components: {
@@ -88,7 +89,22 @@ export default {
 		cajas() {
 			return this.$store.state.caja.models 
 		},
+		/**
+		 * Cajas que muestra la tabla: las que el usuario puede ver en Tesorería y, con la extensión `multiempresa`, sólo las de
+		 * la unidad elegida arriba (cuentas por unidad, c3). Sin la extensión la unidad es null y la lista queda igual que antes.
+		 *
+		 * @returns {Array}
+		 */
 		models_to_show() {
+
+			return cajas_de_tesoreria(this.cajas_visibles, this.$store.state.business_unit.unidad_tesoreria)
+		},
+		/**
+		 * Cajas que el usuario puede ver en Tesorería (sin el filtro por unidad).
+		 *
+		 * @returns {Array}
+		 */
+		cajas_visibles() {
 
 			if (this.is_admin) {
 
