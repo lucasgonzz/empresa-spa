@@ -155,7 +155,7 @@ title="Pago">
 import PaymentMethods from '@/components/common/current-acounts/pago/PaymentMethods'
 import BtnLoader from '@/common-vue/components/BtnLoader'
 import SelectUnidadDeNegocio from '@/components/common/current-acounts/SelectUnidadDeNegocio'
-import { parametros_de_unidad, unidad_por_defecto_del_pago } from '@/utils/cuentas_por_unidad'
+import { parametros_de_unidad, unidad_sugerida_para_cobro } from '@/utils/cuentas_por_unidad'
 
 import clients from '@/mixins/clients'
 import current_acounts from '@/mixins/current_acounts'
@@ -205,13 +205,16 @@ export default {
             }
             let lista = this.$store.state.current_acount.to_pay_list || []
             let elegidos = lista.length ? lista : (this.to_pay ? [this.to_pay] : [])
-            return unidad_por_defecto_del_pago({
+            // Sólo cuando ya llegaron los saldos de ESTA cuenta (traen el corte de activación de las unidades).
+            return unidad_sugerida_para_cobro({
                 elegidos: elegidos,
                 payment_methods: this.pago.current_acount_payment_methods,
                 cajas: this.$store.state.caja.models,
                 user: this.user,
                 addresses: this.$store.state.address.models,
-                activa_desde: this.$store.state.business_unit.saldos_de_cuenta ? this.$store.state.business_unit.saldos_de_cuenta.activa_desde : null,
+                movimientos: this.$store.state.current_acount.models,
+                saldos: this.$store.state.business_unit.saldos_de_cuenta,
+                credit_account_id: this.from_credit_account ? this.from_credit_account.id : null,
             })
         },
         title() {

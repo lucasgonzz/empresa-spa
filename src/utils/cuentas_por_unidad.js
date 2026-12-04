@@ -97,10 +97,31 @@ export function filtrar_movimientos_por_unidad(movimientos, addresses, unidad_id
 }
 
 /**
+ * La deuda pendiente (venta o compra sin pagar del todo) más antigua de una lista de movimientos, o null si no hay.
+ *
+ * @param {Array|undefined} movimientos Movimientos de la cuenta.
+ * @returns {Object|null}
+ */
+function deuda_pendiente_mas_antigua(movimientos) {
+	let elegido = null
+	;(movimientos || []).forEach(function(movimiento) {
+		let es_deuda = movimiento.debe !== null && typeof movimiento.debe !== 'undefined' && Number(movimiento.debe) > 0
+		let pendiente = movimiento.status === 'sin_pagar' || movimiento.status === 'pagandose'
+		if (!es_deuda || !pendiente) {
+			return
+		}
+		if (elegido === null || new Date(movimiento.created_at).getTime() < new Date(elegido.created_at).getTime()) {
+			elegido = movimiento
+		}
+	})
+	return elegido
+}
+
+/**
  * Unidad que se sugiere al cobrar, por orden de prioridad: la del primer movimiento elegido que tenga unidad; la de la primera
  * caja con unidad entre las filas de pago; la de la sucursal del usuario; null.
  *
- * @param {Object} datos { elegidos, payment_methods, cajas, user, addresses, activa_desde (opcional) }
+ * @param {Object} datos { elegidos, payment_methods, cajas, user, addresses, activa_desde (opcional), movimientos (opcional: los de la cuenta) }
  * @returns {Number|null}
  */
 export function unidad_por_defecto_del_pago(datos) {
@@ -119,6 +140,12 @@ export function unidad_por_defecto_del_pago(datos) {
 	if (elegidos.length) {
 		return null
 	}
+	// Cobro común (sin movimientos elegidos): el cobro salda primero la deuda más antigua, así que se sugiere la unidad de ESA deuda
+	// (que puede ser "Sin unidad": la historia anterior a las unidades). Sin deuda pendiente, la de la caja como siempre.
+	let mas_antiguo = deuda_pendiente_mas_antigua(datos.movimientos)
+	if (mas_antiguo) {
+		return unidad_del_movimiento(mas_antiguo, datos.addresses, datos.activa_desde)
+	}
 	;(datos.payment_methods || []).forEach(function(fila) {
 		if (unidad !== null || !fila.caja_id) {
 			return
@@ -134,6 +161,20 @@ export function unidad_por_defecto_del_pago(datos) {
 		return unidad
 	}
 	return unidad_de_sucursal(datos.user ? datos.user.address_id : null, datos.addresses)
+}
+
+/**
+ * Unidad sugerida para el cobro de una cuenta, pero SOLO cuando ya llegaron los saldos de ESA cuenta: sin ellos no se conoce el corte
+ * de activación (`activa_desde`) y se sugeriría una unidad que la API puede rechazar para ventas viejas.
+ *
+ * @param {Object} datos Los de `unidad_por_defecto_del_pago` más `saldos` (respuesta de la API de saldos) y `credit_account_id`.
+ * @returns {Number|null} null mientras los saldos no estén (o si nada tiene unidad).
+ */
+export function unidad_sugerida_para_cobro(datos) {
+	if (!datos.saldos || datos.saldos.credit_account_id !== datos.credit_account_id) {
+		return null
+	}
+	return unidad_por_defecto_del_pago(Object.assign({}, datos, { activa_desde: datos.saldos.activa_desde }))
 }
 
 /**
