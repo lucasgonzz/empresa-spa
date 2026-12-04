@@ -27,6 +27,28 @@ export default {
 			use_store_models: true,
 			// if_has_extencion: 'resumen_caja',
 		},
+		// Misión t193: sucursales donde TAMBIÉN se usa la caja (además de la propia). Sólo se muestra si la caja
+		// tiene una sucursal propia (caja_tiene_sucursal en mixins/model_functions.js).
+		{
+			text: 'Sucursales adicionales donde se usa',
+			key: 'addresses',
+			type: 'search',
+			store: 'address',
+			search_on_models_by: 'street',
+			v_if_function: 'caja_tiene_sucursal',
+			descriptions: [
+				'Además de su sucursal, se puede elegir para cobrar en Vender desde estas sucursales. Es la misma caja: mismo saldo, aperturas e historial. Si la dejás vacía, se usa sólo en su sucursal.',
+			],
+			belongs_to_many: {
+				model_name: 'address',
+				props_to_show: [
+					{
+						text: 'Sucursal',
+						key: 'street',
+					}
+				],
+			},
+		},
 		{
 			text: 'Caja preferida de',
 			key: 'employee_id',

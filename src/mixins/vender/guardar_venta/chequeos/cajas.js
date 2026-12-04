@@ -1,3 +1,5 @@
+import { rechaza_por_sucursal } from '@/utils/sucursales_de_caja'
+
 export default {
 	computed: {
 		cajas() {
@@ -59,7 +61,7 @@ export default {
 					})
 
 
-					return ok 
+					return ok && this.check_cajas_en_la_sucursal()
 				}
 
 				
@@ -73,8 +75,49 @@ export default {
 					this.avisar_que_falta_la_caja()
 					return false 
 				}
+
+				// Caja elegida y abierta: que además sirva en la sucursal de la venta (misión t193).
+				return this.check_cajas_en_la_sucursal()
 			}
 			return true 
+		},
+		/**
+		 * Misión t193: una caja con sucursales adicionales sólo se puede usar en su sucursal propia y en esas
+		 * adicionales. Revisa la caja única de la venta y la de cada fila del reparto contra la sucursal de la venta;
+		 * si alguna queda fuera de alcance avisa y frena. Una caja sin adicionales no se valida (igual que siempre).
+		 * El servidor es la garantía: esto evita el viaje y da el mensaje antes.
+		 *
+		 * @returns {boolean} true si todas las cajas sirven en la sucursal de la venta.
+		 */
+		check_cajas_en_la_sucursal() {
+			// Sucursal de la venta (0/null si todavía no se eligió: no hay nada que validar).
+			let address_id = this.$store.state.vender.address_id
+			if (!address_id) {
+				return true
+			}
+
+			// Ids de las cajas usadas: la única de la venta y las de cada fila del reparto.
+			let caja_ids = []
+			if (this.$store.state.vender.caja_id) {
+				caja_ids.push(this.$store.state.vender.caja_id)
+			}
+			this.selected_payment_methods.forEach(pay => {
+				if (pay.caja_id) {
+					caja_ids.push(pay.caja_id)
+				}
+			})
+
+			let ok = true
+			caja_ids.forEach(caja_id => {
+				let caja = this.cajas.find(c => c.id == caja_id)
+				if (ok && rechaza_por_sucursal(caja, address_id)) {
+					let address = this.$store.state.address.models.find(a => a.id == address_id)
+					let calle = address ? address.street : 'N° ' + address_id
+					this.$toast.error('La caja «' + caja.name + '» no se usa en la sucursal «' + calle + '». Elegí otra caja.')
+					ok = false
+				}
+			})
+			return ok
 		},
 		/*
 			Misión prueba-primera-venta (12/11/2026): en el ensayo de la prueba gratuita «Guardar venta»

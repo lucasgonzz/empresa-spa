@@ -210,6 +210,7 @@
 
 <script>
 import caja_por_defecto from '@/mixins/caja_por_defecto'
+import { sirve_en_sucursal } from '@/utils/sucursales_de_caja'
 /*
     🔴 CheckInfo y Cuotas van estaticos: se dibujan en cada fila, y las filas aparecen recien cuando
     se abre el reparto. Asincronos, sus chunks se pedian en ese momento y una venta de Vender sin
@@ -787,10 +788,11 @@ export default {
              * caja del dia ya cerrada. Ese criterio no se toca acá; lo unico que se corta es la
              * divergencia que introduce esta misma funcionalidad.
              */
+            // Misión t193: una caja con sucursales adicionales también sirve en ellas (sirve_en_sucursal mira la
+            // propia y las adicionales); sin adicionales es la misma comparación de siempre.
             let caja_de_otra_sucursal = (
                 this.address_id
-                && caja_por_defecto.address_id
-                && Number(caja_por_defecto.address_id) !== Number(this.address_id)
+                && !sirve_en_sucursal(caja_por_defecto, this.address_id)
             )
 
             if (caja_de_otra_sucursal) {
