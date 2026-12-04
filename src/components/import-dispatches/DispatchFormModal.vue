@@ -154,6 +154,10 @@ import { mensaje_de_error } from '@/utils/formulas_produccion'
 	"actualizar costo" de cada renglón.
 */
 export default {
+	components: {
+		/* Buscador de proveedor y de artículo: es el de common-vue, y hay que registrarlo (no es global). */
+		SearchComponent: () => import('@/common-vue/components/search/Index'),
+	},
 	props: {
 		/* Despacho a editar (null: alta). */
 		despacho: {
