@@ -28,6 +28,8 @@
 
 			<formulas v-if="vista == 'formulas'"></formulas>
 
+			<pedidos v-else-if="vista == 'pedidos'"></pedidos>
+
 			<ordenes v-else></ordenes>
 
 		</template>
@@ -39,21 +41,23 @@
 	Orquestador de "Fórmulas y producción": solo layout y registro de sub-componentes.
 
 	- Órdenes: se produce de un paso (vista previa → confirmar), con lotes y costo real.
+	- Desde pedidos: cuánto producir para los pedidos que faltan entregar, con órdenes planificadas.
 	- Fórmulas: qué insumos lleva cada producto, en qué unidad y cuánto rinde cada tanda.
 
-	La vista activa se refleja en la URL (/formulas-produccion/ordenes, /formulas-produccion/formulas).
+	La vista activa se refleja en la URL (/formulas-produccion/ordenes, /formulas-produccion/pedidos, /formulas-produccion/formulas).
 */
-const VISTAS_VALIDAS = ['ordenes', 'formulas']
+const VISTAS_VALIDAS = ['ordenes', 'pedidos', 'formulas']
 
 export default {
 	components: {
 		HorizontalNav: () => import('@/common-vue/components/horizontal-nav/Index'),
 		Formulas: () => import('@/components/formulas-produccion/formulas/Index'),
 		Ordenes: () => import('@/components/formulas-produccion/ordenes/Index'),
+		Pedidos: () => import('@/components/formulas-produccion/pedidos/Index'),
 	},
 	data() {
 		return {
-			/* Vista activa: 'ordenes' | 'formulas'. */
+			/* Vista activa: 'ordenes' | 'pedidos' | 'formulas'. */
 			vista: 'ordenes',
 		}
 	},
@@ -75,6 +79,7 @@ export default {
 		nav_items() {
 			return [
 				{ name: 'Órdenes de producción', route_value: 'ordenes', testid: 'formulas-produccion-vista-ordenes' },
+				{ name: 'Desde pedidos', route_value: 'pedidos', testid: 'formulas-produccion-vista-pedidos' },
 				{ name: 'Fórmulas', route_value: 'formulas', testid: 'formulas-produccion-vista-formulas' },
 			]
 		},

@@ -3,7 +3,7 @@
 	id="orden-nueva"
 	size="xl"
 	scrollable
-	title="Nueva orden de producción"
+	:title="planificada ? 'Producir la orden planificada N° ' + planificada.run_number : 'Nueva orden de producción'"
 	@show="al_abrir">
 
 		<div class="fp-orden">
@@ -151,10 +151,19 @@ import {
 
 	Eventos:
 	- confirmada: se creó la orden (recibe la orden normalizada).
+
+	Con la prop `planificada` el formulario produce esa orden planificada desde pedidos (manda
+	`planned_run_id`): la API la cierra en lugar de crear una nueva.
 */
 export default {
 	components: {
 		VistaPrevia,
+	},
+	props: {
+		/* Orden planificada desde pedidos que se va a producir (null: orden nueva común). */
+		planificada: {
+			default: null,
+		},
 	},
 	data() {
 		return {
@@ -251,6 +260,7 @@ export default {
 				lot_code: '',
 				expiration_date: '',
 				allow_missing_stock: false,
+				planned_run_id: null,
 			}
 		},
 		/**
@@ -266,6 +276,25 @@ export default {
 			this.error = ''
 			this.client_token = generar_client_token()
 			this.$store.dispatch('formulas_produccion/cargar_formulas').catch(function() {})
+			this.completar_con_la_planificada()
+		},
+		/**
+		 * Producir una planificada: el formulario arranca con la fórmula, la cantidad, la fecha y los
+		 * depósitos de la orden, y manda su id para que la API la produzca (no cree otra).
+		 *
+		 * @returns {void}
+		 */
+		completar_con_la_planificada() {
+			if (!this.planificada) {
+				return
+			}
+			this.orden.recipe_id = this.planificada.recipe_id
+			this.orden.amount = this.planificada.planned_amount
+			this.orden.production_date = this.planificada.production_date || this.orden.production_date
+			this.orden.address_id = this.planificada.address_id || null
+			this.orden.to_address_id = this.planificada.to_address_id || null
+			this.orden.planned_run_id = this.planificada.id
+			this.al_elegir_formula(this.orden.recipe_id)
 		},
 		/**
 		 * Tira la vista previa (y opcionalmente los lotes elegidos, que dependen de la fórmula y del

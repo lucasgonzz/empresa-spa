@@ -73,6 +73,42 @@
 				</b-form-group>
 			</div>
 
+			<!-- Costo automático y margen contra el precio de venta (producción desde pedidos). -->
+			<div class="fp-form__datos">
+				<b-form-group
+				class="fp-form__campo fp-form__campo--ancho"
+				description="Cuando cambia el costo de un insumo (por una compra, una importación o la ficha), el costo del producto se recalcula solo.">
+					<b-form-checkbox
+					v-model="formulario.cost_follows_formula"
+					switch
+					data-testid="formula-costo-automatico">
+						Actualizar el costo del producto cuando cambie un insumo
+					</b-form-checkbox>
+				</b-form-group>
+
+				<b-form-group
+				class="fp-form__campo"
+				label="Margen mínimo (%)"
+				description="Avisa si el margen contra el precio de venta queda por debajo.">
+					<b-form-input
+					type="number"
+					min="0"
+					max="99.99"
+					step="any"
+					v-model="formulario.min_margin_percentage"
+					data-testid="formula-margen-minimo"></b-form-input>
+				</b-form-group>
+
+				<div
+				v-if="margen"
+				class="fp-form__campo fp-form__margen"
+				data-testid="formula-margen">
+					<span>Margen contra el precio</span>
+					<strong :class="{ 'fp-form__margen--bajo': !!margen.below_min_margin }">{{ texto_del_margen }}</strong>
+					<small v-if="aviso_del_margen">{{ aviso_del_margen }}</small>
+				</div>
+			</div>
+
 			<h6 class="fp-form__subtitulo">Insumos de una tanda</h6>
 
 			<insumos-de-la-formula
@@ -101,8 +137,8 @@
 			<p
 			v-if="formula_guardada_id"
 			class="fp-form__nota">
-				Este costo sale del costo de compra de cada insumo. No se actualiza solo cuando un insumo
-				cambia: usá «Usar como costo del artículo» cuando quieras llevarlo al producto.
+				Este costo sale del costo de compra de cada insumo. Si no prendiste la actualización automática,
+				usá «Usar como costo del artículo» cuando quieras llevarlo al producto.
 			</p>
 
 			<b-alert
@@ -146,6 +182,8 @@
 import SearchComponent from '@/common-vue/components/search/Index'
 import {
 	armar_payload_formula,
+	aviso_de_margen,
+	texto_de_margen,
 	problemas_de_la_formula,
 	formatear_plata,
 	mensaje_de_error,
@@ -182,6 +220,8 @@ export default {
 			formula_guardada_id: null,
 			/* Costo teórico que devolvió la API: { lines, materials_cost, cost_with_fixed, unit_cost }. */
 			costo: null,
+			/* Margen contra el precio de venta que devolvió la API (null: fórmula nueva o sin cargar). */
+			margen: null,
 			/* Mensaje de error de la API o de las validaciones locales. */
 			error: '',
 			/* Hay un guardado o una actualización de costo en curso. */
@@ -195,6 +235,18 @@ export default {
 		}
 	},
 	computed: {
+		/**
+		 * @returns {String} Margen contra el precio de venta ("33,52 %" o "Sin precio de venta").
+		 */
+		texto_del_margen() {
+			return texto_de_margen(this.margen)
+		},
+		/**
+		 * @returns {String} Aviso si el margen quedó por debajo del mínimo de la fórmula (vacío si no).
+		 */
+		aviso_del_margen() {
+			return aviso_de_margen(this.margen, this.formulario.min_margin_percentage)
+		},
 		/**
 		 * @returns {String} Título del modal.
 		 */
@@ -224,6 +276,9 @@ export default {
 				yield_amount: 1,
 				waste_percentage: 0,
 				fixed_cost_percentage: 0,
+				/* Fórmulas nuevas: el costo del producto sigue al de los insumos (las existentes lo prenden a mano). */
+				cost_follows_formula: true,
+				min_margin_percentage: '',
 				inputs: [],
 			}
 		},
@@ -236,6 +291,7 @@ export default {
 			let self = this
 			this.error = ''
 			this.costo = null
+			this.margen = null
 			this.secuencia_costo++
 			clearTimeout(this.temporizador)
 			this.modelo_de_producto = { article_id: 0 }
@@ -253,8 +309,11 @@ export default {
 					yield_amount: resultado.formula.yield_amount,
 					waste_percentage: resultado.formula.waste_percentage,
 					fixed_cost_percentage: resultado.formula.fixed_cost_percentage,
+					cost_follows_formula: resultado.formula.cost_follows_formula,
+					min_margin_percentage: resultado.formula.min_margin_percentage,
 					inputs: resultado.formula.inputs,
 				}
+				self.margen = resultado.margin
 				self.costo = resultado.cost
 			})
 			.catch(function(err) {
@@ -409,6 +468,15 @@ export default {
 	&__campo
 		flex: 1 1 200px
 		min-width: 0
+		&--ancho
+			flex: 2 1 320px
+
+	&__margen
+		display: flex
+		flex-direction: column
+		color: var(--color-text-secondary)
+		&--bajo
+			color: var(--color-warning-text, #b45309)
 
 	&__subtitulo
 		margin: 8px 0
