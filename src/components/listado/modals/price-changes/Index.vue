@@ -335,6 +335,7 @@ export default {
 				migracion_precio_final: 'Migración a Precio final',
 				activar_listas: 'Activación de listas',
 				desactivar_listas: 'Desactivación de listas',
+				formula: 'Costo de la fórmula',
 			}
 			return nombres[origen] || origen || 'Sin registro de origen'
 		},

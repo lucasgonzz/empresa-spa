@@ -47,12 +47,38 @@
 				</div>
 				<div class="fp-detalle__dato">
 					<span>Estado</span>
-					<b-badge :variant="orden.anulada ? 'secondary' : 'success'">{{ orden.estado }}</b-badge>
+					<b-badge :variant="variante_de_estado">{{ orden.estado }}</b-badge>
 				</div>
 			</div>
 
-			<h6 class="fp-detalle__titulo">Insumos consumidos</h6>
-			<div class="fp-detalle__contenedor">
+			<!-- Orden planificada desde pedidos: todavía no consumió nada; se muestra para qué pedidos es. -->
+			<template v-if="orden.pedidos.length">
+				<h6 class="fp-detalle__titulo">Pedidos que cubre</h6>
+				<ul
+				class="fp-detalle__pedidos"
+				data-testid="orden-detalle-pedidos">
+					<li
+					v-for="pedido in orden.pedidos"
+					:key="'pedido-' + pedido.sale_id">
+						Venta N° {{ pedido.num }} · {{ pedido.client_name }} · {{ cantidad(pedido.amount) }}
+					</li>
+				</ul>
+			</template>
+
+			<p
+			v-if="orden.planificada"
+			class="fp-detalle__planificada"
+			data-testid="orden-detalle-planificada">
+				Esta orden está planificada: todavía no descontó insumos ni dio de alta el producto. Al
+				producirla se usan los insumos y los lotes que vencen antes.
+			</p>
+
+			<h6
+			v-if="!orden.planificada"
+			class="fp-detalle__titulo">Insumos consumidos</h6>
+			<div
+			v-if="!orden.planificada"
+			class="fp-detalle__contenedor">
 				<table
 				class="fp-detalle__tabla"
 				data-testid="orden-detalle-insumos">
@@ -86,7 +112,9 @@
 				</table>
 			</div>
 
-			<div class="fp-detalle__totales">
+			<div
+			v-if="!orden.planificada"
+			class="fp-detalle__totales">
 				<div class="fp-detalle__total">
 					<span>Insumos</span>
 					<strong>{{ plata(orden.materials_cost) }}</strong>
@@ -120,6 +148,27 @@
 			</b-button>
 			<b-button
 			v-if="orden && !orden.anulada"
+			variant="outline-secondary"
+			data-testid="orden-imprimir-parte"
+			@click="imprimir_parte(false)">
+				Imprimir parte
+			</b-button>
+			<b-button
+			v-if="orden && !orden.anulada"
+			variant="outline-secondary"
+			data-testid="orden-imprimir-parte-del-dia"
+			@click="imprimir_parte(true)">
+				Parte del día
+			</b-button>
+			<b-button
+			v-if="orden && orden.planificada"
+			variant="primary"
+			data-testid="orden-producir"
+			@click="producir">
+				Producir
+			</b-button>
+			<b-button
+			v-if="orden && !orden.anulada"
 			variant="outline-danger"
 			data-testid="orden-anular"
 			:disabled="anulando"
@@ -131,7 +180,8 @@
 	</b-modal>
 </template>
 <script>
-import { fecha_corta, formatear_cantidad, formatear_plata, mensaje_de_error } from '@/utils/formulas_produccion'
+import { env } from '@/runtime_config'
+import { fecha_corta, formatear_cantidad, formatear_plata, mensaje_de_error, ruta_del_parte } from '@/utils/formulas_produccion'
 
 /*
 	Detalle de una orden de producción (modal): los datos de lo producido, los insumos que se
@@ -144,6 +194,7 @@ import { fecha_corta, formatear_cantidad, formatear_plata, mensaje_de_error } fr
 
 	Eventos:
 	- anulada: la orden se anuló (el listado se vuelve a pedir).
+	- producir: se pidió producir una orden planificada (recibe la orden normalizada).
 */
 export default {
 	props: {
@@ -172,8 +223,35 @@ export default {
 		titulo() {
 			return this.orden ? 'Orden de producción N° ' + this.orden.run_number : 'Orden de producción'
 		},
+		/**
+		 * @returns {String} Color del badge de estado.
+		 */
+		variante_de_estado() {
+			if (!this.orden) {
+				return 'success'
+			}
+			return this.orden.anulada ? 'secondary' : (this.orden.planificada ? 'info' : 'success')
+		},
 	},
 	methods: {
+		/**
+		 * Abre el parte de producción (PDF) en una pestaña nueva.
+		 *
+		 * @param {Boolean} del_dia true = el parte de todas las órdenes del día.
+		 * @returns {void}
+		 */
+		imprimir_parte(del_dia) {
+			window.open(env('VUE_APP_API_URL') + ruta_del_parte(this.orden.id, del_dia))
+		},
+		/**
+		 * Pide producir la orden planificada: el listado abre el formulario con sus datos.
+		 *
+		 * @returns {void}
+		 */
+		producir() {
+			this.$emit('producir', this.orden)
+			this.$bvModal.hide('orden-detalle')
+		},
 		/**
 		 * Pide la orden al abrirse el modal.
 		 *
@@ -209,7 +287,9 @@ export default {
 				return
 			}
 			this.$bvModal.msgBoxConfirm(
-				'Los insumos vuelven a los mismos lotes de donde salieron y el producto sale del stock. Si ya se vendió parte del lote, no se puede anular.',
+				this.orden.planificada
+				? 'La orden todavía no movió stock: se anula y deja de contar como producción planificada.'
+				: 'Los insumos vuelven a los mismos lotes de donde salieron y el producto sale del stock. Si ya se vendió parte del lote, no se puede anular.',
 				{
 					title: 'Anular la orden N° ' + this.orden.run_number,
 					okTitle: 'Anular orden',
@@ -272,6 +352,14 @@ export default {
 </script>
 <style lang="sass">
 .fp-detalle
+	&__pedidos
+		margin: 0 0 12px
+		padding-left: 18px
+
+	&__planificada
+		color: var(--color-text-secondary)
+		font-size: 0.9rem
+
 	&__resumen
 		display: flex
 		flex-wrap: wrap

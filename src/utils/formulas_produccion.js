@@ -257,6 +257,9 @@ export function armar_payload_formula(formulario) {
 		yield_amount: leer_numero(formulario.yield_amount),
 		waste_percentage: isNaN(leer_numero(formulario.waste_percentage)) ? 0 : leer_numero(formulario.waste_percentage),
 		fixed_cost_percentage: isNaN(leer_numero(formulario.fixed_cost_percentage)) ? 0 : leer_numero(formulario.fixed_cost_percentage),
+		/* Producción desde pedidos (a2b): costo automático del producto y margen mínimo (vacío = sin mínimo). */
+		cost_follows_formula: formulario.cost_follows_formula ? 1 : 0,
+		min_margin_percentage: isNaN(leer_numero(formulario.min_margin_percentage)) ? null : leer_numero(formulario.min_margin_percentage),
 		inputs: insumos,
 	}
 }
@@ -333,6 +336,10 @@ export function armar_payload_orden(orden, lotes_elegidos, client_token) {
 			payload[clave] = orden[clave]
 		}
 	})
+	/* Producir una orden planificada desde pedidos: la API actualiza esa misma orden. */
+	if (orden.planned_run_id) {
+		payload.planned_run_id = orden.planned_run_id
+	}
 	let obtenida = leer_numero(orden.obtained_amount)
 	if (!isNaN(obtenida) && obtenida > 0) {
 		payload.obtained_amount = obtenida
@@ -553,6 +560,9 @@ export function normalizar_formula(modelo) {
 		waste_percentage: modelo.waste_percentage === undefined ? 0 : modelo.waste_percentage,
 		fixed_cost_percentage: modelo.fixed_cost_percentage === undefined ? 0 : modelo.fixed_cost_percentage,
 		unit_cost: modelo.unit_cost === undefined || modelo.unit_cost === null ? null : Number(modelo.unit_cost),
+		cost_follows_formula: !!Number(modelo.cost_follows_formula || 0),
+		min_margin_percentage: modelo.min_margin_percentage === undefined || modelo.min_margin_percentage === null ? '' : String(Number(modelo.min_margin_percentage)),
+		margin: modelo.margin || null,
 		inputs: insumos,
 	}
 }
@@ -568,6 +578,17 @@ export function normalizar_orden(modelo) {
 	let estado = modelo.production_batch_status || modelo.status || {}
 	let nombre_de_estado = typeof estado == 'string' ? estado : (estado.name || '')
 	let anulada = !!modelo.canceled_at || sin_tildes(nombre_de_estado) == 'cancelado'
+	/* Una orden abierta es una orden planificada desde pedidos: todavía no movió stock. */
+	let planificada = !anulada && (estado.slug == 'open' || sin_tildes(nombre_de_estado) == 'abierto')
+	let pedidos = []
+	;(modelo.sales || []).forEach(function(venta) {
+		pedidos.push({
+			sale_id: venta.sale_id,
+			num: venta.num,
+			client_name: venta.client_name || '',
+			amount: Number(venta.amount || 0),
+		})
+	})
 	let insumos = []
 	;(modelo.inputs || []).forEach(function(fila) {
 		let lotes = []
@@ -599,7 +620,14 @@ export function normalizar_orden(modelo) {
 		total_cost: modelo.total_cost === undefined || modelo.total_cost === null ? null : Number(modelo.total_cost),
 		unit_cost: modelo.unit_cost === undefined || modelo.unit_cost === null ? null : Number(modelo.unit_cost),
 		anulada: anulada,
-		estado: anulada ? 'Anulada' : 'Confirmada',
+		estado: anulada ? 'Anulada' : (planificada ? 'Planificada' : 'Confirmada'),
+		planificada: planificada,
+		pedidos: pedidos,
+		recipe_id: modelo.recipe_id || null,
+		address_id: modelo.address_id || null,
+		to_address_id: modelo.to_address_id || null,
+		batch_count: modelo.batch_count === undefined || modelo.batch_count === null ? null : Number(modelo.batch_count),
+		planned_amount: modelo.planned_amount === undefined || modelo.planned_amount === null ? null : Number(modelo.planned_amount),
 		inputs: insumos,
 	}
 }
@@ -624,4 +652,154 @@ export function descripcion_de_trazabilidad_de_produccion(fila) {
 		return 'Se usó en la orden' + orden + producto + lote
 	}
 	return ''
+}
+
+// --- Producción desde pedidos (a2b) -------------------------------------------------------------
+
+/**
+ * Identificador anti doble clic del pedido de planificación. La API lo guarda como
+ * "<token>:<id de fórmula>" en una columna de 40 caracteres, por eso entra en 32.
+ *
+ * @returns {String} 'plan-' + 26 caracteres alfanuméricos.
+ */
+export function generar_client_token_de_plan() {
+	let alfabeto = 'abcdefghijklmnopqrstuvwxyz0123456789'
+	let token = 'plan-'
+	for (let i = 0; i < 26; i++) {
+		token += alfabeto.charAt(Math.floor(Math.random() * alfabeto.length))
+	}
+	return token
+}
+
+/**
+ * Cuerpo de `POST api/production-plans` (generar las órdenes planificadas).
+ *
+ * Solo manda `items` con lo que la persona cambió del "a producir" calculado; un 0 es "no producir
+ * este producto". Sin cambios no manda `items` y la API usa lo calculado.
+ *
+ * @param {Array} sale_ids Ventas (pedidos) elegidas.
+ * @param {String} production_date 'YYYY-MM-DD' (vacío = hoy, lo resuelve la API).
+ * @param {Array} productos [{ recipe_id, to_produce, a_producir }] del análisis, con lo editado.
+ * @param {String} client_token Identificador de esta apertura (se corta a 32 caracteres).
+ * @returns {Object} Cuerpo listo para enviar.
+ */
+export function armar_payload_plan(sale_ids, production_date, productos, client_token) {
+	let payload = {
+		sale_ids: sale_ids.slice(),
+		client_token: String(client_token || '').substring(0, 32),
+	}
+	if (production_date) {
+		payload.production_date = production_date
+	}
+	let items = []
+	;(productos || []).forEach(function(producto) {
+		let editado = leer_numero(producto.a_producir)
+		if (!isNaN(editado) && editado != Number(producto.to_produce)) {
+			items.push({ recipe_id: producto.recipe_id, amount: editado })
+		}
+	})
+	if (items.length) {
+		payload.items = items
+	}
+	return payload
+}
+
+/**
+ * Lee el análisis de producción de la API con números y con lo que necesita la pantalla.
+ *
+ * @param {Object} datos Respuesta de `POST api/production-plans/analyze`.
+ * @returns {Object} { productos, sin_formula, con_variantes, insumos, estimated_cost, avisos }.
+ */
+export function normalizar_analisis(datos) {
+	datos = datos || {}
+	let productos = []
+	;(datos.products || []).forEach(function(fila) {
+		let ventas = []
+		;(fila.sales || []).forEach(function(venta) {
+			ventas.push({ sale_id: venta.sale_id, num: venta.num, client_name: venta.client_name || '', pending: Number(venta.pending || 0) })
+		})
+		let a_producir = Number(fila.to_produce || 0)
+		productos.push({
+			recipe_id: fila.recipe_id,
+			article_id: fila.article_id,
+			article_name: fila.article_name || '',
+			pending: Number(fila.pending || 0),
+			stock_available: Number(fila.stock_available || 0),
+			planned: Number(fila.planned || 0),
+			to_produce: a_producir,
+			/* Lo que la persona puede editar antes de generar las órdenes. */
+			a_producir: a_producir,
+			batch_count: Number(fila.batch_count || 0),
+			unit_cost: Number(fila.unit_cost || 0),
+			sales: ventas,
+		})
+	})
+	let sin_formula = []
+	;(datos.without_formula || []).forEach(function(fila) {
+		sin_formula.push({ article_id: fila.article_id, name: fila.name || '', pending: Number(fila.pending || 0), stock_available: Number(fila.stock_available || 0) })
+	})
+	let con_variantes = []
+	;(datos.with_variants || []).forEach(function(fila) {
+		con_variantes.push({ article_id: fila.article_id, name: fila.name || '', pending: Number(fila.pending || 0), message: fila.message || '' })
+	})
+	let insumos = []
+	;(datos.inputs || []).forEach(function(fila) {
+		let faltante = Number(fila.shortage || 0)
+		insumos.push({
+			article_id: fila.article_id,
+			name: fila.name || '',
+			amount: Number(fila.amount || 0),
+			stock_unit: fila.stock_unit || '',
+			stock_available: Number(fila.stock_available || 0),
+			shortage: faltante,
+			alcanza: faltante <= 0,
+			faltante_texto: faltante > 0 ? formatear_cantidad(faltante, fila.stock_unit || '') : '',
+		})
+	})
+	return {
+		productos: productos,
+		sin_formula: sin_formula,
+		con_variantes: con_variantes,
+		insumos: insumos,
+		estimated_cost: Number(datos.estimated_cost || 0),
+		avisos: (datos.warnings || []).slice(),
+	}
+}
+
+/**
+ * Margen de una fórmula contra el precio de venta, en texto: "33,52 %".
+ *
+ * @param {Object|null} margen `margin` de la API ({ margin_percentage, ... }).
+ * @returns {String} "Sin precio de venta" si el producto no tiene precio.
+ */
+export function texto_de_margen(margen) {
+	if (!margen || margen.margin_percentage === null || margen.margin_percentage === undefined || margen.margin_percentage === '') {
+		return 'Sin precio de venta'
+	}
+	return formatear_numero(margen.margin_percentage, 2, 2) + ' %'
+}
+
+/**
+ * Aviso de margen bajo: solo si la API marcó que está por debajo del mínimo de la fórmula.
+ *
+ * @param {Object|null} margen `margin` de la API ({ below_min_margin, ... }).
+ * @param {String|Number|null} margen_minimo Mínimo de la fórmula (%).
+ * @returns {String} Vacío si no hay nada que avisar.
+ */
+export function aviso_de_margen(margen, margen_minimo) {
+	if (!margen || !margen.below_min_margin) {
+		return ''
+	}
+	return 'Por debajo del margen mínimo (' + formatear_numero(margen_minimo, 0, 2) + ' %)'
+}
+
+/**
+ * Ruta del parte de producción en PDF; la pantalla le antepone la URL de la API.
+ *
+ * @param {Number} orden_id Id de la orden.
+ * @param {Boolean} del_dia true = el parte de todas las órdenes del día.
+ * @returns {String} '/production-run/pdf/1' o '/production-run/pdf/1?day=1'.
+ */
+export function ruta_del_parte(orden_id, del_dia) {
+	return '/production-run/pdf/' + orden_id + (del_dia ? '?day=1' : '')
 }
