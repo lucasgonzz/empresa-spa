@@ -5,8 +5,9 @@
 			<p class="fp-formulas__ayuda">
 				Una fórmula dice qué insumos lleva un producto y cuánto de cada uno, en gramos, mililitros o
 				la unidad que prefieras: el sistema lo convierte a la unidad en la que comprás. El costo sale
-				del costo de compra de los insumos, no del precio de venta. Si un insumo cambia de costo, abrí
-				la fórmula y usá «Usar como costo del artículo» para actualizar el producto.
+				del costo de compra de los insumos, no del precio de venta. Si prendés «Actualizar el costo del
+				producto cuando cambie un insumo», el costo se actualiza solo cuando cambia un insumo (compra,
+				Excel, ficha o dólar); si no, abrí la fórmula y usá «Usar como costo del artículo».
 			</p>
 			<b-button
 			variant="primary"
