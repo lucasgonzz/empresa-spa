@@ -1,0 +1,131 @@
+/**
+ * Sucursales de uso de una caja (misión soporte-t193-m57, ticket #193).
+ *
+ * Una caja se puede usar para cobrar desde más de una sucursal sin duplicarla: misma caja, mismo saldo,
+ * mismas aperturas e historial. Alcance de una caja:
+ *  - `address_id` vacío -> se usa en TODAS las sucursales.
+ *  - `address_id` con valor -> su sucursal propia + las sucursales adicionales (`caja.addresses`, que
+ *    la API manda como `[{ id, street, ... }]`).
+ *
+ * La regla es una sola y tiene dos espejos con la API (CajaSucursalHelper):
+ *  - `sirve_en_sucursal`: la del selector de Vender (permisiva).
+ *  - `rechaza_por_sucursal`: la del guardado, estricta SÓLO para las cajas que tienen sucursales adicionales.
+ *    Una caja de una sola sucursal o de todas no se valida (igual que antes de esta capacidad: endurecerla
+ *    rompería ventas cuya caja por defecto apunta a otra sucursal).
+ *
+ * Con una API vieja `caja.addresses` llega `undefined`: se toma como «sin adicionales», o sea el
+ * comportamiento de siempre.
+ *
+ * Funciones puras, sin store ni componente: las usan `get_caja_options` (mixins/generals.js),
+ * PaymentMethodsStep.vue, el chequeo de cajas de Vender y la prueba tests/sucursales-de-caja.test.cjs.
+ */
+import { opera_en_vender } from '@/utils/visibilidad_de_caja'
+import { cajas_de_la_unidad } from '@/utils/unidades_de_negocio'
+
+/**
+ * Ids de las sucursales ADICIONALES de una caja: las de `caja.addresses`, sin la propia (`address_id`) y sin repetidos.
+ *
+ * @param {Object|null} caja Caja del store (con `addresses` si la API es nueva).
+ * @returns {Array<Number>} Ids numéricos; vacío si la caja no tiene adicionales o la API no manda el dato.
+ */
+export function ids_de_sucursales_adicionales(caja) {
+	if (!caja || !Array.isArray(caja.addresses)) {
+		return []
+	}
+
+	// Sucursal propia de la caja (0 si es de todas).
+	let propia = Number(caja.address_id) || 0
+
+	// Ids ya vistos, para no repetir.
+	let ids = []
+	caja.addresses.forEach(function(address) {
+		let id = Number(address && address.id)
+		if (id && id !== propia && ids.indexOf(id) === -1) {
+			ids.push(id)
+		}
+	})
+	return ids
+}
+
+/**
+ * ¿La caja se ofrece para la sucursal elegida? Sí si no hay sucursal elegida, si la caja es de todas, si es su
+ * sucursal propia o si la sucursal está entre sus adicionales.
+ *
+ * @param {Object} caja Caja del store.
+ * @param {Number|String|null} address_id Sucursal de la venta.
+ * @returns {Boolean}
+ */
+export function sirve_en_sucursal(caja, address_id) {
+	if (!address_id || !caja || !caja.address_id) {
+		return true
+	}
+	if (Number(caja.address_id) === Number(address_id)) {
+		return true
+	}
+	return ids_de_sucursales_adicionales(caja).indexOf(Number(address_id)) !== -1
+}
+
+/**
+ * ¿Hay que rechazar el cobro en esta caja desde esta sucursal? Sólo cuando la caja tiene al menos una sucursal
+ * adicional (alcance restringido a propósito), hay sucursal elegida y la caja no sirve en ella.
+ *
+ * @param {Object|null} caja Caja del store.
+ * @param {Number|String|null} address_id Sucursal de la venta.
+ * @returns {Boolean}
+ */
+export function rechaza_por_sucursal(caja, address_id) {
+	if (!caja || !address_id) {
+		return false
+	}
+	if (ids_de_sucursales_adicionales(caja).length === 0) {
+		return false
+	}
+	return !sirve_en_sucursal(caja, address_id)
+}
+
+/**
+ * Cajas que ofrece el desplegable de Vender, en el mismo orden de filtros de siempre: abierta -> sucursal
+ * (propia o adicional) -> unidad de negocio (multiempresa) -> moneda -> empleado que puede operarla.
+ *
+ * @param {Array<Object>} cajas Catálogo de cajas del store.
+ * @param {Object} opciones
+ * @param {Number|String|null} opciones.address_id Sucursal de la venta (sin ella no se filtra por sucursal ni unidad).
+ * @param {Number|String|null} opciones.moneda_id Moneda del cobro (null sirve para todas).
+ * @param {Object} opciones.user Usuario logueado.
+ * @param {Array<Object>} opciones.addresses Sucursales del store (para la unidad de negocio).
+ * @param {Boolean} opciones.multiempresa ¿El comercio tiene la extensión `multiempresa`?
+ * @returns {Array<Object>} Subconjunto de las mismas cajas.
+ */
+export function cajas_para_el_selector(cajas, opciones) {
+	let { address_id, moneda_id, user, addresses, multiempresa } = opciones
+
+	// Sólo las cajas abiertas.
+	let disponibles = (cajas || []).filter(function(caja) {
+		return caja.abierta
+	})
+
+	if (address_id) {
+		// Sólo las de la sucursal elegida (propia o adicional) y las que sirven en todas.
+		disponibles = disponibles.filter(function(caja) {
+			return sirve_en_sucursal(caja, address_id)
+		})
+
+		// Con multiempresa, además sólo las de la unidad de la sucursal (y las sin unidad).
+		disponibles = cajas_de_la_unidad(disponibles, addresses || [], address_id, !!multiempresa)
+	}
+
+	// Sólo las de la moneda del cobro; una caja sin moneda sirve para todas.
+	if (moneda_id) {
+		disponibles = disponibles.filter(function(caja) {
+			if (caja.moneda_id !== null) {
+				return caja.moneda_id == moneda_id
+			}
+			return true
+		})
+	}
+
+	// Sólo las que el usuario puede operar (administrador siempre; con lista de empleados, sólo los de la lista).
+	return disponibles.filter(function(caja) {
+		return opera_en_vender(caja, user)
+	})
+}
