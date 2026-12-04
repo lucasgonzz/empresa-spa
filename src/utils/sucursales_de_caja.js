@@ -129,3 +129,28 @@ export function cajas_para_el_selector(cajas, opciones) {
 		return opera_en_vender(caja, user)
 	})
 }
+
+/**
+ * Ids de las cajas que se validan contra la sucursal de la venta. Con reparto (filas en
+ * `selected_payment_methods`) el servidor usa SÓLO las cajas de las filas e ignora `caja_id` (que en el store queda
+ * desactualizado porque el selector está oculto), así que acá también: sólo las filas. Sin reparto, la caja única.
+ *
+ * @param {Number|String|null} caja_id Caja única de la venta (`vender.caja_id`).
+ * @param {Array<Object>} selected_payment_methods Filas del reparto (`{ caja_id, ... }`); vacío o undefined = sin reparto.
+ * @returns {Array<Number|String>} Ids de caja (con repetidos si dos filas usan la misma); filas sin caja se ignoran.
+ */
+export function cajas_a_validar(caja_id, selected_payment_methods) {
+	let filas = selected_payment_methods || []
+
+	// Sin reparto: la caja única de la venta, si hay.
+	if (filas.length === 0) {
+		return caja_id ? [caja_id] : []
+	}
+
+	// Con reparto: sólo las cajas de las filas que tienen una.
+	return filas.filter(function(fila) {
+		return !!fila.caja_id
+	}).map(function(fila) {
+		return fila.caja_id
+	})
+}

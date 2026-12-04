@@ -1,4 +1,4 @@
-import { rechaza_por_sucursal } from '@/utils/sucursales_de_caja'
+import { rechaza_por_sucursal, cajas_a_validar } from '@/utils/sucursales_de_caja'
 
 export default {
 	computed: {
@@ -83,7 +83,7 @@ export default {
 		},
 		/**
 		 * Misión t193: una caja con sucursales adicionales sólo se puede usar en su sucursal propia y en esas
-		 * adicionales. Revisa la caja única de la venta y la de cada fila del reparto contra la sucursal de la venta;
+		 * adicionales. Revisa las cajas que usa la venta (la única o, con reparto, las de las filas) contra la sucursal de la venta;
 		 * si alguna queda fuera de alcance avisa y frena. Una caja sin adicionales no se valida (igual que siempre).
 		 * El servidor es la garantía: esto evita el viaje y da el mensaje antes.
 		 *
@@ -96,16 +96,8 @@ export default {
 				return true
 			}
 
-			// Ids de las cajas usadas: la única de la venta y las de cada fila del reparto.
-			let caja_ids = []
-			if (this.$store.state.vender.caja_id) {
-				caja_ids.push(this.$store.state.vender.caja_id)
-			}
-			this.selected_payment_methods.forEach(pay => {
-				if (pay.caja_id) {
-					caja_ids.push(pay.caja_id)
-				}
-			})
+			// Ids de las cajas usadas: con reparto sólo las de las filas (como el servidor); sin reparto, la única.
+			let caja_ids = cajas_a_validar(this.$store.state.vender.caja_id, this.selected_payment_methods)
 
 			let ok = true
 			caja_ids.forEach(caja_id => {
