@@ -1,0 +1,159 @@
+// Reglas puras de "Cuentas por unidad" (misión cuentas-por-unidad, bloque c3, extensión `multiempresa`).
+//
+// De qué unidad es un movimiento de cuenta corriente, cómo se filtra la lista, qué unidad se sugiere al cobrar, las fichas de
+// saldo por unidad, las cajas de Tesorería por unidad y el parámetro que viaja a la API. Sin Vue, sin store y sin red: se prueba
+// con `node --test tests/cuentas-por-unidad.test.cjs`.
+//
+// Contrato con empresa-api (tests/Feature/CuentasPorUnidad): `GET api/business-units/credit-account/{id}/saldos` devuelve
+// `{ unidades: [{id, name, color, saldo}], sin_unidad, consolidado }`. `null` = "sin unidad".
+
+/**
+ * Unidad de una sucursal.
+ *
+ * @param {Number} address_id Id de la sucursal.
+ * @param {Array} addresses Sucursales, cada una con `business_unit_id`.
+ * @returns {Number|null} Id de la unidad, o null si la sucursal no tiene o no está en la lista.
+ */
+function unidad_de_sucursal(address_id, addresses) {
+	if (address_id === null || typeof address_id === 'undefined') {
+		return null
+	}
+	let sucursal = (addresses || []).find(function(a) {
+		return a.id === address_id
+	})
+	if (!sucursal || sucursal.business_unit_id === null || typeof sucursal.business_unit_id === 'undefined') {
+		return null
+	}
+	return sucursal.business_unit_id
+}
+
+/**
+ * Unidad de un movimiento de cuenta corriente: la grabada en el movimiento (cobros, notas y saldo inicial); si no, la de la
+ * sucursal de su venta; si no, la de la sucursal de su compra; si nada, null (sin unidad).
+ *
+ * @param {Object} movimiento Movimiento de `GET api/current-acount/{id}/{n}`.
+ * @param {Array} addresses Sucursales del store (con `business_unit_id`).
+ * @returns {Number|null}
+ */
+export function unidad_del_movimiento(movimiento, addresses) {
+	if (!movimiento) {
+		return null
+	}
+	if (movimiento.business_unit_id !== null && typeof movimiento.business_unit_id !== 'undefined') {
+		return movimiento.business_unit_id
+	}
+	if (movimiento.sale) {
+		return unidad_de_sucursal(movimiento.sale.address_id, addresses)
+	}
+	if (movimiento.provider_order) {
+		return unidad_de_sucursal(movimiento.provider_order.address_id, addresses)
+	}
+	return null
+}
+
+/**
+ * Filtra los movimientos por unidad. Devuelve un subconjunto de los mismos objetos, en el mismo orden.
+ *
+ * @param {Array} movimientos
+ * @param {Array} addresses
+ * @param {Number|null} unidad_id null = todos (la misma lista); 0 = los que no tienen unidad; otro = los de esa unidad.
+ * @returns {Array}
+ */
+export function filtrar_movimientos_por_unidad(movimientos, addresses, unidad_id) {
+	if (unidad_id === null || typeof unidad_id === 'undefined') {
+		return movimientos
+	}
+	return movimientos.filter(function(movimiento) {
+		let unidad = unidad_del_movimiento(movimiento, addresses)
+		if (unidad_id === 0) {
+			return unidad === null
+		}
+		return unidad === unidad_id
+	})
+}
+
+/**
+ * Unidad que se sugiere al cobrar, por orden de prioridad: la del primer movimiento elegido que tenga unidad; la de la primera
+ * caja con unidad entre las filas de pago; la de la sucursal del usuario; null.
+ *
+ * @param {Object} datos { elegidos, payment_methods, cajas, user, addresses }
+ * @returns {Number|null}
+ */
+export function unidad_por_defecto_del_pago(datos) {
+	let unidad = null
+	;(datos.elegidos || []).forEach(function(movimiento) {
+		if (unidad === null) {
+			unidad = unidad_del_movimiento(movimiento, datos.addresses)
+		}
+	})
+	if (unidad !== null) {
+		return unidad
+	}
+	;(datos.payment_methods || []).forEach(function(fila) {
+		if (unidad !== null || !fila.caja_id) {
+			return
+		}
+		let caja = (datos.cajas || []).find(function(c) {
+			return c.id === fila.caja_id
+		})
+		if (caja && caja.business_unit_id !== null && typeof caja.business_unit_id !== 'undefined') {
+			unidad = caja.business_unit_id
+		}
+	})
+	if (unidad !== null) {
+		return unidad
+	}
+	return unidad_de_sucursal(datos.user ? datos.user.address_id : null, datos.addresses)
+}
+
+/**
+ * Fichas de saldo por unidad: una por unidad, "Sin unidad" sólo si es distinto de 0, y al final el total.
+ *
+ * @param {Object} respuesta Respuesta de la API de saldos.
+ * @returns {Array} [{ nombre, color, saldo, es_total }]
+ */
+export function filas_de_saldos(respuesta) {
+	let filas = []
+	;(respuesta.unidades || []).forEach(function(unidad) {
+		filas.push({ nombre: unidad.name, color: unidad.color || null, saldo: unidad.saldo, es_total: false })
+	})
+	if (Number(respuesta.sin_unidad) !== 0) {
+		filas.push({ nombre: 'Sin unidad', color: null, saldo: respuesta.sin_unidad, es_total: false })
+	}
+	filas.push({ nombre: 'Total', color: null, saldo: respuesta.consolidado, es_total: true })
+	return filas
+}
+
+/**
+ * Cajas que muestra Tesorería según la unidad elegida. Subconjunto de las mismas cajas.
+ *
+ * @param {Array} cajas Cajas con `business_unit_id`.
+ * @param {Number|null} unidad_id null = todas; 0 = las sin unidad; otro = las de esa unidad.
+ * @returns {Array}
+ */
+export function cajas_de_tesoreria(cajas, unidad_id) {
+	if (unidad_id === null || typeof unidad_id === 'undefined') {
+		return cajas
+	}
+	return cajas.filter(function(caja) {
+		let sin_unidad = caja.business_unit_id === null || typeof caja.business_unit_id === 'undefined'
+		if (unidad_id === 0) {
+			return sin_unidad
+		}
+		return caja.business_unit_id === unidad_id
+	})
+}
+
+/**
+ * Parámetro que se suma al POST de cobro, nota o saldo inicial: nada si la extensión no está activa o no hay unidad.
+ *
+ * @param {Number|null} unidad_id
+ * @param {Boolean} activa El cliente tiene la extensión `multiempresa`.
+ * @returns {Object} `{}` o `{ business_unit_id }`
+ */
+export function parametros_de_unidad(unidad_id, activa) {
+	if (!activa || unidad_id === null || typeof unidad_id === 'undefined' || unidad_id === '') {
+		return {}
+	}
+	return { business_unit_id: unidad_id }
+}
