@@ -32,6 +32,7 @@
 							<b-th class="text-right">Ventas brutas</b-th>
 							<b-th class="text-right">Cajas en pesos</b-th>
 							<b-th class="text-right">Cajas en dólares</b-th>
+							<b-th class="text-right">Deuda de clientes</b-th>
 						</b-tr>
 					</b-thead>
 					<b-tbody>
@@ -52,6 +53,10 @@
 							<b-td class="text-right">{{ importe(fila.ventas) }}</b-td>
 							<b-td class="text-right">{{ importe(fila.cajas_pesos) }}</b-td>
 							<b-td class="text-right">{{ importe(fila.cajas_dolares, 'US$') }}</b-td>
+							<b-td class="text-right" data-testid="unidades-de-negocio-deuda-fila">
+								{{ importe(fila.deuda_pesos) }}
+								<span v-if="Number(fila.deuda_dolares) !== 0">· {{ importe(fila.deuda_dolares, 'US$') }}</span>
+							</b-td>
 						</b-tr>
 					</b-tbody>
 				</b-table-simple>
@@ -70,12 +75,13 @@
 						<div>Ventas brutas: {{ importe(fila.ventas) }}</div>
 						<div>Cajas en pesos: {{ importe(fila.cajas_pesos) }}</div>
 						<div>Cajas en dólares: {{ importe(fila.cajas_dolares, 'US$') }}</div>
+						<div>Deuda de clientes: {{ importe(fila.deuda_pesos) }}<span v-if="Number(fila.deuda_dolares) !== 0"> · {{ importe(fila.deuda_dolares, 'US$') }}</span></div>
 					</div>
 				</div>
 
-				<!-- Deuda de clientes: sólo consolidada (por unidad llega más adelante). -->
+				<!-- Cuentas corrientes de clientes: el total del negocio (por unidad, en la columna de la tabla). -->
 				<div class="un-tablero__deuda" data-testid="unidades-de-negocio-deuda">
-					<div class="un-tablero__deuda-titulo">Cuentas corrientes de clientes — total del negocio</div>
+					<div class="un-tablero__deuda-titulo">Cuentas corrientes de clientes</div>
 					<div>En pesos: {{ importe(tablero.consolidado.deuda_clientes_pesos) }}</div>
 					<div>En dólares: {{ importe(tablero.consolidado.deuda_clientes_dolares, 'US$') }}</div>
 					<div class="un-tablero__nota">Los clientes son compartidos entre unidades.</div>
@@ -117,7 +123,33 @@ export default {
 		 * @returns {Array} Filas de la tabla (unidades, «Sin unidad» si no es 0 y total).
 		 */
 		filas() {
-			return this.tablero ? filas_del_tablero(this.tablero) : []
+			if (!this.tablero) {
+				return []
+			}
+			let tablero = this.tablero
+			let filas = filas_del_tablero(tablero)
+			// Cuentas por unidad (c3): "Sin unidad" también se muestra si lo único que tiene es deuda de clientes (saldos
+			// anteriores a la extensión, sin movimientos); si no, esa deuda no aparecería en ninguna fila.
+			let sin = tablero.sin_unidad || {}
+			let tiene_fila_sin_unidad = filas.some(fila => fila.nombre == 'Sin unidad')
+			if (!tiene_fila_sin_unidad && (Number(sin.deuda_clientes_pesos) !== 0 || Number(sin.deuda_clientes_dolares) !== 0)) {
+				filas.splice(filas.length - 1, 0, { nombre: 'Sin unidad', color: null, es_total: false, ventas: sin.ventas, cajas_pesos: sin.cajas_pesos, cajas_dolares: sin.cajas_dolares })
+			}
+			// A cada fila se le suma su deuda de clientes (la fila de unidad se busca por nombre; el total es el consolidado).
+			return filas.map(function(fila) {
+				let origen = null
+				if (fila.es_total) {
+					origen = tablero.consolidado
+				} else if (fila.nombre == 'Sin unidad') {
+					origen = tablero.sin_unidad
+				} else {
+					origen = tablero.unidades.find(unidad => unidad.name == fila.nombre)
+				}
+				return Object.assign({}, fila, {
+					deuda_pesos: origen ? origen.deuda_clientes_pesos : 0,
+					deuda_dolares: origen ? origen.deuda_clientes_dolares : 0,
+				})
+			})
 		},
 		/**
 		 * @returns {Boolean} ¿Puede asignar lo que quedó sin unidad?

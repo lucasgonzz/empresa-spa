@@ -11,6 +11,8 @@ axios.defaults.baseURL = env('VUE_APP_API_URL')
  *                                           sin_unidad: { address_ids, caja_ids, afip_information_ids } }
  * - POST   api/business-units            -> 201 { model }   PUT/DELETE api/business-units/{id}
  * - GET    api/business-units/dashboard?desde&hasta -> { unidades, sin_unidad, consolidado }
+ * - GET    api/business-units/opciones -> [{ id, name, color }] (cuentas por unidad, c3; sin permiso extra)
+ * - GET    api/business-units/credit-account/{id}/saldos -> { unidades: [{ id, name, color, saldo }], sin_unidad, consolidado }
  * - Los errores de negocio llegan como 422 con `message` y se muestran tal cual.
  *
  * Todo con promesas (.then()/.catch()).
@@ -55,6 +57,14 @@ export default {
 		sin_unidad: { address_ids: [], caja_ids: [], afip_information_ids: [] },
 		/* Tablero del último período pedido (null = todavía no se pidió). */
 		tablero: null,
+		/* Unidades para los selectores de cobro, notas y saldo inicial (cuentas por unidad, c3). null = todavía no se pidieron. */
+		opciones: null,
+		/* Saldos por unidad de la cuenta corriente abierta (respuesta de la API; null = todavía no se pidieron). */
+		saldos_de_cuenta: null,
+		/* Unidad elegida en Tesorería: null = todas, 0 = sin unidad, otro = esa unidad. */
+		unidad_tesoreria: null,
+		/* Unidad elegida en las fichas de la cuenta corriente: null = todos los movimientos, 0 = sin unidad, otro = esa unidad. */
+		unidad_filtro_cuenta: null,
 	},
 	mutations: {
 		set_listado(state, datos) {
@@ -63,6 +73,18 @@ export default {
 		},
 		set_tablero(state, tablero) {
 			state.tablero = tablero
+		},
+		set_opciones(state, opciones) {
+			state.opciones = opciones
+		},
+		set_saldos_de_cuenta(state, saldos) {
+			state.saldos_de_cuenta = saldos
+		},
+		set_unidad_tesoreria(state, unidad_id) {
+			state.unidad_tesoreria = unidad_id
+		},
+		set_unidad_filtro_cuenta(state, unidad_id) {
+			state.unidad_filtro_cuenta = unidad_id
 		},
 	},
 	actions: {
@@ -139,6 +161,49 @@ export default {
 			dispatch('caja/getModels', null, { root: true })
 			dispatch('afip_information/getModels', null, { root: true })
 			return dispatch('cargar')
+		},
+		/**
+		 * Trae las unidades para los selectores de los formularios de cobro. Una sola vez por sesión: si ya están, no vuelve a
+		 * pedirlas. No pide permiso de lectura de unidades, así que sirve para cualquier empleado.
+		 *
+		 * @param {Object} contexto Contexto de Vuex.
+		 * @returns {Promise} Resuelve con la lista de opciones (vacía si falla).
+		 */
+		cargar_opciones({ commit, state }) {
+			if (state.opciones !== null) {
+				return Promise.resolve(state.opciones)
+			}
+			return axios.get(BASE_API + '/opciones')
+			.then(function(res) {
+				commit('set_opciones', res.data)
+				return res.data
+			})
+			.catch(function(err) {
+				console.log(err)
+				return []
+			})
+		},
+		/**
+		 * Pide el saldo de una cuenta corriente repartido por unidad.
+		 *
+		 * @param {Object} contexto Contexto de Vuex.
+		 * @param {Number} credit_account_id
+		 * @returns {Promise} Resuelve con los saldos (null si falla).
+		 */
+		pedir_saldos_de_cuenta({ commit }, credit_account_id) {
+			indicar_carga(commit, true, 'Calculando el saldo por unidad')
+			return axios.get(BASE_API + '/credit-account/' + credit_account_id + '/saldos')
+			.then(function(res) {
+				indicar_carga(commit, false)
+				commit('set_saldos_de_cuenta', res.data)
+				return res.data
+			})
+			.catch(function(err) {
+				indicar_carga(commit, false)
+				console.log(err)
+				commit('set_saldos_de_cuenta', null)
+				return null
+			})
 		},
 		/**
 		 * Pide el tablero consolidado de un período.
