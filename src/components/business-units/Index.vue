@@ -13,6 +13,8 @@
 
 		<units-list v-else-if="vista == 'unidades'"></units-list>
 
+		<transfers v-else-if="vista == 'transferencias'"></transfers>
+
 	</div>
 </template>
 <script>
@@ -22,14 +24,19 @@
 	Vistas (la activa se refleja en la URL, /unidades-de-negocio/<vista>):
 	- tablero: ventas y cajas por unidad y total del negocio, y la deuda de clientes consolidada.
 	- unidades: alta, edición y baja de las unidades y su asignación de sucursales, cajas y puntos de venta.
+	- transferencias: pedidos, envíos y recepciones de mercadería entre unidades (misión transferencias-entre-unidades, c2).
+	Cada solapa se ve según su permiso: `unidades_negocio.index` abre Tablero y Unidades; `unidades_transferencias.index`, Transferencias.
 */
-const VISTAS_VALIDAS = ['tablero', 'unidades']
+import { pestanias_visibles } from '@/utils/transferencias_entre_unidades'
+
+const VISTAS_VALIDAS = ['tablero', 'unidades', 'transferencias']
 
 export default {
 	components: {
 		HorizontalNav: () => import('@/common-vue/components/horizontal-nav/Index'),
 		Dashboard: () => import('@/components/business-units/Dashboard'),
 		UnitsList: () => import('@/components/business-units/UnitsList'),
+		Transfers: () => import('@/components/business-units/transfers/Index'),
 	},
 	data() {
 		return {
@@ -44,10 +51,23 @@ export default {
 		 * @returns {Array}
 		 */
 		nav_items() {
-			return [
+			let todos = [
 				{ name: 'Tablero', route_value: 'tablero', testid: 'unidades-de-negocio-vista-tablero' },
 				{ name: 'Unidades', route_value: 'unidades', testid: 'unidades-de-negocio-vista-unidades' },
+				{ name: 'Transferencias', route_value: 'transferencias', testid: 'unidades-de-negocio-vista-transferencias' },
 			]
+			let visibles = this.solapas_visibles
+			return todos.filter(function(item) {
+				return visibles.indexOf(item.route_value) != -1
+			})
+		},
+		/**
+		 * Solapas que ve el usuario según sus permisos.
+		 *
+		 * @returns {Array}
+		 */
+		solapas_visibles() {
+			return pestanias_visibles(this.can)
 		},
 	},
 	watch: {
@@ -65,7 +85,13 @@ export default {
 		 * @returns {void}
 		 */
 		aplicar_vista_de_la_url(view) {
-			this.vista = VISTAS_VALIDAS.indexOf(view) != -1 ? view : 'tablero'
+			let visibles = this.solapas_visibles
+			if (VISTAS_VALIDAS.indexOf(view) != -1 && visibles.indexOf(view) != -1) {
+				this.vista = view
+			} else {
+				/* Sin permiso para la solapa pedida (o sin vista en la URL): la primera que sí ve. */
+				this.vista = visibles.length ? visibles[0] : 'tablero'
+			}
 		},
 		/**
 		 * Cambia de solapa y lo refleja en la URL sin recargar.
@@ -75,7 +101,7 @@ export default {
 		 */
 		al_elegir_vista(elegido) {
 			let vista = elegido && elegido.route_value ? elegido.route_value : elegido
-			if (VISTAS_VALIDAS.indexOf(vista) == -1) {
+			if (VISTAS_VALIDAS.indexOf(vista) == -1 || this.solapas_visibles.indexOf(vista) == -1) {
 				return
 			}
 			this.vista = vista

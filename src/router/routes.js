@@ -502,7 +502,7 @@ export default [
 		path: '/unidades-de-negocio',
 		name: 'unidades_de_negocio',
 		component: '@/views/BusinessUnits',
-		can: 'unidades_negocio.index',
+		can: ['unidades_negocio.index', 'unidades_transferencias.index'],
 		if_has_extencion: 'multiempresa',
 		params: {
 			view: 'tablero',
