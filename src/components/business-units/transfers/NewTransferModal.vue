@@ -40,6 +40,14 @@
 
 		<div v-for="(articulo, indice) in articulos" :key="'art-' + articulo.id" class="tr-nueva__fila" data-testid="transferencia-articulo">
 			<span class="tr-nueva__nombre">{{ articulo.name }}</span>
+			<!-- Un artículo con variantes se pide por variante (igual que en el movimiento de depósito). -->
+			<b-form-select
+			v-if="articulo.variants.length"
+			v-model="articulo.article_variant_id"
+			:options="opciones_de_variante(articulo.variants)"
+			size="sm"
+			class="tr-nueva__variante"
+			data-testid="transferencia-variante"></b-form-select>
 			<b-form-input
 			v-model="articulo.amount"
 			type="number"
@@ -67,6 +75,7 @@
 <script>
 import SearchComponent from '@/common-vue/components/search/Index'
 import { mensaje_de_error } from '@/store/unit_transfer'
+import { armar_payload_pedido, opciones_de_variante, validar_pedido } from '@/utils/transferencias_entre_unidades'
 
 /*
 	Alta de un pedido de transferencia: sucursal de origen y de destino, artículos con cantidad y una nota. «Guardar pedido» solo
@@ -83,7 +92,7 @@ export default {
 			from_address_id: null,
 			to_address_id: null,
 			notes: '',
-			/* Artículos del pedido: [{ id, name, amount }]. */
+			/* Artículos del pedido: [{ id, name, amount, variants, article_variant_id }]. */
 			articulos: [],
 			/* Modelo del buscador (el search-component escribe `article_id` acá). */
 			modelo_de_busqueda: { article_id: 0 },
@@ -125,6 +134,13 @@ export default {
 			this.clave_del_buscador++
 		},
 		/**
+		 * @param {Array} variantes Variantes del artículo.
+		 * @returns {Array} Opciones del select de variante.
+		 */
+		opciones_de_variante(variantes) {
+			return opciones_de_variante(variantes)
+		},
+		/**
 		 * Agrega el artículo elegido en el buscador.
 		 *
 		 * @param {Object} resultado { model } que emite el search-component.
@@ -139,7 +155,7 @@ export default {
 				return actual.id == articulo.id
 			})
 			if (!ya_esta) {
-				this.articulos.push({ id: articulo.id, name: articulo.name, amount: '' })
+				this.articulos.push({ id: articulo.id, name: articulo.name, amount: '', variants: articulo.article_variants || [], article_variant_id: null })
 			}
 			this.clave_del_buscador++
 		},
@@ -159,30 +175,13 @@ export default {
 		guardar(enviar_ahora) {
 			let self = this
 			this.error = ''
-			if (!this.from_address_id || !this.to_address_id) {
-				this.error = 'Elegí la sucursal de origen y la de destino.'
+			let form = { from_address_id: this.from_address_id, to_address_id: this.to_address_id, notes: this.notes, articulos: this.articulos }
+			let error = validar_pedido(form)
+			if (error) {
+				this.error = error
 				return
 			}
-			if (this.from_address_id == this.to_address_id) {
-				this.error = 'El depósito de origen y el de destino tienen que ser distintos.'
-				return
-			}
-			let articles = []
-			this.articulos.forEach(function(articulo) {
-				if (Number(articulo.amount) > 0) {
-					articles.push({ id: articulo.id, pivot: { amount: Number(articulo.amount), article_variant_id: null } })
-				}
-			})
-			if (!articles.length) {
-				this.error = 'Agregá al menos un artículo con cantidad mayor a cero.'
-				return
-			}
-			this.$store.dispatch('unit_transfer/crear', {
-				from_address_id: this.from_address_id,
-				to_address_id: this.to_address_id,
-				notes: this.notes,
-				articles: articles,
-			})
+			this.$store.dispatch('unit_transfer/crear', armar_payload_pedido(form))
 			.then(function(modelo) {
 				self.$bvModal.hide('transferencia-nueva')
 				self.$emit('guardada')
@@ -213,6 +212,9 @@ export default {
 
 	&__cantidad
 		width: 110px
+
+	&__variante
+		width: 160px
 
 	&__acciones
 		display: flex

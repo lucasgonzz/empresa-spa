@@ -95,6 +95,22 @@ export default {
 			return formatear_numero(valor, 0, 2)
 		},
 		/**
+		 * " · Talle M" si el renglón del pedido es de una variante; vacío si no.
+		 *
+		 * @param {Object} articulo Artículo del pedido (con `pivot` y `article_variants`).
+		 * @returns {String}
+		 */
+		texto_de_variante(articulo) {
+			let variante_id = articulo.pivot.article_variant_id
+			let texto = ''
+			;(articulo.article_variants || []).forEach(function(variante) {
+				if (variante.id == variante_id) {
+					texto = ' · ' + variante.variant_description
+				}
+			})
+			return texto
+		},
+		/**
 		 * Arma los renglones desde los artículos del pedido (se propone enviar todo lo pedido).
 		 *
 		 * @returns {void}
@@ -111,7 +127,7 @@ export default {
 				let renglon = {
 					clave: articulo.id + ':' + (articulo.pivot.article_variant_id || 0),
 					article_id: articulo.id,
-					article_name: articulo.name,
+					article_name: articulo.name + self.texto_de_variante(articulo),
 					article_variant_id: articulo.pivot.article_variant_id,
 					pedido: articulo.pivot.amount,
 					amount: articulo.pivot.amount,

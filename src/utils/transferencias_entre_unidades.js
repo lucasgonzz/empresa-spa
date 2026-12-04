@@ -218,3 +218,73 @@ export function pestanias_visibles(can) {
 	}
 	return solapas
 }
+
+/**
+ * Valida el pedido antes de mandarlo (mismos textos que la API). Un artículo con variantes se pide siempre por variante.
+ *
+ * @param {Object} form { from_address_id, to_address_id, articulos: [{ id, name, amount, variants?, article_variant_id? }] }
+ * @returns {String|null} El texto del primer error, o null si está bien.
+ */
+export function validar_pedido(form) {
+	if (!form.from_address_id || !form.to_address_id) {
+		return 'Elegí la sucursal de origen y la de destino.'
+	}
+	if (form.from_address_id == form.to_address_id) {
+		return 'El depósito de origen y el de destino tienen que ser distintos.'
+	}
+	let con_cantidad = (form.articulos || []).filter(function(articulo) {
+		return a_numero(articulo.amount) > 0
+	})
+	if (!con_cantidad.length) {
+		return 'Agregá al menos un artículo con cantidad mayor a cero.'
+	}
+	let error = null
+	con_cantidad.forEach(function(articulo) {
+		if (!error && articulo.variants && articulo.variants.length && !articulo.article_variant_id) {
+			error = 'Elegí la variante de «' + articulo.name + '».'
+		}
+	})
+	return error
+}
+
+/**
+ * Cuerpo del POST del pedido (el mismo `articles` que el movimiento de depósito): sólo los artículos con cantidad, cada uno con
+ * su variante si la tiene.
+ *
+ * @param {Object} form { from_address_id, to_address_id, notes, articulos }
+ * @returns {Object} { from_address_id, to_address_id, notes, articles: [{ id, pivot: { amount, article_variant_id } }] }
+ */
+export function armar_payload_pedido(form) {
+	let articulos = []
+	;(form.articulos || []).forEach(function(articulo) {
+		if (a_numero(articulo.amount) > 0) {
+			articulos.push({
+				id: a_numero(articulo.id),
+				pivot: {
+					amount: a_numero(articulo.amount),
+					article_variant_id: articulo.article_variant_id ? a_numero(articulo.article_variant_id) : null,
+				},
+			})
+		}
+	})
+	return {
+		from_address_id: form.from_address_id,
+		to_address_id: form.to_address_id,
+		notes: form.notes || '',
+		articles: articulos,
+	}
+}
+
+/**
+ * Opciones del select de variante de un artículo (la primera es «Variante», sin elegir).
+ *
+ * @param {Array} variantes Variantes del artículo ({ id, variant_description }).
+ * @returns {Array} [{ value, text }]
+ */
+export function opciones_de_variante(variantes) {
+	let opciones = [{ value: null, text: 'Variante' }]
+	;(variantes || []).forEach(function(variante) {
+		opciones.push({ value: variante.id, text: variante.variant_description })
+	})
+	return opciones
+}
