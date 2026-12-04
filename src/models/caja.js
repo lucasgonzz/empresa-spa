@@ -27,20 +27,21 @@ export default {
 			use_store_models: true,
 			// if_has_extencion: 'resumen_caja',
 		},
-		// Misión t193: sucursales donde TAMBIÉN se usa la caja (además de la propia). Sólo se muestra si la caja
-		// tiene una sucursal propia (caja_tiene_sucursal en mixins/model_functions.js).
+		// Misión t193: sucursales donde TAMBIÉN se usa la caja (además de la propia). Se muestra siempre: el formulario
+		// trabaja sobre una copia no reactiva y un v_if_function no se recalcularía al cambiar la sucursal. El buscador
+		// filtra por calle (props_to_filter) y no crea sucursales nuevas (save_if_not_exist: false).
 		{
 			text: 'Sucursales adicionales donde se usa',
 			key: 'addresses',
 			type: 'search',
 			store: 'address',
-			search_on_models_by: 'street',
-			v_if_function: 'caja_tiene_sucursal',
+			save_if_not_exist: false,
 			descriptions: [
-				'Además de su sucursal, se puede elegir para cobrar en Vender desde estas sucursales. Es la misma caja: mismo saldo, aperturas e historial. Si la dejás vacía, se usa sólo en su sucursal.',
+				'Además de su sucursal propia, se puede elegir para cobrar en Vender desde estas sucursales. Es la misma caja: mismo saldo, aperturas e historial. Si la caja es de "todas las sucursales" no hace falta completarlo (ya se usa en todas); si la dejás vacía, se usa sólo en su sucursal.',
 			],
 			belongs_to_many: {
 				model_name: 'address',
+				props_to_filter: ['street'],
 				props_to_show: [
 					{
 						text: 'Sucursal',

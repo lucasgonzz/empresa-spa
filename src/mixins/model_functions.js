@@ -1157,18 +1157,6 @@ export default {
             return !!model && model.tipo === 'recibido'
         },
         /**
-         * Muestra «Sucursales adicionales donde se usa» de la caja sólo si la caja tiene una sucursal propia:
-         * con «todas» (sin sucursal) ya se usa en todas y el campo no tiene sentido (misión t193).
-         * Lo evalúa common-vue con `v_if_function: 'caja_tiene_sucursal'`.
-         *
-         * @param {object} prop
-         * @param {object} model La caja que se edita.
-         * @returns {boolean}
-         */
-        caja_tiene_sucursal(prop, model) {
-            return !!(model && Number(model.address_id))
-        },
-        /**
          * Idem para el Proveedor de solo lectura: solo en un cheque emitido.
          *
          * @param {object} prop
