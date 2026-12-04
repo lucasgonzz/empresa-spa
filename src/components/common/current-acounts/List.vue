@@ -234,6 +234,15 @@ export default {
          *
          * @returns {Object|null}
          */
+        /**
+         * Corte de activación de las unidades que expone la API en los saldos (null si todavía no llegaron).
+         *
+         * @returns {String|null}
+         */
+        activa_desde() {
+            let saldos = this.$store.state.business_unit.saldos_de_cuenta
+            return saldos ? saldos.activa_desde : null
+        },
         unidad_filtrada() {
             let saldos = this.$store.state.business_unit.saldos_de_cuenta
             if (this.unidad_elegida === null || !saldos) {
@@ -251,7 +260,7 @@ export default {
             if (this.unidad_elegida === null) {
                 return movimientos
             }
-            return filtrar_movimientos_por_unidad(movimientos, this.$store.state.address.models, this.unidad_elegida)
+            return filtrar_movimientos_por_unidad(movimientos, this.$store.state.address.models, this.unidad_elegida, this.activa_desde)
         },
         properties() {
             // get_properties_to_show_ordenadas (mixin global generals/model-meta.js) lee

@@ -211,6 +211,7 @@ export default {
                 cajas: this.$store.state.caja.models,
                 user: this.user,
                 addresses: this.$store.state.address.models,
+                activa_desde: this.$store.state.business_unit.saldos_de_cuenta ? this.$store.state.business_unit.saldos_de_cuenta.activa_desde : null,
             })
         },
         title() {

@@ -28,19 +28,42 @@ function unidad_de_sucursal(address_id, addresses) {
 }
 
 /**
+ * ¿El movimiento es anterior a la activación de las unidades de negocio? La API deduce la unidad por la sucursal sólo para los
+ * movimientos con fecha igual o posterior a `activa_desde` (la primera unidad del dueño); lo anterior es "Sin unidad" salvo que
+ * traiga la unidad grabada. Los dos valores llegan serializados igual (ISO), así que se comparan como fechas.
+ *
+ * @param {Object} movimiento
+ * @param {String|null} activa_desde Fecha de activación que expone la API en los saldos (null/undefined = sin corte).
+ * @returns {Boolean}
+ */
+function es_anterior_a_la_activacion(movimiento, activa_desde) {
+	if (!activa_desde || !movimiento.created_at) {
+		return false
+	}
+	let creado = new Date(movimiento.created_at).getTime()
+	let corte = new Date(activa_desde).getTime()
+	return !isNaN(creado) && !isNaN(corte) && creado < corte
+}
+
+/**
  * Unidad de un movimiento de cuenta corriente: la grabada en el movimiento (cobros, notas y saldo inicial); si no, la de la
- * sucursal de su venta; si no, la de la sucursal de su compra; si nada, null (sin unidad).
+ * sucursal de su venta; si no, la de la sucursal de su compra; si nada, null (sin unidad). La deducción por sucursal sólo vale
+ * para movimientos con fecha >= `activa_desde` (el mismo corte que usa la API).
  *
  * @param {Object} movimiento Movimiento de `GET api/current-acount/{id}/{n}`.
  * @param {Array} addresses Sucursales del store (con `business_unit_id`).
+ * @param {String|null} [activa_desde] Corte de activación (opcional: sin él no hay corte).
  * @returns {Number|null}
  */
-export function unidad_del_movimiento(movimiento, addresses) {
+export function unidad_del_movimiento(movimiento, addresses, activa_desde) {
 	if (!movimiento) {
 		return null
 	}
 	if (movimiento.business_unit_id !== null && typeof movimiento.business_unit_id !== 'undefined') {
 		return movimiento.business_unit_id
+	}
+	if (es_anterior_a_la_activacion(movimiento, activa_desde)) {
+		return null
 	}
 	if (movimiento.sale) {
 		return unidad_de_sucursal(movimiento.sale.address_id, addresses)
@@ -57,14 +80,15 @@ export function unidad_del_movimiento(movimiento, addresses) {
  * @param {Array} movimientos
  * @param {Array} addresses
  * @param {Number|null} unidad_id null = todos (la misma lista); 0 = los que no tienen unidad; otro = los de esa unidad.
+ * @param {String|null} [activa_desde] Corte de activación de la API (opcional).
  * @returns {Array}
  */
-export function filtrar_movimientos_por_unidad(movimientos, addresses, unidad_id) {
+export function filtrar_movimientos_por_unidad(movimientos, addresses, unidad_id, activa_desde) {
 	if (unidad_id === null || typeof unidad_id === 'undefined') {
 		return movimientos
 	}
 	return movimientos.filter(function(movimiento) {
-		let unidad = unidad_del_movimiento(movimiento, addresses)
+		let unidad = unidad_del_movimiento(movimiento, addresses, activa_desde)
 		if (unidad_id === 0) {
 			return unidad === null
 		}
@@ -76,18 +100,24 @@ export function filtrar_movimientos_por_unidad(movimientos, addresses, unidad_id
  * Unidad que se sugiere al cobrar, por orden de prioridad: la del primer movimiento elegido que tenga unidad; la de la primera
  * caja con unidad entre las filas de pago; la de la sucursal del usuario; null.
  *
- * @param {Object} datos { elegidos, payment_methods, cajas, user, addresses }
+ * @param {Object} datos { elegidos, payment_methods, cajas, user, addresses, activa_desde (opcional) }
  * @returns {Number|null}
  */
 export function unidad_por_defecto_del_pago(datos) {
 	let unidad = null
-	;(datos.elegidos || []).forEach(function(movimiento) {
+	let elegidos = datos.elegidos || []
+	elegidos.forEach(function(movimiento) {
 		if (unidad === null) {
-			unidad = unidad_del_movimiento(movimiento, datos.addresses)
+			unidad = unidad_del_movimiento(movimiento, datos.addresses, datos.activa_desde)
 		}
 	})
 	if (unidad !== null) {
 		return unidad
+	}
+	// Si lo que se va a cobrar es deuda "Sin unidad", no se propone ninguna: la API rechaza un cobro de una unidad dirigido a un
+	// movimiento sin unidad.
+	if (elegidos.length) {
+		return null
 	}
 	;(datos.payment_methods || []).forEach(function(fila) {
 		if (unidad !== null || !fila.caja_id) {
