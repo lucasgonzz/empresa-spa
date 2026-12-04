@@ -5,6 +5,10 @@ id="current-acounts-nota-credito"
 data-tour="cuentas_corrientes.modal_nota_credito" 
 title="Nota Credito" 
 hide-footer>
+    <!-- Cuentas por unidad (c3): sólo con la extensión `multiempresa`. -->
+    <select-unidad-de-negocio
+    v-model="business_unit_id"
+    :tocada.sync="unidad_tocada"></select-unidad-de-negocio>
     <b-form-group>
         <b-form-input
         type="number"
@@ -28,6 +32,8 @@ hide-footer>
 </template>
 <script>
 import BtnLoader from '@/common-vue/components/BtnLoader'
+import SelectUnidadDeNegocio from '@/components/common/current-acounts/SelectUnidadDeNegocio'
+import { parametros_de_unidad } from '@/utils/cuentas_por_unidad'
 
 import clients from '@/mixins/clients'
 import current_acounts from '@/mixins/current_acounts'
@@ -35,7 +41,8 @@ export default {
     name: 'CurrentAcountNotaCredito',
     mixins: [clients, current_acounts],
     components: {
-        BtnLoader
+        BtnLoader,
+        SelectUnidadDeNegocio,
     },
     data() {
         return {
@@ -44,6 +51,9 @@ export default {
                description: '',
             },
             loading: false,
+            // Unidad de la nota (null = sin unidad) y si la persona ya la eligió a mano.
+            business_unit_id: null,
+            unidad_tocada: false,
         }
     },
     computed: {
@@ -59,6 +69,7 @@ export default {
                 model_id            : this.from_model.id,
                 model_name          : this.from_model_name,
                 form                : this.form,
+                ...parametros_de_unidad(this.business_unit_id, this.hasExtencion('multiempresa')),
             })
             .then(() => {
                 this.$store.dispatch('current_acount/getModels')
@@ -83,6 +94,8 @@ export default {
         clear() {
             this.form.nota_credito = ''
             this.form.description = ''
+            this.business_unit_id = null
+            this.unidad_tocada = false
         }
     }
 }

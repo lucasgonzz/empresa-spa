@@ -2,6 +2,16 @@
 <div
 class="cc-lista">
     <!--
+        Misión cuentas-por-unidad (c3): con una ficha de unidad elegida (SaldosPorUnidad.vue) la lista muestra sólo los
+        movimientos de esa unidad y avisa cuánto es el saldo de la unidad. Sin filtro no se dibuja nada.
+    -->
+    <div
+    v-if="unidad_filtrada"
+    class="cc-lista__unidad"
+    data-testid="aviso-unidad-filtrada">
+        Mostrando los movimientos de {{ unidad_filtrada.nombre }} · saldo de la unidad {{ price(unidad_filtrada.saldo) }}
+    </div>
+    <!--
         La caja con radio, sombra y recorte se pone SOLO cuando hay movimientos. Cuando no los hay,
         lo que dibuja TableComponent es el estado vacio de mas abajo, y una tarjeta con sombra
         alrededor de un cartel que dice "no hay nada" es justo lo contrario de lo que ese cartel
@@ -150,6 +160,7 @@ import current_acounts from '@/mixins/current_acounts'
 import print from '@/mixins/current_acounts/print' 
 import { consolidada_en } from '@/utils/consolidar_desde_cuenta_corriente'
 import { abre_detalle_propio, detalle_de_movimiento_manual } from '@/utils/detalle_movimiento_manual'
+import { filtrar_movimientos_por_unidad } from '@/utils/cuentas_por_unidad'
 export default {
     mixins: [current_acounts, print],
     components: {
@@ -210,8 +221,37 @@ export default {
         to_show() {
             return this.$store.state[this.model_name].to_show
         },
+        /**
+         * Unidad elegida en las fichas de saldo (null = ninguna, 0 = sin unidad, otro = esa unidad).
+         *
+         * @returns {Number|null}
+         */
+        unidad_elegida() {
+            return this.$store.state.business_unit.unidad_filtro_cuenta
+        },
+        /**
+         * Nombre y saldo de la unidad filtrada, para el aviso de arriba (null sin filtro o sin saldos todavía).
+         *
+         * @returns {Object|null}
+         */
+        unidad_filtrada() {
+            let saldos = this.$store.state.business_unit.saldos_de_cuenta
+            if (this.unidad_elegida === null || !saldos) {
+                return null
+            }
+            if (this.unidad_elegida === 0) {
+                return { nombre: 'Sin unidad', saldo: saldos.sin_unidad }
+            }
+            let unidad = saldos.unidades.find(u => u.id === this.unidad_elegida)
+            return unidad ? { nombre: unidad.name, saldo: unidad.saldo } : null
+        },
         models() {
-            return this.$store.state[this.model_name].models
+            let movimientos = this.$store.state[this.model_name].models
+            // Cuentas por unidad (c3): sin filtro elegido la lista es EXACTAMENTE la de siempre (la misma referencia).
+            if (this.unidad_elegida === null) {
+                return movimientos
+            }
+            return filtrar_movimientos_por_unidad(movimientos, this.$store.state.address.models, this.unidad_elegida)
         },
         properties() {
             // get_properties_to_show_ordenadas (mixin global generals/model-meta.js) lee
@@ -222,6 +262,10 @@ export default {
             let props = this.get_properties_to_show_ordenadas(this.model_name)
             if (!props.length) {
                 props = this.get_properties_to_show(this.model_name)
+            }
+            // Con una unidad filtrada se quita la columna Saldo: es el saldo corrido de la cuenta entera, no el de la unidad.
+            if (this.unidad_elegida !== null) {
+                props = props.filter(prop => prop.key !== 'saldo')
             }
             if (this.models.some(model => model.sale && model.sale.en_acopio)) {
                 return [{ key: 'table_left_options', text: 'Acopio' }, ...props]
@@ -503,4 +547,12 @@ export default {
 		margin: 6px 0 0
 		font-size: 0.85rem
 		color: var(--color-text-secondary)
+
+// Aviso de la unidad filtrada (cuentas por unidad, c3). Tokens de color, nunca hexadecimales.
+.cc-lista__unidad
+	padding: 8px 20px
+	font-size: 0.875rem
+	color: var(--color-text-secondary)
+	background: var(--bg-card)
+	border-bottom: 1px solid var(--color-border)
 </style>
