@@ -1,3 +1,5 @@
+import { es_visible_en_la_unidad } from '@/utils/unidades_de_negocio'
+
 export default {
 	computed: {
 		// cajas() {
@@ -84,6 +86,17 @@ export default {
 				inicializado la coleccion.
 			*/
 			let cajas = this.$store.state.caja.models
+
+			/*
+				Con la extension `multiempresa`, la caja por defecto no se elige si el filtro por unidad la esconde en esta
+				sucursal: quedaria elegida una caja que el desplegable no ofrece.
+			*/
+			if (caja_id && this.hasExtencion('multiempresa')) {
+				let caja = Array.isArray(cajas) ? cajas.find(c => c.id == caja_id) : null
+				if (!es_visible_en_la_unidad(caja, this.$store.state.address.models, address_id, true)) {
+					return
+				}
+			}
 
 			if (caja_id && Array.isArray(cajas) && cajas.length) {
 				this.$store.commit('vender/set_caja_id', caja_id)

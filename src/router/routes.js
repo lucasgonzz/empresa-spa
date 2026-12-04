@@ -496,6 +496,20 @@ export default [
 		icon: 'diagram-3',
 	},
 	{
+		// Unidades de negocio: sin la extensión ni el permiso el ítem no aparece en el menú (y la pantalla, si se
+		// entra por la URL, muestra el aviso y no pide datos).
+		text: 'Unidades de negocio',
+		path: '/unidades-de-negocio',
+		name: 'unidades_de_negocio',
+		component: '@/views/BusinessUnits',
+		can: 'unidades_negocio.index',
+		if_has_extencion: 'multiempresa',
+		params: {
+			view: 'tablero',
+		},
+		icon: 'buildings',
+	},
+	{
 		// Fórmulas y producción: sin la extensión el ítem no aparece en el menú (ni la pantalla sirve datos).
 		// Es una pantalla simple (fórmula + orden de un paso); Producción V2 conserva su propio ítem y su gate.
 		text: 'Fórmulas y producción',
