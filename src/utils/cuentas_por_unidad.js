@@ -216,6 +216,32 @@ export function cajas_de_tesoreria(cajas, unidad_id) {
 }
 
 /**
+ * Cajas que muestra la tabla de Tesorería. Sin unidad elegida devuelve las visibles, exactamente como antes. Con unidad elegida parte
+ * de lo que la tabla está mostrando (la búsqueda del store si hay una activa, si no todas las visibles), se queda con las que el
+ * usuario puede ver y las filtra por la unidad.
+ *
+ * Por qué hace falta: la tabla común (display/Index.vue) muestra el resultado de `filtered` del store apenas el listado está
+ * "filtrado" (el listado por defecto también lo marca), y en ese caso IGNORA la lista que le pasa la vista; por eso la vista le
+ * pasa además `mostrar_models_que_vinienen_por_prop_siempre` cuando hay una unidad elegida.
+ *
+ * @param {Object} datos { visibles, filtradas, esta_filtrado, unidad_id }
+ * @returns {Array}
+ */
+export function cajas_a_mostrar(datos) {
+	if (datos.unidad_id === null || typeof datos.unidad_id === 'undefined') {
+		return datos.visibles
+	}
+	let base = datos.esta_filtrado ? (datos.filtradas || []) : datos.visibles
+	let ids_visibles = datos.visibles.map(function(caja) {
+		return caja.id
+	})
+	let permitidas = base.filter(function(caja) {
+		return ids_visibles.indexOf(caja.id) !== -1
+	})
+	return cajas_de_tesoreria(permitidas, datos.unidad_id)
+}
+
+/**
  * Parámetro que se suma al POST de cobro, nota o saldo inicial: nada si la extensión no está activa o no hay unidad.
  *
  * @param {Number|null} unidad_id
