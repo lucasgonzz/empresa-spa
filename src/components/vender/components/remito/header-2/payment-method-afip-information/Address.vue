@@ -27,7 +27,7 @@
 		v-model="address_id"
 		dusk="address_id"
 		@change="al_cambiar_sucursal"
-		:options="getOptions({key: 'address_id', text: 'Direccion'})"></b-form-select>
+		:options="opciones_de_sucursal"></b-form-select>
 
 		<!--
 			Append nativo del input-group (alineacion perfecta). Lleva dos cosas que se pueden
@@ -88,6 +88,7 @@
 <script>
 import vender from '@/mixins/vender'
 import { AJUSTE_RECARGO } from '@/utils/ajuste_de_sucursal'
+import { sucursales_permitidas } from '@/utils/unidades_de_negocio'
 export default {
 	mixins: [vender],
 	props: {
@@ -147,6 +148,23 @@ export default {
 		},
 		addresses() {
 			return this.$store.state.address.models
+		},
+		/**
+		 * Opciones del select de sucursal. Con la extensión `multiempresa`, un empleado de una unidad sólo ve las
+		 * sucursales de su unidad, las que no tienen unidad y la que ya tiene elegida (nunca desaparece). Sin la
+		 * extensión es exactamente lo que daba `getOptions` hasta hoy.
+		 *
+		 * @returns {Array}
+		 */
+		opciones_de_sucursal() {
+			let opciones = this.getOptions({key: 'address_id', text: 'Direccion'})
+			if (!this.hasExtencion('multiempresa')) {
+				return opciones
+			}
+			let permitidas = sucursales_permitidas(this.addresses, this.user, true, this.address_id)
+			return opciones.filter(opcion => {
+				return !opcion.value || permitidas.some(sucursal => sucursal.id == opcion.value)
+			})
 		},
 		disabled() {
 			if (this.editando_venta_previa) {

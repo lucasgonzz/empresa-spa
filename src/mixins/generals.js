@@ -3,6 +3,7 @@ import { trae_precios_propios_por_moneda } from '@/utils/lista_precio_final'
 import moment from 'moment'
 import { env } from '@/runtime_config'
 import { opera_en_vender } from '@/utils/visibilidad_de_caja'
+import { cajas_de_la_unidad } from '@/utils/unidades_de_negocio'
 /* Código de barras sin espacios y siempre como texto: un campo vacío no tira (misión prueba-defectos-asistente-y-vender). */
 import { codigo_escaneado } from '@/utils/codigo_de_barras'
 /* El criterio unico de las ofertas por cantidad, espejo del helper de empresa-api. */
@@ -499,6 +500,9 @@ export default {
                         return true
                     }
                 })
+
+                // Con la extensión `multiempresa`, además sólo las cajas de la unidad de la sucursal (y las sin unidad).
+                cajas_disponibles = cajas_de_la_unidad(cajas_disponibles, this.$store.state.address.models, address_id, !!this.hasExtencion('multiempresa'))
             }
 
             // Solo las cajas que tienen asignada y pertenecen a una moneda 

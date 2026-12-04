@@ -60,6 +60,7 @@
 <script>
 
 import vender from '@/mixins/vender'
+import { puntos_de_venta_de_la_unidad } from '@/utils/unidades_de_negocio'
 
 import set_afip_tipo_comprobante from '@/mixins/vender/set_afip_tipo_comprobante'
 
@@ -233,11 +234,14 @@ export default {
 
 
 
-			return this.afip_informations.filter(afip_information => {
+			let filtrados = this.afip_informations.filter(afip_information => {
 
 				return !afip_information.address_id || afip_information.address_id == this.address_id
 
 			})
+
+			// Con la extensión `multiempresa`, además sólo los puntos de venta de la unidad de la sucursal (y los sin unidad).
+			return puntos_de_venta_de_la_unidad(filtrados, this.$store.state.address.models, this.address_id, !!this.hasExtencion('multiempresa'))
 
 		},
 
