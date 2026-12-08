@@ -236,6 +236,24 @@ const routes = [
         component: () => import('@/views/Accounting')
     },
     {
+        // Bienes de uso y amortizaciones (extensión 'bienes_de_uso'): /bienes-de-uso/bienes y /bienes-de-uso/rubros.
+        path: '/bienes-de-uso/:view?',
+        name: 'bienes_de_uso',
+        component: () => import('@/views/FixedAssets')
+    },
+    {
+        // Centros de costo (extensión 'centros_de_costo'): /centros-de-costo/centros, /imputaciones y /resultados.
+        path: '/centros-de-costo/:view?',
+        name: 'centros_de_costo',
+        component: () => import('@/views/CostCenters')
+    },
+    {
+        // Unidades de negocio (extensión 'multiempresa'): /unidades-de-negocio/tablero y /unidades-de-negocio/unidades.
+        path: '/unidades-de-negocio/:view?',
+        name: 'unidades_de_negocio',
+        component: () => import('@/views/BusinessUnits')
+    },
+    {
         // Fórmulas y producción (extensión 'formulas_produccion'): /formulas-produccion/ordenes y /formulas-produccion/formulas.
         path: '/formulas-produccion/:view?',
         name: 'formulas_produccion',
@@ -252,6 +270,12 @@ const routes = [
         path: '/facturas-de-credito',
         name: 'facturas_de_credito',
         component: () => import('@/views/FacturasDeCredito')
+    },
+    {
+        // Tableros externos (extensión 'api_datos'): claves de solo lectura para Power BI, Excel y Looker Studio.
+        path: '/tableros-externos',
+        name: 'tableros_externos',
+        component: () => import('@/views/TablerosExternos')
     },
     {
         path: '/agenda/:view?',

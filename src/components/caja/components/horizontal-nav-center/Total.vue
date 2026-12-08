@@ -86,6 +86,8 @@
 	</div>
 </template>
 <script>
+import { cajas_de_tesoreria } from '@/utils/cuentas_por_unidad'
+
 export default {
 	computed: {
 		/**
@@ -98,10 +100,12 @@ export default {
 		 * @returns {Array}
 		 */
 		cajas() {
+			let lista = this.$store.state.caja.models
 			if (this.$store.state.caja.filtered && this.$store.state.caja.filtered.length) {
-				return this.$store.state.caja.filtered
+				lista = this.$store.state.caja.filtered
 			}
-			return this.$store.state.caja.models
+			// Cuentas por unidad (c3): el total suma sólo las cajas de la unidad elegida (null = todas, la misma lista de siempre).
+			return cajas_de_tesoreria(lista, this.$store.state.business_unit.unidad_tesoreria)
 		},
 
 		/**

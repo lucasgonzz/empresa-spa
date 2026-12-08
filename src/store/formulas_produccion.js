@@ -3,7 +3,7 @@ import { env } from '@/runtime_config'
 axios.defaults.withCredentials = true
 axios.defaults.baseURL = env('VUE_APP_API_URL')
 
-import { normalizar_formula, normalizar_orden } from '@/utils/formulas_produccion'
+import { normalizar_analisis, normalizar_formula, normalizar_orden } from '@/utils/formulas_produccion'
 
 /**
  * Store de "Fórmulas y producción" (extensión `formulas_produccion`).
@@ -21,6 +21,8 @@ import { normalizar_formula, normalizar_orden } from '@/utils/formulas_produccio
  * - POST api/production-runs/preview → vista previa (no escribe)
  * - POST api/production-runs → 201 (orden nueva) o 200 (mismo client_token) → { model }
  * - POST api/production-runs/{id}/cancel → anula la orden
+ * - GET api/production-plans/pending-orders → { sales } (o { requires_extension, sales: [] })
+ * - POST api/production-plans/analyze → análisis · POST api/production-plans → { models, warnings }
  *
  * Todas las acciones prenden y apagan el loading global (auth/setMessage + auth/setLoading) en el
  * `then` y en el `catch`, y devuelven la promesa: en un error la rechazan para que el componente
@@ -129,7 +131,7 @@ export default {
 				return axios.get('api/formulas/' + id)
 			})
 			.then(function(res) {
-				return { formula: normalizar_formula(res.data.model), cost: res.data.cost || null }
+				return { formula: normalizar_formula(res.data.model), cost: res.data.cost || null, margin: res.data.margin || null }
 			})
 		},
 
@@ -254,6 +256,57 @@ export default {
 			})
 			.then(function(res) {
 				return normalizar_orden(res.data.model)
+			})
+		},
+
+		/**
+		 * Pide los pedidos (ventas por remitos) con algo pendiente de entregar.
+		 *
+		 * @param {Object} contexto Contexto de Vuex.
+		 * @returns {Promise} Resuelve con { sales, requires_extension }.
+		 */
+		cargar_pedidos({ commit }) {
+			return con_carga_global(commit, 'Cargando pedidos pendientes', function() {
+				return axios.get('api/production-plans/pending-orders')
+			})
+			.then(function(res) {
+				return { sales: res.data.sales || [], requires_extension: res.data.requires_extension || null }
+			})
+		},
+
+		/**
+		 * Analiza cuánto hay que producir para los pedidos elegidos (no escribe).
+		 *
+		 * @param {Object} contexto Contexto de Vuex.
+		 * @param {Array} sale_ids Ventas elegidas.
+		 * @returns {Promise} Resuelve con el análisis normalizado.
+		 */
+		analizar_pedidos({ commit }, sale_ids) {
+			return con_carga_global(commit, 'Calculando qué producir', function() {
+				return axios.post('api/production-plans/analyze', { sale_ids: sale_ids })
+			})
+			.then(function(res) {
+				return normalizar_analisis(res.data)
+			})
+		},
+
+		/**
+		 * Genera las órdenes planificadas de los pedidos elegidos.
+		 *
+		 * @param {Object} contexto Contexto de Vuex.
+		 * @param {Object} payload Cuerpo (`armar_payload_plan`, con `client_token`).
+		 * @returns {Promise} Resuelve con { ordenes, avisos }.
+		 */
+		generar_ordenes_planificadas({ commit }, payload) {
+			return con_carga_global(commit, 'Creando las órdenes planificadas', function() {
+				return axios.post('api/production-plans', payload)
+			})
+			.then(function(res) {
+				let ordenes = []
+				;(res.data.models || []).forEach(function(fila) {
+					ordenes.push(normalizar_orden(fila))
+				})
+				return { ordenes: ordenes, avisos: res.data.warnings || [] }
 			})
 		},
 

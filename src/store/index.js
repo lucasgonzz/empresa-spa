@@ -141,6 +141,10 @@ import agenda from '@/store/agenda'
 import article_lot from '@/store/article_lot'
 // Contabilidad por partida doble (extensión `contabilidad`, misión contabilidad-nucleo). No es un ABM: guarda su propio estado.
 import accounting from '@/store/accounting'
+// Centros de costo (misión centros-de-costo, d1).
+import cost_center from '@/store/cost_center'
+import business_unit from '@/store/business_unit'
+import unit_transfer from '@/store/unit_transfer'
 // Fórmulas y producción (extensión `formulas_produccion`): fórmulas con unidades y órdenes de producción.
 import formulas_produccion from '@/store/formulas_produccion'
 
@@ -471,6 +475,9 @@ export default new Vuex.Store({
         agenda,
         article_lot,
         accounting,
+        cost_center,
+        business_unit,
+        unit_transfer,
         formulas_produccion,
 
         article_discount_blanco,

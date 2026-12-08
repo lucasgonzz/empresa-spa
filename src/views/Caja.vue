@@ -17,6 +17,7 @@
 
 		<view-component
 		:models_to_show="models_to_show"
+		:mostrar_models_que_vinienen_por_prop_siempre="unidad_tesoreria !== null"
 		show_models_if_empty
 		model_name="caja">
 
@@ -66,6 +67,7 @@
 </template>
 <script>
 import { ve_en_tesoreria } from '@/utils/visibilidad_de_caja'
+import { cajas_a_mostrar } from '@/utils/cuentas_por_unidad'
 
 export default {
 	components: {
@@ -84,11 +86,44 @@ export default {
 		LiquidacionConfig: () => import('@/components/caja/modals/liquidacion-config/Index'),
 		LiquidacionTimeline: () => import('@/components/caja/modals/liquidacion-timeline/Index'),
 	},
+	beforeDestroy() {
+		// La unidad elegida en Tesorería no sobrevive a la pantalla: al volver a entrar se ven todas las cajas y el listado por defecto
+		// corre como siempre (con una unidad elegida la vista le avisa a la tabla que use sus propios modelos).
+		this.$store.commit('business_unit/set_unidad_tesoreria', null)
+	},
 	computed: {
 		cajas() {
 			return this.$store.state.caja.models 
 		},
+		/**
+		 * Cajas que muestra la tabla: las que el usuario puede ver en Tesorería y, con la extensión `multiempresa`, sólo las de
+		 * la unidad elegida arriba (cuentas por unidad, c3). Sin la extensión la unidad es null y la lista queda igual que antes.
+		 *
+		 * @returns {Array}
+		 */
 		models_to_show() {
+
+			return cajas_a_mostrar({
+				visibles: this.cajas_visibles,
+				filtradas: this.$store.state.caja.filtered,
+				esta_filtrado: !!this.$store.state.caja.is_filtered,
+				unidad_id: this.unidad_tesoreria,
+			})
+		},
+		/**
+		 * Unidad elegida en Tesorería (null = todas). Sin la extensión es siempre null.
+		 *
+		 * @returns {Number|null}
+		 */
+		unidad_tesoreria() {
+			return this.$store.state.business_unit.unidad_tesoreria
+		},
+		/**
+		 * Cajas que el usuario puede ver en Tesorería (sin el filtro por unidad).
+		 *
+		 * @returns {Array}
+		 */
+		cajas_visibles() {
 
 			if (this.is_admin) {
 

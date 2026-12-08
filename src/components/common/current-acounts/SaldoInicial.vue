@@ -4,6 +4,10 @@ v-if="from_model"
 id="saldo-inicial" 
 title="Saldo inicial" 
 hide-footer>
+	<!-- Cuentas por unidad (c3): sólo con la extensión `multiempresa`. -->
+	<select-unidad-de-negocio
+	v-model="business_unit_id"
+	:tocada.sync="unidad_tocada"></select-unidad-de-negocio>
 	<b-form-group>
 		<b-form-input
 		type="number"
@@ -31,6 +35,8 @@ hide-footer>
 </template>
 <script>
 import BtnLoader from '@/common-vue/components/BtnLoader'
+import SelectUnidadDeNegocio from '@/components/common/current-acounts/SelectUnidadDeNegocio'
+import { parametros_de_unidad } from '@/utils/cuentas_por_unidad'
 
 import clients from '@/mixins/clients'
 import current_acounts from '@/mixins/current_acounts'
@@ -39,12 +45,16 @@ export default {
 	mixins: [clients, current_acounts],
 	components: {
 		BtnLoader,
+		SelectUnidadDeNegocio,
 	},
 	data() {
 		return {
 			saldo_inicial: '',
 			is_for_debe: true,
 			loading: false,
+			// Unidad del saldo inicial (null = sin unidad) y si la persona ya la eligió a mano.
+			business_unit_id: null,
+			unidad_tocada: false,
 		}
 	},
 	methods: {
@@ -65,6 +75,7 @@ export default {
 					model_id	 : this.from_model.id,
 					is_for_debe  : this.is_for_debe,
 					saldo_inicial: this.saldo_inicial,
+					...parametros_de_unidad(this.business_unit_id, this.hasExtencion('multiempresa')),
 				})
 				.then(res => {
 					self.loading = false
@@ -115,6 +126,8 @@ export default {
 		clear() {
 			this.saldo_inicial = ''
 			this.is_for_debe = true
+			this.business_unit_id = null
+			this.unidad_tocada = false
 		}
 	}
 }
