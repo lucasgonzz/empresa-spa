@@ -151,7 +151,7 @@
 			misma fila.
 		-->
 		<div
-		v-if="inventory_performance"
+		v-if="inventory_performance || !solo_lectura"
 		class="stock-minimo-barra m-b-10">
 
 			<div class="stock-minimo-search">
@@ -174,8 +174,9 @@
 			</b-form-checkbox>
 
 			<!-- El Excel es siempre de los que avisan: con el filtro de apagados prendido no se ofrece. -->
-			<b-button v-if="!solo_apagados" size="sm" :disabled="loading_articles" @click="excel_stock_minimo">Excel</b-button>
+			<b-button v-if="inventory_performance && !solo_apagados" size="sm" :disabled="loading_articles" @click="excel_stock_minimo">Excel</b-button>
 			<props-to-show
+			v-if="inventory_performance"
 			model_name="inventory_performance"></props-to-show>
 		</div>
 
@@ -233,7 +234,7 @@
 		:hint="hay_busqueda_activa ? 'Probá con otro nombre, código de barras o código de proveedor.' : (solo_apagados ? 'Todos tus artículos avisan cuando bajan del mínimo.' : 'Ningún artículo está por debajo del mínimo que tenés configurado.')"></empty-state>
 
 		<!-- Caso 3: hay reporte y filas para mostrar -->
-		<template v-else-if="inventory_performance">
+		<template v-else-if="inventory_performance || solo_apagados">
 
 			<!-- Spinner de carga: se muestra arriba de la tabla sin ocultar las filas de la pagina anterior -->
 			<div
@@ -262,20 +263,14 @@
 					<span v-else>{{ avisa(articles_stock_minimo[data.index]) ? 'Sí' : 'No' }}</span>
 				</template>
 
-				<!-- Mínimo general del artículo (address_id null). -->
+				<!--
+					Un solo mínimo editable: el efectivo de la fila (`stock_min`, que la API deja con el de la
+					sucursal en una fila de sucursal). Se guarda contra el origen de esa fila. La columna
+					opcional «Stock mínimo del depósito» queda como texto histórico.
+				-->
 				<template v-slot:cell(stock_min)="data">
 					<stock-minimo-editable
-					:key="'min-g-'+row_key(articles_stock_minimo[data.index])"
-					modo="general"
-					:row="articles_stock_minimo[data.index]"
-					:puede_editar="puede_editar_general"></stock-minimo-editable>
-				</template>
-
-				<!-- Mínimo que la alerta de esta fila está usando (de la sucursal, o el general si no tiene propio). -->
-				<template v-slot:cell(stock_min_address)="data">
-					<stock-minimo-editable
-					:key="'min-o-'+row_key(articles_stock_minimo[data.index])"
-					modo="origen"
+					:key="'min-'+row_key(articles_stock_minimo[data.index])"
 					:row="articles_stock_minimo[data.index]"
 					:nombre_sucursal="nombre_sucursal(origen_del_minimo(articles_stock_minimo[data.index]))"
 					:puede_editar="puede_editar_origen(articles_stock_minimo[data.index])"></stock-minimo-editable>
@@ -307,7 +302,10 @@
 </template>
 <script>
 import inventory_performance from '@/mixins/inventory_performance'
+import inventory_performance_model from '@/models/inventory_performance'
 import { env } from '@/runtime_config'
+// Columnas con control que la solapa Alertas muestra siempre (aunque las preferencias guardadas no las traigan).
+const COLUMNAS_DE_LA_ALERTA = ['alertar_stock_minimo', 'stock_min']
 export default {
 	mixins: [inventory_performance],
 	components: {
@@ -373,7 +371,21 @@ export default {
 		 * @returns {Boolean}
 		 */
 		restringido_a_sucursal() {
-			return !!this.stock_minimo_scope && this.stock_minimo_scope.can_select === false
+			if (!!this.stock_minimo_scope && this.stock_minimo_scope.can_select === false) {
+				return true
+			}
+			// `article.edit_stock_only_sucursal` (la misma regla que la edición de stock por sucursal).
+			return !this.is_admin && this.can('article.edit_stock_only_sucursal')
+		},
+		/**
+		 * Id de la única sucursal que puede editar quien está restringido (null si no tiene una asignada).
+		 *
+		 * @returns {Number|null}
+		 */
+		sucursal_propia() {
+			let scope = this.stock_minimo_scope
+			let id = scope && scope.can_select === false ? scope.address_id : (this.user && this.user.address_id)
+			return id ? Number(id) : null
 		},
 		/**
 		 * «Avisar» y el mínimo general afectan a todas las sucursales: los edita quien tiene el permiso
@@ -383,9 +395,6 @@ export default {
 		 */
 		puede_cambiar_avisar() {
 			return !this.solo_lectura && this.can('article.stock_min_max') && !this.restringido_a_sucursal
-		},
-		puede_editar_general() {
-			return this.puede_cambiar_avisar
 		},
 		selected_address: {
 			get() { return this.$store.state.inventory_performance.address_id },
@@ -454,7 +463,7 @@ export default {
 		 * @returns {Boolean}
 		 */
 		sin_reporte_generando() {
-			return this.inventory_performance_generating && !this.inventory_performance
+			return this.inventory_performance_generating && !this.inventory_performance && !this.solo_apagados
 		},
 		/**
 		 * Caso "todavia no hay ningun reporte, y tampoco hay ninguno generandose": desde que
@@ -465,7 +474,7 @@ export default {
 		 * @returns {Boolean}
 		 */
 		sin_reporte_y_sin_generar() {
-			return !this.inventory_performance && !this.inventory_performance_generating
+			return !this.inventory_performance && !this.inventory_performance_generating && !this.solo_apagados
 		},
 		/**
 		 * Caso "hay reporte pero la pagina actual vino vacia": ya sea porque no hay articulos
@@ -474,17 +483,29 @@ export default {
 		 * @returns {Boolean}
 		 */
 		sin_resultados() {
-			return !!this.inventory_performance && !this.loading_articles && !this.$store.state.inventory_performance.articles_error && !this.articles_stock_minimo.length
+			// Con el filtro de apagados la lista se muestra aunque todavía no haya reporte.
+			return (!!this.inventory_performance || this.solo_apagados) && !this.loading_articles && !this.$store.state.inventory_performance.articles_error && !this.articles_stock_minimo.length
 		},
 		/**
 		 * Columnas configurables (props_to_show del store), ya resueltas por el usuario
 		 * (orden, visibilidad, ancho, salto de linea). No hay columnas fijas en este modulo
-		 * — es una tabla de solo lectura, sin edicion ni acciones por fila.
+		 * — salvo «Avisar» y «Stock mínimo»: en la solapa Alertas no pueden faltar, así que si las
+		 * columnas guardadas antes de esta función no las incluyen se agregan al final (el resto y su
+		 * orden no se tocan). El aviso al iniciar (solo_lectura) muestra las columnas tal cual.
 		 *
 		 * @returns {Array}
 		 */
 		dynamic_fields() {
-			return this.$store.state.inventory_performance.props_to_show || []
+			let props = this.$store.state.inventory_performance.props_to_show || []
+			if (this.solo_lectura || !props.length) {
+				return props
+			}
+			let faltantes = COLUMNAS_DE_LA_ALERTA.filter(function (key) {
+				return !props.some(function (prop) { return prop.key === key })
+			}).map(function (key) {
+				return Object.assign({}, inventory_performance_model.properties.find(function (prop) { return prop.key === key }), { not_show: false })
+			})
+			return props.concat(faltantes)
 		},
 		fields() {
 			let self = this
@@ -551,6 +572,10 @@ export default {
 						return
 					}
 					let model = self.resolve_pivot_model(article, prop)
+					// «Stock mínimo del depósito» (texto histórico): si una fila global antigua no lo trae, el efectivo.
+					if (prop.key === 'stock_min_address' && model.stock_min_address == null) {
+						model = Object.assign({}, model, { stock_min_address: article.stock_min })
+					}
 					computed_item[prop.key] = self.propertyText(model, prop)
 				})
 
@@ -606,11 +631,12 @@ export default {
 			if (this.solo_lectura || !this.can('article.stock_min_max')) {
 				return false
 			}
-			let origen = this.origen_del_minimo(article)
-			if (!origen) {
-				return !this.restringido_a_sucursal
+			if (!this.restringido_a_sucursal) {
+				return true
 			}
-			return !this.restringido_a_sucursal || origen == this.stock_minimo_scope.address_id
+			// Restringido: sólo el mínimo de su sucursal (nunca el general ni el de otra, que la API rechazaría).
+			let origen = this.origen_del_minimo(article)
+			return !!origen && !!this.sucursal_propia && Number(origen) === this.sucursal_propia
 		},
 		/**
 		 * true si el artículo avisa: en la lista de los que no avisan es siempre false; en la normal,

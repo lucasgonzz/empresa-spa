@@ -39,10 +39,10 @@
 </template>
 <script>
 /**
- * Campo de una celda de la alerta de stock mínimo que edita el mínimo de UN origen:
- *  - `general`: el mínimo del artículo (`address_id` null);
- *  - `origen`: el mínimo que la fila de la alerta está usando (`address_id` de la sucursal, o general
- *    si la fila usa el general como respaldo).
+ * Campo de la columna «Stock mínimo» de la alerta: el mínimo EFECTIVO de la fila, que es el que la API
+ * deja en `row.stock_min` (el de la sucursal en una fila de sucursal, el general en una fila global).
+ * Se guarda contra el origen de esa fila: `address_id` de la sucursal si el mínimo es de la sucursal,
+ * null si es el general. Así hay un solo campo y lo que se ve es lo que se escribe.
  *
  * Guarda al salir del campo (blur; Enter sale del campo) y sólo si el valor cambió. Mientras guarda el
  * campo queda de sólo lectura, así Enter + blur o dos clics seguidos nunca mandan dos pedidos. Si el
@@ -51,14 +51,12 @@
  *
  * Props:
  *  - row: fila de la alerta (artículo con `pivot`).
- *  - modo: 'general' | 'origen'.
  *  - puede_editar: false deja el valor como texto.
  *  - nombre_sucursal: nombre de la sucursal de origen (para el rótulo).
  */
 export default {
 	props: {
 		row: { type: Object, required: true },
-		modo: { type: String, default: 'origen' },
 		puede_editar: { type: Boolean, default: false },
 		nombre_sucursal: { type: String, default: '' },
 	},
@@ -75,16 +73,12 @@ export default {
 	},
 	computed: {
 		/**
-		 * Origen del mínimo que edita este campo: null = general, número = sucursal. En modo `origen`
-		 * se usa el origen que informe la API (`pivot.stock_min_address_id`, opcional) y si falta el
-		 * `address_id` del pivot de la fila.
+		 * Origen del mínimo que edita este campo: null = general, número = sucursal. Se usa el origen que
+		 * informe la API (`pivot.stock_min_address_id`, opcional) y si falta el `address_id` del pivot de la fila.
 		 *
 		 * @returns {Number|null}
 		 */
 		address_id() {
-			if (this.modo === 'general') {
-				return null
-			}
 			let pivot = this.row.pivot || {}
 			if (typeof pivot.stock_min_address_id != 'undefined') {
 				return pivot.stock_min_address_id || null
@@ -111,7 +105,9 @@ export default {
 			return this.etiqueta + ' de ' + (this.row.name || 'artículo ' + this.row.id)
 		},
 		id_campo() {
-			return 'stock-min-' + this.modo + '-' + this.row.id + '-' + (this.address_id || 'g')
+			// Artículo + sucursal de la fila (no el origen del mínimo): el mismo artículo puede estar en varias filas.
+			let pivot = this.row.pivot || {}
+			return 'stock-min-' + this.row.id + '-' + (pivot.address_id || 'g')
 		},
 		id_error() {
 			return this.id_campo + '-error'
@@ -138,15 +134,12 @@ export default {
 	},
 	methods: {
 		/**
-		 * Valor del mínimo que corresponde a este campo, leído de la fila.
+		 * Mínimo efectivo de la fila (`row.stock_min`).
 		 *
 		 * @returns {Number|String|null}
 		 */
 		valor_fila_inicial() {
-			if (this.modo === 'general') {
-				return this.row.stock_min
-			}
-			return this.row.pivot ? this.row.pivot.stock_min_address : this.row.stock_min
+			return this.row.stock_min
 		},
 		/**
 		 * Normaliza un valor a texto comparable: null/undefined/'' => '', número => sin ceros de más.
