@@ -15,6 +15,8 @@ import { factor_de_recargos, renglon_lleva_recargos_de_venta, precio_sin_recargo
 import {
     ajustes_directos_por_precio_personalizado,
     permitir_ajustes_en_precio_personalizado,
+    descuento_de_pago_en_personalizado_habilitado,
+    precio_con_descuento_de_pago,
     precio_unitario_con_cuotas,
     factor_de_descuentos_de_venta,
     descuentos_en_precios_efectivos as calcular_descuentos_en_precios_efectivos,
@@ -1041,6 +1043,16 @@ export default {
                     if (Number(price) !== Number(precio_sin_ajuste_del_metodo)) {
                         pago_ajusto_precio_personalizado = true
                         item_des.push('Ajuste por método de pago: ' + this.price(precio_sin_ajuste_del_metodo) + ' -> ' + this.price(price))
+                    }
+                }
+
+                else if (descuento_de_pago_en_personalizado_habilitado(estado_cotizacion, this.owner, item)) {
+                    // Opción estrecha: sólo el descuento del medio de pago único, en el artículo elegido.
+                    let precio_sin_descuento_de_pago = price
+                    price = precio_con_descuento_de_pago(price, this.current_acount_payment_method_discounts, this.current_acount_payment_method_id)
+                    if (Number(price) !== Number(precio_sin_descuento_de_pago)) {
+                        pago_ajusto_precio_personalizado = true
+                        item_des.push('Descuento del medio de pago en precio personalizado: ' + this.price(precio_sin_descuento_de_pago) + ' -> ' + this.price(price))
                     }
                 }
 

@@ -370,6 +370,20 @@ export default {
 			v_if_function: 'is_owner_v_if_function',
 		},
 		{
+			text: 'Artículo cuyos precios escritos en Personalizado reciben el descuento del medio de pago',
+			key: 'custom_price_payment_discount_article_id',
+			type: 'search',
+			store: 'article',
+			search_from_api: true,
+			route_to_search: 'vender/buscar-articulo-por-nombre/1',
+			v_if_function: 'is_owner_v_if_function',
+			descriptions: [
+				'Por ejemplo Varios. Con Efectivo o Transferencia, si tienen un descuento configurado, lo que escribas en Personalizado de ese artículo baja igual que un precio de lista.',
+				'No se aplican recargos de otros medios ni cuotas. Los tickets de balanza y las ventas ya guardadas no cambian.',
+				'Dejalo vacío para no usarlo (viene así).',
+			],
+		},
+		{
 			text: 'Elegir la cuenta corriente como un medio de pago',
 			key: 'cuenta_corriente_como_medio_de_pago',
 			type: 'checkbox',
