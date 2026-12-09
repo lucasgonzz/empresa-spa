@@ -6,26 +6,13 @@
 		title="PDF tabla (plantillas)"
 		icon="icon-pdf"></dropdown-section-title>
 
-		<template v-if="!owner_uses_listas_de_precio">
-			<dropdown-option-item
-			v-for="profile in article_table_pdf_profiles"
-			:key="profile.id"
-			icon="icon-pdf"
-			@click="open_table_pdf(profile, null)">
-				{{ profile.name }}
-			</dropdown-option-item>
-		</template>
-		<template v-else>
-			<template v-for="profile in article_table_pdf_profiles">
-				<dropdown-option-item
-				v-for="price_type in price_types"
-				:key="profile.id + '-' + price_type.id"
-				icon="icon-pdf"
-				@click="open_table_pdf(profile, price_type.id)">
-					{{ profile.name }} — {{ price_type.name }}
-				</dropdown-option-item>
-			</template>
-		</template>
+		<dropdown-option-item
+		v-for="opcion in opciones_del_menu"
+		:key="opcion.clave"
+		icon="icon-pdf"
+		@click="open_table_pdf(opcion.profile, opcion.price_type_id)">
+			{{ opcion.texto }}
+		</dropdown-option-item>
 
 		<p
 		v-if="!article_table_pdf_profiles.length && !loading_profiles"
@@ -38,10 +25,12 @@
 import generals from '@/mixins/generals'
 import listado_articles_source from '@/mixins/listado/listado_articles_source'
 import { env } from '@/runtime_config'
+import { armar_opciones_de_pdf_tabla } from '@/components/listado/components/selected-filtered-options/opciones_de_pdf_tabla'
 
 /**
  * Lista plantillas PdfColumnProfile (model_name article) y abre PDF tabular.
- * Con listas de precio activas, una opción por plantilla y por price_type.
+ * Con listas de precio activas, una opción por plantilla y por price_type, salvo las plantillas
+ * atadas a una lista (`price_type_id`): esas son una sola opción y la lista la pone la API.
  */
 export default {
 	components: {
@@ -71,6 +60,14 @@ export default {
 		 */
 		price_types() {
 			return this.$store.state.price_type ? this.$store.state.price_type.models : []
+		},
+		/**
+		 * Opciones del menú (plantilla o plantilla × lista) según las listas del negocio.
+		 *
+		 * @returns {Array} [{ clave, texto, profile, price_type_id }]
+		 */
+		opciones_del_menu() {
+			return armar_opciones_de_pdf_tabla(this.article_table_pdf_profiles, this.price_types, this.owner_uses_listas_de_precio)
 		},
 		article_table_pdf_profiles() {
 			const models = this.$store.state.pdf_column_profile.models || []

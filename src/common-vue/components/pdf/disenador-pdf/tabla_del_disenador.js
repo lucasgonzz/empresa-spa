@@ -64,6 +64,8 @@ export const COLUMNAS_SUGERIDAS_POR_MODELO = {
 	sale: ['item_name', 'item_amount', 'item_price', 'item_subtotal'],
 	budget: ['document_item_name', 'document_item_amount', 'document_item_price', 'document_item_subtotal'],
 	order: ['document_item_name', 'document_item_amount', 'document_item_price', 'document_item_subtotal'],
+	// Catálogo de artículos en modo catálogo (misión pdf-articulos-listas-cc).
+	article: ['article_first_image', 'article_name', 'article_final_price'],
 }
 
 /*
@@ -567,6 +569,27 @@ export function columnas_sugeridas(model_name, catalogo) {
 		})
 	}
 	return (COLUMNAS_SUGERIDAS_POR_MODELO[model_name] || []).slice()
+}
+
+/**
+ * Rótulo de una columna de la tabla en el modo catálogo de artículos: la de precio final lleva el
+ * nombre de la lista a la que está atado el diseño ("Precio final Mayorista", rótulo "Precio
+ * Mayorista"), el mismo texto con que la API rotula el encabezado del PDF (misión
+ * pdf-articulos-listas-cc). Cualquier otra columna, o un diseño sin lista, queda igual. Función pura:
+ * devuelve una copia y no muta la columna recibida.
+ *
+ * @param {Object} columna columna de trabajo ({nombre, rotulo, value_resolver, ...})
+ * @param {string|null} nombre_de_lista nombre de la lista del diseño; vacío o null = sin lista
+ * @returns {Object} la columna con el nombre y el rótulo con la lista, o la misma si no aplica
+ */
+export function rotulo_con_lista(columna, nombre_de_lista) {
+	if (!columna || !nombre_de_lista || columna.value_resolver !== 'article_final_price') {
+		return columna
+	}
+	return Object.assign({}, columna, {
+		nombre: columna.nombre + ' ' + nombre_de_lista,
+		rotulo: columna.rotulo + ' ' + nombre_de_lista,
+	})
 }
 
 /**
