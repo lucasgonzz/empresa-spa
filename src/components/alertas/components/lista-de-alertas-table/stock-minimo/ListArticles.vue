@@ -412,7 +412,15 @@ export default {
 		 * @returns {Array}
 		 */
 		articles_stock_minimo() {
-			return this.$store.state.inventory_performance.articles_stock_minimo
+			let articles = this.$store.state.inventory_performance.articles_stock_minimo
+			if (!this.solo_lectura) {
+				return articles
+			}
+			// El aviso al iniciar nunca muestra los que no avisan, ni un instante con la lista compartida
+			// todavía cargada con apagados (un payload sin la propiedad conserva la fila).
+			return articles.filter(function (article) {
+				return article.alertar_stock_minimo !== false && article.alertar_stock_minimo !== 0
+			})
 		},
 		/**
 		 * true mientras se esta pidiendo la pagina actual al backend.

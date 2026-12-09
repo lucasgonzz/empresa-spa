@@ -566,7 +566,7 @@ export default {
 			description: 'Cuando el stock del articulo sea menor o igual a este campo, el articulo aparecera en las alertas de "Stock minimo"',
 		},
 		{
-			text: 'alertar stock minimo',
+			text: 'alertar stock mínimo',
 			key: 'alertar_stock_minimo',
 			type: 'checkbox',
 			value: true,
