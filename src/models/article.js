@@ -566,6 +566,15 @@ export default {
 			description: 'Cuando el stock del articulo sea menor o igual a este campo, el articulo aparecera en las alertas de "Stock minimo"',
 		},
 		{
+			text: 'alertar stock minimo',
+			key: 'alertar_stock_minimo',
+			type: 'checkbox',
+			value: true,
+			not_show: true,
+			use_to_update: true,
+			description: 'Si lo apaga, este articulo no aparece en las alertas de "Stock minimo"',
+		},
+		{
 			text: 'stock actualizado',
 			key: 'stock_updated_at',
 			type: 'date',
