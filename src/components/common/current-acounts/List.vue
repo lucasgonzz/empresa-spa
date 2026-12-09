@@ -568,6 +568,11 @@ export default {
 		color: var(--color-text-secondary)
 
 // ─── Modal del detalle de un movimiento manual (ticket #182) ───
+.cc-celda-detalle
+	display: flex
+	align-items: center
+	gap: 6px
+
 // El b-modal se renderiza fuera de este componente (portal), por eso el <style> es global.
 .cc-detalle-manual
 	.cc-detalle-manual__datos

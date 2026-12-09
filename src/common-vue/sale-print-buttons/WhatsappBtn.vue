@@ -15,9 +15,12 @@
 	@keydown.esc="on_escape">
 
 		<b-button
+		ref="boton"
 		size="sm"
 		class="m-l-10"
 		variant="success"
+		aria-label="Enviar comprobante por WhatsApp"
+		title="Enviar comprobante por WhatsApp"
 		:disabled="disabled"
 		:aria-expanded="panel_enabled ? String(panel_open) : null"
 		:aria-haspopup="panel_enabled ? 'dialog' : null"
@@ -26,18 +29,23 @@
 		</b-button>
 
 		<!--
-			Panel de números (misión whatsapp-numeros-del-cliente). Se queda DENTRO de este componente
-			(no se teletransporta a <body>): `position: fixed` lo saca de los `overflow` de la tabla y del
-			modal, y el input sigue dentro de `.modal-content`, así el foco del b-modal no se lo roba.
-			Al ser descendiente del botón, pasar el mouse del botón al panel no dispara un mouseleave.
+			Panel de números (misión whatsapp-numeros-del-cliente). `position: fixed` no escapa de un `mask-image`
+			de un ancestro (la celda `.cont-tr.cell-nowrap` de Ventas lo recorta), así que `v-whatsapp-portal`
+			lo monta en el `.modal-content` más cercano (el foco del b-modal no se lo roba) o, fuera de un
+			modal, en <body>. Como ya no es descendiente del botón, el mouse y el foco del panel se escuchan
+			en el panel mismo.
 		-->
 		<div
 		v-if="panel_open"
+		v-whatsapp-portal
 		ref="panel_box"
-		:class="['whatsapp-panel-box', 'whatsapp-panel-box--' + panel_position.side]"
+		:class="['whatsapp-panel-box', 'whatsapp-panel-box--' + panel_position.lado]"
 		:style="{ top: panel_position.top + 'px', left: panel_position.left + 'px' }"
 		@click.stop
 		@mousedown.stop
+		@mouseenter="on_mouse_enter"
+		@mouseleave="on_mouse_leave"
+		@keydown.esc="on_escape"
 		@focusin="panel_has_focus = true"
 		@focusout="on_panel_focus_out">
 			<whatsapp-numbers-panel
@@ -103,6 +111,28 @@ export default {
 	components: {
 
 		WhatsappNumbersPanel,
+
+	},
+
+	directives: {
+
+		/* Mueve el panel fuera de los ancestros que lo recortan: al .modal-content más cercano o a <body>.
+		 * Al destruirse (o cerrarse) el panel se retira el nodo, esté donde esté. */
+		'whatsapp-portal': {
+
+			inserted(el, binding, vnode) {
+				const root = vnode.context && vnode.context.$el
+				const modal = root && typeof root.closest === 'function' ? root.closest('.modal-content') : null
+				;(modal || document.body).appendChild(el)
+			},
+
+			unbind(el) {
+				if (el.parentNode) {
+					el.parentNode.removeChild(el)
+				}
+			},
+
+		},
 
 	},
 
@@ -242,9 +272,9 @@ export default {
 
 		return {
 
-			/* Panel abierto y dónde se dibuja (`side`: derecha, abajo o arriba del botón). */
+			/* Panel abierto y dónde se dibuja (`lado`: derecha, abajo o arriba del botón). */
 			panel_open: false,
-			panel_position: { top: 0, left: 0, side: 'derecha' },
+			panel_position: { top: 0, left: 0, lado: 'derecha' },
 
 			/* Números extra del cliente (último uso primero) y si se están pidiendo a la API. */
 			numbers_list: [],
@@ -1052,6 +1082,10 @@ export default {
 			if (next && this.$el && this.$el.contains && this.$el.contains(next)) {
 				return
 			}
+			const box = this.$refs.panel_box
+			if (next && box && box.contains(next)) {
+				return
+			}
 			if (this.panel_open && !this.mouse_inside) {
 				this.schedule_close()
 			}
@@ -1077,6 +1111,10 @@ export default {
 
 		/* Un toque o clic fuera del botón y del panel lo cierra (tablet y teléfono no tienen mouseleave). */
 		on_outside_pointer(event) {
+			const box = this.$refs.panel_box
+			if (box && box.contains(event.target)) {
+				return
+			}
 			if (this.$el && this.$el.contains && !this.$el.contains(event.target)) {
 				this.close_panel()
 			}
@@ -1161,7 +1199,10 @@ export default {
 			if (!this.panel_open || !this.$el || typeof this.$el.getBoundingClientRect !== 'function') {
 				return
 			}
-			const rect = this.$el.getBoundingClientRect()
+			/* Se ubica junto al botón, no junto a la celda que lo contiene (el $el es un bloque de todo su ancho). */
+			const boton = this.$refs.boton && this.$refs.boton.$el
+			const medido = boton && typeof boton.getBoundingClientRect === 'function' ? boton : this.$el
+			const rect = medido.getBoundingClientRect()
 			const view_width = window.innerWidth
 			const view_height = window.innerHeight
 			if (rect.bottom < 0 || rect.top > view_height || rect.right < 0 || rect.left > view_width) {
