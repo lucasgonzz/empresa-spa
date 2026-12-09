@@ -81,7 +81,8 @@ export function renglones_descuento_automatico(sale) {
 		}
 
 		// R3: medio único con porcentaje guardado y sin importe.
-		if (filas.length !== 1 || importe_legado !== null) {
+		// Un discount_amount en 0 cuenta como ausente (igual que en PHP).
+		if (filas.length !== 1 || (importe_legado !== null && importe_legado !== 0)) {
 			return
 		}
 		const porcentaje = numero_o_null(pivot.discount_percentage)
