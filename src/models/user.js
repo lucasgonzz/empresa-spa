@@ -486,6 +486,17 @@ export default {
 				'Valor recomendado: 10. Se ajusta entre 8 y 14.',
 			],
 		},
+		// Línea informativa con el descuento aplicado automáticamente por el medio de pago (t221).
+		{
+			text: 'Mostrar en el ticket el descuento por medio de pago',
+			key: 'sale_ticket_show_payment_discount',
+			type: 'checkbox',
+			value: 0,
+			descriptions: [
+				'Si se activa, el ticket suma una línea con el porcentaje y el importe que se descontó por pagar en efectivo o transferencia.',
+				'Es sólo informativa: no cambia el total, los cobros ni la facturación.',
+			],
+		},
 
 
 
