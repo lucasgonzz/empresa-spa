@@ -27,8 +27,15 @@
 			</span>
 		</b-button>
 
+		<!--
+			Misión whatsapp-numeros-del-cliente: `with_numbers_panel` activa el panel de números (Ventas, Por
+			entregar y Acopios). En Presupuestos (`from_budget`) WhatsappBtn lo ignora y manda el PDF del
+			presupuesto, no el de una venta con el mismo id.
+		-->
 		<whatsapp-btn
-		:sale="sale"></whatsapp-btn>
+		:sale="sale"
+		:from_budget="from_budget"
+		:with_numbers_panel="true"></whatsapp-btn>
 	</div>
 </template>
 <script>
