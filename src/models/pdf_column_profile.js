@@ -250,6 +250,25 @@ export default {
 		},
 		{
 			/**
+			 * Misión pdf-articulos-listas-cc (9/12/2026, ticket #179 de Gol al Norte): la lista de
+			 * precios a la que queda atado un diseño de "Lista de artículos". Con una lista elegida el
+			 * PDF sale con el precio de ESA lista (la columna dice "Precio Mayorista") y, en el menú de
+			 * impresión del listado, el diseño es una sola opción. Vacío / 0 = "elegir al imprimir",
+			 * como hasta ahora. Solo se ofrece en un diseño de artículos y cuando el negocio muestra
+			 * listas (`pdf_column_profile_muestra_listas`, mixins/model_functions.js). Guarda el id de la
+			 * lista, no el nombre: renombrarla no rompe el diseño.
+			 */
+			text: 'Lista de precios del PDF',
+			key: 'price_type_id',
+			type: 'select',
+			use_store_models: true,
+			value: 0,
+			show_when_model_name: ['article'],
+			v_if_function: 'pdf_column_profile_muestra_listas',
+			description: 'Elegí la lista para que este PDF salga siempre con su precio (por ejemplo, «Precio Mayorista»). Si la dejás vacía, elegís la lista al imprimir.',
+		},
+		{
+			/**
 			 * Misión pdf-negrita-perfil (20/10/2026): ids de las opciones de columna (`pdf_column_options`)
 			 * cuyo VALOR se imprime en negrita en la tabla del PDF. Es una lista de ids (p. ej. [3, 7]) y
 			 * no un campo del pivot de cada columna a propósito: la API la guarda en una columna JSON

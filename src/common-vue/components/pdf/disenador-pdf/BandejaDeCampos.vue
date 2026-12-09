@@ -27,7 +27,9 @@
 	data-testid="bandeja-disenador-pdf">
 
 		<!-- ── Fuente de cajas y saltos de fila: se clonan, nunca se vacía ni recibe nada ──────── -->
-		<div class="dpdf-bandeja__fuente">
+		<div
+		v-if="!es_catalogo"
+		class="dpdf-bandeja__fuente">
 			<p class="dpdf-bandeja__seccion">Para armar {{ papel }}</p>
 			<draggable
 			class="dpdf-bandeja__fuente-lista"
@@ -77,7 +79,9 @@
 			</draggable>
 		</div>
 
-		<div class="dpdf-bandeja__cabecera">
+		<div
+		v-if="!es_catalogo"
+		class="dpdf-bandeja__cabecera">
 			<span class="dpdf-bandeja__titulo">
 				<i
 				class="bi bi-inbox"
@@ -94,7 +98,9 @@
 			arreglo que no cambia): lo que se suelta acá sale de su caja y no entra a ningún lado. El
 			texto va encima, sin tapar el arrastre (pointer-events: none).
 		-->
-		<div class="dpdf-bandeja__zona-para-sacar">
+		<div
+		v-if="!es_catalogo"
+		class="dpdf-bandeja__zona-para-sacar">
 			<draggable
 			class="dpdf-bandeja__papelera"
 			:value="papelera"
@@ -123,8 +129,8 @@
 			v-model="busqueda"
 			type="search"
 			class="form-control form-control-sm"
-			placeholder="Buscar campo…"
-			aria-label="Buscar campo"
+			:placeholder="es_catalogo ? 'Buscar columna…' : 'Buscar campo…'"
+			:aria-label="es_catalogo ? 'Buscar columna' : 'Buscar campo'"
 			autocomplete="off"
 			data-testid="buscar-campo-disenador-pdf">
 		</div>
@@ -473,6 +479,15 @@ export default {
 			return Object.keys(this.disenador.keys_en_uso).length
 		},
 		/**
+		 * Si el diseñador está en modo catálogo (solo la tabla de columnas de una lista de artículos):
+		 * la bandeja ofrece únicamente "Columnas de la tabla".
+		 *
+		 * @returns {boolean}
+		 */
+		es_catalogo() {
+			return this.disenador.es_catalogo
+		},
+		/**
 		 * Cómo se nombra lo que se arma en los textos de la bandeja: "la hoja" o, en un ticket de
 		 * comandera, "el ticket".
 		 *
@@ -551,6 +566,10 @@ export default {
 		 */
 		columnas_abiertas() {
 			if (this.busqueda.trim()) {
+				return true
+			}
+			/* En modo catálogo las columnas son lo único que hay: arranca abierta */
+			if (this.es_catalogo && typeof this.abiertas[CLAVE_DE_COLUMNAS] == 'undefined') {
 				return true
 			}
 			return !!this.abiertas[CLAVE_DE_COLUMNAS]

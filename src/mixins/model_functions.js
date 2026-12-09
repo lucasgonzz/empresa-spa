@@ -1186,6 +1186,29 @@ export default {
             return !es_perfil_de_ticket(model)
         },
         /**
+         * `v_if_function` de "Lista de precios del PDF" (src/models/pdf_column_profile.js, misión
+         * pdf-articulos-listas-cc): solo se ofrece cuando el negocio muestra listas (el flag, salvo que
+         * la única lista sea la «Precio final»). Si el store de listas está vacío lo pide una vez, así
+         * el select tiene opciones. Va en este mixin GLOBAL por lo mismo que
+         * `pdf_column_profile_campo_de_hoja`: showProperty() también se evalúa en la tabla del ABM.
+         *
+         * @param {object} prop
+         * @param {object} model El diseño de PDF.
+         * @returns {boolean}
+         */
+        pdf_column_profile_muestra_listas(prop, model) {
+            const muestra = this.$store.getters['price_type/muestra_listas']
+            const listas_cargadas = this.$store.state.price_type && this.$store.state.price_type.models.length
+            if (muestra && !listas_cargadas && !this.pedido_de_listas_del_pdf) {
+                // Marca para pedirlas una sola vez (showProperty se evalúa en cada render).
+                this.pedido_de_listas_del_pdf = true
+                this.$store.dispatch('price_type/getModels')
+                    .then(function () {})
+                    .catch(function () {})
+            }
+            return !!muestra
+        },
+        /**
          * `v_if_function` de "Envío elegido": solo tiene sentido en un pedido con envío a
          * domicilio.
          *
