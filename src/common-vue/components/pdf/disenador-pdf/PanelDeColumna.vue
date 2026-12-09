@@ -103,6 +103,83 @@
 			</small>
 		</div>
 
+		<!--
+			Solo en el modo catálogo de artículos (misión pdf-articulos-listas-cc): la letra y la
+			alineación de la columna, lo que daba la tabla en mm de siempre (show_typography_columns).
+			Sin tocarlas, la columna usa la letra y la alineación automáticas del PDF (null).
+		-->
+		<div
+		v-if="disenador.es_catalogo"
+		class="dpdf-panel__bloque">
+			<span
+			id="dpdf-panel-etiqueta-letra-columna"
+			class="dpdf-panel__etiqueta">Letra (pt)</span>
+			<div
+			class="dpdf-panel__paso"
+			role="group"
+			aria-labelledby="dpdf-panel-etiqueta-letra-columna">
+				<button
+				type="button"
+				class="dpdf-panel__boton"
+				:disabled="tamano_de_letra <= letra_minima"
+				title="Letra más chica"
+				aria-label="Letra de la columna un punto más chica"
+				data-testid="achicar-letra-columna-panel-disenador-pdf"
+				@click="cambiar_letra(-1)">
+					<i class="bi bi-dash-lg"></i>
+				</button>
+				<span
+				class="dpdf-panel__valor"
+				aria-live="polite"
+				data-testid="letra-columna-panel-disenador-pdf">{{ columna.font_size ? columna.font_size + ' pt' : 'Auto' }}</span>
+				<button
+				type="button"
+				class="dpdf-panel__boton"
+				:disabled="tamano_de_letra >= letra_maxima"
+				title="Letra más grande"
+				aria-label="Letra de la columna un punto más grande"
+				data-testid="agrandar-letra-columna-panel-disenador-pdf"
+				@click="cambiar_letra(1)">
+					<i class="bi bi-plus-lg"></i>
+				</button>
+			</div>
+			<small class="dpdf-panel__ayuda">
+				{{ columna.font_size ? 'Esta columna se imprime con letra de ' + columna.font_size + ' pt.' : 'Automática: el PDF elige la letra de la columna.' }}
+			</small>
+		</div>
+
+		<div
+		v-if="disenador.es_catalogo"
+		class="dpdf-panel__bloque">
+			<span
+			id="dpdf-panel-etiqueta-alineacion-columna"
+			class="dpdf-panel__etiqueta">Alineación</span>
+			<div
+			class="dpdf-panel__alineaciones"
+			role="radiogroup"
+			aria-labelledby="dpdf-panel-etiqueta-alineacion-columna">
+				<button
+				v-for="opcion in alineaciones"
+				:key="opcion.valor"
+				type="button"
+				role="radio"
+				class="dpdf-panel__alternar"
+				:class="{ 'dpdf-panel__alternar--activo': columna.text_align === opcion.valor }"
+				:aria-checked="columna.text_align === opcion.valor ? 'true' : 'false'"
+				:title="opcion.nombre"
+				:aria-label="'Alinear la columna ' + opcion.nombre"
+				:data-testid="'alineacion-' + opcion.valor + '-columna-panel-disenador-pdf'"
+				@click="cambiar_alineacion(opcion.valor)">
+					<i
+					class="bi"
+					:class="opcion.icono"></i>
+				</button>
+			</div>
+			<small class="dpdf-panel__ayuda">
+				{{ columna.text_align ? 'Tocá de nuevo la alineación elegida para volver a la automática.' : 'Automática: el PDF alinea según el tipo de dato.' }}
+			</small>
+		</div>
+
 		<b-button
 		variant="outline-danger"
 		size="sm"
@@ -115,6 +192,18 @@
 	</div>
 </template>
 <script>
+/* Letra de una columna (pt): los límites que acepta la API y desde dónde parten los pasos − / + */
+const LETRA_MINIMA_PT = 4
+const LETRA_MAXIMA_PT = 24
+const LETRA_INICIAL_PT = 8
+
+/* Alineaciones horizontales del pivot de una columna, con su nombre e ícono */
+const ALINEACIONES_DE_COLUMNA = [
+	{ valor: 'left', nombre: 'A la izquierda', icono: 'bi-text-left' },
+	{ valor: 'center', nombre: 'Centrada', icono: 'bi-text-center' },
+	{ valor: 'right', nombre: 'A la derecha', icono: 'bi-text-right' },
+]
+
 /**
  * Propiedades de una columna de la tabla en el panel del diseñador de PDF (misión
  * diseno-ticket-comandera, 9/10/2026). Las acciones (ancho con el tope de la fila, salto, negrita, quitar)
@@ -130,7 +219,24 @@ export default {
 			required: true,
 		},
 	},
+	data() {
+		return {
+			/* Límites de la letra de una columna (los que acepta la API: 4 a 24 pt) */
+			letra_minima: LETRA_MINIMA_PT,
+			letra_maxima: LETRA_MAXIMA_PT,
+			/* Las alineaciones del pivot, con su nombre e ícono (modo catálogo) */
+			alineaciones: ALINEACIONES_DE_COLUMNA,
+		}
+	},
 	computed: {
+		/**
+		 * Letra con la que parten los pasos − / + cuando la columna está en automática.
+		 *
+		 * @returns {number}
+		 */
+		tamano_de_letra() {
+			return Number(this.columna.font_size) > 0 ? Number(this.columna.font_size) : LETRA_INICIAL_PT
+		},
 		/**
 		 * Medias columnas de la grilla de la tabla.
 		 *
@@ -156,6 +262,32 @@ export default {
 				return texto + 'La tabla ocupa todo el ancho: para agrandarla, achicá otra columna.'
 			}
 			return texto + 'Quedan ' + libre + (libre === 1 ? ' media columna libre.' : ' medias columnas libres.')
+		},
+	},
+	methods: {
+		/**
+		 * Sube o baja un punto la letra de la columna (modo catálogo), dentro de los límites de la
+		 * API. Una columna en automática parte de LETRA_INICIAL_PT.
+		 *
+		 * @param {number} paso -1 o 1
+		 * @returns {void}
+		 */
+		cambiar_letra(paso) {
+			let nueva = this.tamano_de_letra + paso
+			if (nueva < LETRA_MINIMA_PT || nueva > LETRA_MAXIMA_PT) {
+				return
+			}
+			this.columna.font_size = nueva
+		},
+		/**
+		 * Elige la alineación de la columna (modo catálogo); tocar la que ya está elegida vuelve a la
+		 * automática (null).
+		 *
+		 * @param {string} valor 'left' | 'center' | 'right'
+		 * @returns {void}
+		 */
+		cambiar_alineacion(valor) {
+			this.columna.text_align = this.columna.text_align === valor ? null : valor
 		},
 	},
 }

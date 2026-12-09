@@ -698,7 +698,8 @@ export function huella_de_la_tabla(visibles, util_mm, total) {
 	let columnas = []
 	;(visibles || []).forEach(function (columna) {
 		/* La negrita también cuenta: tocarla es un cambio de la tabla y se guarda (misión pdf-negrita-perfil) */
-		columnas.push([columna.id, Number(columna.cols), !!columna.salto, !!columna.negrita])
+		/* Letra y alineación de la columna (modo catálogo de artículos, misión pdf-articulos-listas-cc): también son un cambio de la tabla */
+		columnas.push([columna.id, Number(columna.cols), !!columna.salto, !!columna.negrita, tamano_de_letra(columna.font_size), alineacion(columna.text_align)])
 	})
 	return JSON.stringify({
 		util: Number(util_mm),
