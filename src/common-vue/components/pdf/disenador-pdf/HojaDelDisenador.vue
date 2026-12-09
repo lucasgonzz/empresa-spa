@@ -46,7 +46,7 @@
 					ticket no hay encabezado aparte (D6).
 				-->
 				<section
-				v-if="!es_ticket"
+				v-if="!es_ticket && !es_catalogo"
 				class="dpdf-hoja__encabezado"
 				aria-label="Encabezado del negocio">
 					<header class="dpdf-hoja__rotulo">
@@ -78,7 +78,24 @@
 					:en_linea="true"></chip-palette>
 				</section>
 
+				<!--
+					Modo catálogo (diseño de "Lista de artículos", misión pdf-articulos-listas-cc): no hay
+					cajas ni encabezado del negocio en esta hoja, solo la tabla. Un rótulo fijo avisa dónde
+					se diseña el encabezado del catálogo.
+				-->
+				<header
+				v-if="es_catalogo"
+				class="dpdf-hoja__rotulo dpdf-hoja__rotulo--catalogo"
+				data-testid="rotulo-encabezado-catalogo-disenador-pdf">
+					<i
+					class="bi bi-shop"
+					aria-hidden="true"></i>
+					<span class="dpdf-hoja__rotulo-titulo">Encabezado del catálogo</span>
+					<span class="dpdf-hoja__rotulo-pista">· se diseña con «Diseñar encabezado»</span>
+				</header>
+
 				<zona-del-disenador
+				v-if="!es_catalogo"
 				zona="superior"
 				:lista="disenador.superior"
 				titulo="Arriba de la tabla"
@@ -88,6 +105,7 @@
 				<tabla-del-disenador></tabla-del-disenador>
 
 				<zona-del-disenador
+				v-if="!es_catalogo"
 				zona="pie"
 				:lista="disenador.pie"
 				:titulo="es_ticket ? 'Abajo de la tabla' : 'Pie de página'"
@@ -186,6 +204,14 @@ export default {
 		 */
 		es_ticket() {
 			return this.disenador.es_ticket
+		},
+		/**
+		 * Si el diseñador está en modo catálogo (solo la tabla de columnas de una lista de artículos).
+		 *
+		 * @returns {boolean}
+		 */
+		es_catalogo() {
+			return this.disenador.es_catalogo
 		},
 		/**
 		 * Ancho de la hoja: proporcional al formato contra la hoja más ancha que se puede elegir, así

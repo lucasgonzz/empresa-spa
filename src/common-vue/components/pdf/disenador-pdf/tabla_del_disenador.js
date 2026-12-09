@@ -64,6 +64,8 @@ export const COLUMNAS_SUGERIDAS_POR_MODELO = {
 	sale: ['item_name', 'item_amount', 'item_price', 'item_subtotal'],
 	budget: ['document_item_name', 'document_item_amount', 'document_item_price', 'document_item_subtotal'],
 	order: ['document_item_name', 'document_item_amount', 'document_item_price', 'document_item_subtotal'],
+	// Catálogo de artículos en modo catálogo (misión pdf-articulos-listas-cc).
+	article: ['article_first_image', 'article_name', 'article_final_price'],
 }
 
 /*
@@ -570,6 +572,27 @@ export function columnas_sugeridas(model_name, catalogo) {
 }
 
 /**
+ * Rótulo de una columna de la tabla en el modo catálogo de artículos: la de precio final lleva el
+ * nombre de la lista a la que está atado el diseño ("Precio final Mayorista", rótulo "Precio
+ * Mayorista"), el mismo texto con que la API rotula el encabezado del PDF (misión
+ * pdf-articulos-listas-cc). Cualquier otra columna, o un diseño sin lista, queda igual. Función pura:
+ * devuelve una copia y no muta la columna recibida.
+ *
+ * @param {Object} columna columna de trabajo ({nombre, rotulo, value_resolver, ...})
+ * @param {string|null} nombre_de_lista nombre de la lista del diseño; vacío o null = sin lista
+ * @returns {Object} la columna con el nombre y el rótulo con la lista, o la misma si no aplica
+ */
+export function rotulo_con_lista(columna, nombre_de_lista) {
+	if (!columna || !nombre_de_lista || columna.value_resolver !== 'article_final_price') {
+		return columna
+	}
+	return Object.assign({}, columna, {
+		nombre: columna.nombre + ' ' + nombre_de_lista,
+		rotulo: columna.rotulo + ' ' + nombre_de_lista,
+	})
+}
+
+/**
  * Lo que sobra de la fila (las medias columnas que no ocupa ninguna) se lo lleva una columna: la
  * primera con salto de línea y, si ninguna lo tiene, la más ancha (la primera, en un empate). Es la
  * misma regla con que el motor del ticket reparte los caracteres que sobran (plan §4), así la tabla
@@ -675,7 +698,8 @@ export function huella_de_la_tabla(visibles, util_mm, total) {
 	let columnas = []
 	;(visibles || []).forEach(function (columna) {
 		/* La negrita también cuenta: tocarla es un cambio de la tabla y se guarda (misión pdf-negrita-perfil) */
-		columnas.push([columna.id, Number(columna.cols), !!columna.salto, !!columna.negrita])
+		/* Letra y alineación de la columna (modo catálogo de artículos, misión pdf-articulos-listas-cc): también son un cambio de la tabla */
+		columnas.push([columna.id, Number(columna.cols), !!columna.salto, !!columna.negrita, tamano_de_letra(columna.font_size), alineacion(columna.text_align)])
 	})
 	return JSON.stringify({
 		util: Number(util_mm),

@@ -52,24 +52,31 @@
 						<i class="icon-configuration"></i>
 						Diseñar encabezado
 					</b-button>
+
+					<!--
+						Diseñador de columnas del catálogo (misión pdf-articulos-listas-cc, ticket #179):
+						el MISMO diseñador de los remitos (disenador-pdf) en modo catálogo, solo con la tabla:
+						elegir las columnas, ordenarlas, ajustar el ancho de cada una y su letra y alineación.
+					-->
+					<b-button
+					size="sm"
+					variant="outline-primary"
+					class="m-l-10"
+					data-testid="abrir-disenador-columnas-catalogo"
+					@click="abrir_disenador_de_pdf">
+						<i class="icon-configuration"></i>
+						Diseñar columnas
+					</b-button>
 				</div>
 
 				<!--
-					La tabla de columnas de siempre: solo para artículo. En venta, presupuesto y pedido
-					online las columnas se arman en el diseñador (la tarjeta de arriba), pero este editor
-					sigue cargando el catálogo y sincronizando model.pdf_column_options (el POST del ABM
-					exige al menos una opción): ver build_rows y sync_rows_to_model.
+					La tabla de columnas en milímetros de siempre ya no se ofrece en artículo (sus columnas
+					se arman con «Diseñar columnas»); PdfColumnsPreferencesConfigModal sigue existiendo para
+					el modal de impresión de Vender. En venta, presupuesto y pedido online las columnas se
+					arman en el diseñador (la tarjeta de arriba), pero este editor sigue cargando el
+					catálogo y sincronizando model.pdf_column_options (el POST del ABM exige al menos una
+					opción): ver build_rows y sync_rows_to_model.
 				-->
-				<pdf-columns-preferences-config-modal
-				v-if="!tiene_disenador_de_pdf"
-				:config_rows="pdf_config_rows"
-				:paper_width_mm="local_paper_width_mm"
-				:printable_width_mm="local_printable_width_mm"
-				:margin_mm="local_margin_mm"
-				:show_size_controls="false"
-				:show_typography_columns="model.model_name === 'article'"
-				:show_bold_column="true"
-				:layout_table="true"></pdf-columns-preferences-config-modal>
 
 				<b-alert
 				v-if="!tiene_disenador_de_pdf && remaining_width_mm < 0"
@@ -82,7 +89,7 @@
 				<!-- Diseñador de PDF (modal aparte): recibe el mismo model que edita este ABM y
 				persiste page_layout, la hoja, la tabla (pdf_column_options), header_layout y logo_size_mm -->
 				<disenador-pdf
-				v-if="tiene_disenador_de_pdf"
+				v-if="tiene_disenador_de_pdf || tiene_disenador_de_columnas"
 				ref="disenador_de_pdf"
 				:model="model"></disenador-pdf>
 
@@ -98,7 +105,6 @@
 </template>
 
 <script>
-import PdfColumnsPreferencesConfigModal from '@/common-vue/components/pdf/PdfColumnsPreferencesConfigModal.vue'
 /*
 	El diseñador va importado de forma directa (no con () => import), como el editor de Diseños de
 	Vender: se abre con this.$refs.disenador_de_pdf.abrir(), y un componente asíncrono no tiene ref
@@ -149,7 +155,6 @@ import CatalogHeaderDesigner from '@/common-vue/components/pdf/catalog-header-de
  */
 export default {
 	components: {
-		PdfColumnsPreferencesConfigModal,
 		DisenadorPdf,
 		TarjetaDelPdf,
 		CatalogHeaderDesigner,
@@ -205,6 +210,18 @@ export default {
 		tiene_disenador_de_pdf() {
 			const model_name = this.model && this.model.model_name
 			return model_name === 'sale' || model_name === 'budget' || model_name === 'order'
+		},
+
+		/**
+		 * Si el perfil en edición es de la lista de artículos: sus columnas se arman en el MISMO
+		 * diseñador de los remitos, en modo catálogo (solo la tabla), con el botón «Diseñar columnas»
+		 * (misión pdf-articulos-listas-cc). No usa la tarjeta con miniatura: el encabezado del
+		 * catálogo tiene su propio diseñador.
+		 *
+		 * @returns {boolean}
+		 */
+		tiene_disenador_de_columnas() {
+			return !!(this.model && this.model.model_name === 'article')
 		},
 
 		/**
@@ -519,7 +536,8 @@ export default {
 		 * @return {void}
 		 */
 		mark_suggested_columns(rows) {
-			if (this.model.id || !this.tiene_disenador_de_pdf) {
+			/* Venta, presupuesto, pedido online y (misión pdf-articulos-listas-cc) la lista de artículos */
+			if (this.model.id || !(this.tiene_disenador_de_pdf || this.tiene_disenador_de_columnas)) {
 				return
 			}
 			const any_visible = rows.some(function (row) {
@@ -743,7 +761,8 @@ export default {
 			this.$set(this.model, 'pdf_column_options', payload)
 		},
 		/**
-		 * Abre el diseñador de PDF para el perfil actual (venta, presupuesto o pedido online).
+		 * Abre el diseñador de PDF para el perfil actual (venta, presupuesto o pedido online; en un
+		 * perfil de artículos, el diseñador en modo catálogo).
 		 *
 		 * @return {void}
 		 */

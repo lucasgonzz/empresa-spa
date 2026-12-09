@@ -62,7 +62,9 @@
 			</div>
 
 			<template v-else-if="catalogo">
-				<div class="disenador-pdf__cabecera">
+				<div
+				v-if="!es_catalogo"
+				class="disenador-pdf__cabecera">
 					<controles-de-hoja></controles-de-hoja>
 
 					<div class="disenador-pdf__acciones">
@@ -89,8 +91,30 @@
 					</div>
 				</div>
 
-				<!-- La ayuda que hace que se entienda en dos segundos (como en Vender) -->
-				<ul class="disenador-pdf__ayuda">
+				<!--
+					Modo catálogo (diseño de "Lista de artículos"): solo la tabla de columnas. La ayuda
+					se reduce a lo que se puede hacer con ella.
+				-->
+				<ul
+				v-if="es_catalogo"
+				class="disenador-pdf__ayuda"
+				data-testid="ayuda-catalogo-disenador-pdf">
+					<li>
+						<i class="bi bi-table"></i>
+						Arrastrá las columnas para ordenarlas y tirá de sus bordes para cambiarles el ancho.
+					</li>
+					<li>
+						<i class="bi bi-hand-index-thumb"></i>
+						Tocá una columna para cambiarle el ancho, la letra, la alineación o la negrita.
+					</li>
+					<li>
+						<i class="bi bi-plus-lg"></i>
+						Las columnas que faltan están en la bandeja: arrastralas a la tabla o tocá «Agregar».
+					</li>
+				</ul>
+				<ul
+				v-else
+				class="disenador-pdf__ayuda">
 					<li>
 						<i class="bi bi-arrows-move"></i>
 						Arrastrá un campo de la bandeja a una caja, o una caja para moverla.
@@ -110,7 +134,12 @@
 				</ul>
 				<!-- En el ticket: la letra de la comandera, N caracteres por renglón como en el papel -->
 				<p
-				v-if="es_ticket"
+				v-if="es_catalogo"
+				class="disenador-pdf__nota">
+					Así se ordenan y se miden las columnas del PDF de la lista de artículos. El encabezado del catálogo se diseña aparte, con «Diseñar encabezado».{{ rotulo_de_la_lista }}
+				</p>
+				<p
+				v-else-if="es_ticket"
 				class="disenador-pdf__nota">
 					El ticket se ve con la letra de la comandera y datos de ejemplo: cada renglón tiene {{ caracteres_del_rollo }} caracteres, como en el papel. En cada venta se imprime lo que tenga datos: una caja sin ninguno no ocupa lugar.
 				</p>
@@ -337,6 +366,7 @@ import {
 	huella_de_la_tabla,
 	columnas_a_mm,
 	caracteres_de_la_tabla,
+	rotulo_con_lista,
 } from './tabla_del_disenador'
 import {
 	MARCA_LOGO,
@@ -365,6 +395,36 @@ const CARACTER_DEL_ROLLO_INICIAL = 8.4
 
 /* Alto de un renglón del rollo respecto de la letra */
 const ALTO_DE_RENGLON = 1.3
+
+/**
+ * La hoja de trabajo del MODO CATÁLOGO (diseño de "Lista de artículos", misión
+ * pdf-articulos-listas-cc): la medida de la tabla es la del propio diseño, así el ancho útil
+ * (`ancho_util`) es imprimible − 2 × margen, exactamente el ancho disponible contra el que la API
+ * valida la suma de los anchos de las columnas. Sin imprimible o con uno que no deja lugar, la A4
+ * de siempre. Solo sirve para medir la tabla: en este modo no se guarda ni se elige una hoja.
+ *
+ * @param {Object} perfil pdf_column_profile del formulario (printable_width_mm, margin_mm)
+ * @returns {{ancho: number, alto: number, margen: number}}
+ */
+function hoja_del_catalogo(perfil) {
+	let ancho = perfil ? parseInt(perfil.printable_width_mm, 10) : NaN
+	let margen_vacio = !perfil || perfil.margin_mm === null || typeof perfil.margin_mm == 'undefined' || perfil.margin_mm === ''
+	let margen = margen_vacio ? HOJA_DE_SIEMPRE.margen : (parseInt(perfil.margin_mm, 10) || 0)
+	let hoja = {
+		ancho: ancho > 0 ? ancho : HOJA_DE_SIEMPRE.ancho,
+		alto: HOJA_DE_SIEMPRE.alto,
+		margen: margen >= 0 ? margen : HOJA_DE_SIEMPRE.margen,
+	}
+	/* Un margen que se come la hoja entera no mide nada: la A4 de siempre */
+	if (ancho_util(hoja) <= 0) {
+		return {
+			ancho: HOJA_DE_SIEMPRE.ancho,
+			alto: HOJA_DE_SIEMPRE.alto,
+			margen: HOJA_DE_SIEMPRE.margen,
+		}
+	}
+	return hoja
+}
 
 /**
  * Un encabezado vacío, con la forma de header_layout.
@@ -571,7 +631,50 @@ export default {
 		 */
 		titulo() {
 			let nombre = String(this.model && this.model.name ? this.model.name : '').trim()
+			if (this.es_catalogo) {
+				return 'Diseñar columnas — ' + (nombre || 'diseño nuevo')
+			}
 			return (this.es_ticket ? 'Diseñar ticket — ' : 'Diseñar PDF — ') + (nombre || 'diseño nuevo')
+		},
+		/**
+		 * Si el diseñador está en MODO CATÁLOGO (misión pdf-articulos-listas-cc): el diseño de una
+		 * "Lista de artículos" se arma acá solo con la tabla de columnas (sin cajas, sin encabezado
+		 * del negocio, sin hoja elegible). Lo dice el catálogo (`es_catalogo`, que la API manda solo con
+		 * `solo_tabla=1` y model_name 'article'); sale/budget/order y una API vieja no lo mandan y
+		 * todo queda como siempre.
+		 *
+		 * @returns {boolean}
+		 */
+		es_catalogo() {
+			return !!(this.catalogo && this.catalogo.es_catalogo === true)
+		},
+		/**
+		 * Misión pdf-articulos-listas-cc: el nombre de la lista a la que está atado el diseño de
+		 * artículos (`model.price_type_id`, el id), o '' si no tiene lista o el store de listas no la
+		 * conoce. Es lo que el rótulo de la columna de precio lleva al lado ("Precio Mayorista").
+		 *
+		 * @returns {string}
+		 */
+		nombre_de_la_lista() {
+			let id = Number(this.model.price_type_id)
+			if (!id || !this.$store.state.price_type) {
+				return ''
+			}
+			let nombre = ''
+			this.$store.state.price_type.models.forEach(function (lista) {
+				if (Number(lista.id) === id) {
+					nombre = String(lista.name || '')
+				}
+			})
+			return nombre
+		},
+		/**
+		 * La frase de la nota del modo catálogo que cuenta con qué lista sale el PDF (o nada).
+		 *
+		 * @returns {string}
+		 */
+		rotulo_de_la_lista() {
+			return this.nombre_de_la_lista ? ' Este diseño imprime el precio de la lista «' + this.nombre_de_la_lista + '».' : ''
 		},
 		/**
 		 * Si el diseño es un ticket de comandera (lo dice el catálogo: una venta cuyo tipo de hoja es
@@ -1078,7 +1181,7 @@ export default {
 		 * @returns {string|null}
 		 */
 		nota_del_diseno() {
-			if (!this.catalogo) {
+			if (!this.catalogo || this.es_catalogo) {
 				return null
 			}
 			if (this.es_ticket) {
@@ -1114,6 +1217,13 @@ export default {
 			}
 			return null
 		},
+	},
+	created() {
+		/*
+			Modo catálogo: si ya se pidieron las listas de precios en esta apertura (ver
+			poner_rotulos_de_la_lista). Va acá y no en data(): es una bandera, no se dibuja.
+		*/
+		this.pidio_las_listas = false
 	},
 	beforeDestroy() {
 		clearTimeout(this.timer_del_destacado)
@@ -1157,6 +1267,14 @@ export default {
 
 			if (this.model.id) {
 				parametros.profile_id = this.model.id
+			}
+
+			/*
+				Diseño de "Lista de artículos" (misión pdf-articulos-listas-cc): se pide el catálogo en
+				modo catálogo (solo la tabla). Sin este parámetro la API contesta 422 para 'article'.
+			*/
+			if (this.model.model_name === 'article') {
+				parametros.solo_tabla = 1
 			}
 
 			/*
@@ -1253,8 +1371,9 @@ export default {
 		 * @returns {void}
 		 */
 		aplicar_catalogo(catalogo, opciones) {
-			let con_diseno = tiene_diseno(this.model.page_layout)
-			let estado = armar_estado(con_diseno ? this.model.page_layout : catalogo.diseno_derivado, catalogo)
+			/* Modo catálogo: sin cajas, nunca hay diseño de página (el de un artículo es siempre null) */
+			let con_diseno = catalogo.es_catalogo === true ? false : tiene_diseno(this.model.page_layout)
+			let estado = catalogo.es_catalogo === true ? { superior: [], pie: [] } : armar_estado(con_diseno ? this.model.page_layout : catalogo.diseno_derivado, catalogo)
 
 			/* Primero el catálogo: es_fiscal, es_ticket, los límites y la grilla de la tabla dependen de él */
 			this.catalogo = catalogo
@@ -1265,6 +1384,7 @@ export default {
 			/* La tabla después de la hoja: sus medias columnas salen de los mm sobre ese ancho útil (D9) */
 			this.opciones_de_columnas = Array.isArray(opciones) ? opciones : []
 			this.armar_la_tabla(this.opciones_de_columnas)
+			this.poner_rotulos_de_la_lista()
 			this.seleccion = null
 
 			this.tenia_diseno = con_diseno
@@ -1279,6 +1399,40 @@ export default {
 			this.huella_de_la_tabla_para_cajas = this.huella_de_la_tabla_actual
 		},
 		/**
+		 * Modo catálogo (misión pdf-articulos-listas-cc): la columna de precio final lleva el nombre de
+		 * la lista a la que está atado el diseño ("Precio final Mayorista", encabezado "Precio
+		 * Mayorista"), el mismo texto con que la API rotula el PDF. Cambia el nombre y el rótulo de la
+		 * columna EN EL LUGAR (es siempre el mismo objeto, esté en la tabla o en la bandeja). Si la
+		 * lista no está cargada en el store todavía, la pide una vez y vuelve a rotular. Se llama
+		 * después de armar la tabla (abrir y guardar). Fuera del modo catálogo no hace nada.
+		 *
+		 * @returns {void}
+		 */
+		poner_rotulos_de_la_lista() {
+			if (!this.es_catalogo) {
+				return
+			}
+			let self = this
+			let nombre = this.nombre_de_la_lista
+			if (!nombre && Number(this.model.price_type_id) && this.$store.state.price_type && !this.$store.state.price_type.models.length && !this.pidio_las_listas) {
+				/* Una sola vez por apertura: si el store no trae la lista, el rótulo queda el de siempre */
+				this.pidio_las_listas = true
+				this.$store.dispatch('price_type/getModels')
+					.then(function () {
+						self.poner_rotulos_de_la_lista()
+					})
+					.catch(function () {})
+				return
+			}
+			this.tabla.columnas.forEach(function (columna) {
+				let con_lista = rotulo_con_lista(columna, nombre)
+				if (con_lista !== columna) {
+					columna.nombre = con_lista.nombre
+					columna.rotulo = con_lista.rotulo
+				}
+			})
+		},
+		/**
 		 * La hoja de trabajo: en un ticket, el rollo (su ancho, sin margen: es contra lo que se
 		 * convierten las columnas, D9); en una hoja, la guardada si tiene diseño o la de siempre.
 		 *
@@ -1288,6 +1442,13 @@ export default {
 		hoja_de_trabajo(con_diseno) {
 			if (this.es_ticket) {
 				return hoja_del_rollo(this.catalogo)
+			}
+			/*
+				Modo catálogo: la hoja de la tabla es la del diseño (imprimible − 2 × margen = el ancho
+				disponible que valida la API), sin cajas ni formatos. No se guarda: es solo la medida.
+			*/
+			if (this.es_catalogo) {
+				return hoja_del_catalogo(this.model)
 			}
 			return hoja_del_perfil(this.model, con_diseno, this.limites)
 		},
@@ -1358,6 +1519,10 @@ export default {
 		 * @returns {void}
 		 */
 		armar_encabezado() {
+			/* Modo catálogo: el encabezado del catálogo se diseña aparte («Diseñar encabezado») */
+			if (this.es_catalogo) {
+				return
+			}
 			let guardado = this.model.header_layout
 			if (typeof guardado == 'string') {
 				try {
@@ -1464,6 +1629,7 @@ export default {
 			this.suma_mm_de_la_base = 0
 			this.huella_base_de_la_tabla = ''
 			this.columnas_sugeridas_puestas = false
+			this.pidio_las_listas = false
 			this.hoja = {
 				ancho: HOJA_DE_SIEMPRE.ancho,
 				alto: HOJA_DE_SIEMPRE.alto,
