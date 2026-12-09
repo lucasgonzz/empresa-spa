@@ -326,3 +326,11 @@ test('CA9: con descuento directo a los renglones (10%) y pct 5 la línea sale si
 	assert.deepEqual(renglones_descuento_automatico(venta), [{ medio: 'Efectivo', porcentaje: 5, importe: null }])
 	assert.deepEqual(lineas_agregadas(venta, prendida).lineas, ['Incluye descuento por pago en Efectivo (5%)'])
 })
+
+test('CA9: medio único con discount_amount 0 se trata como ausente y calcula el importe (R3, igual que PHP)', () => {
+	const { renglones_descuento_automatico } = util()
+	const venta = venta_integra()
+	venta.current_acount_payment_methods[0].pivot.discount_amount = 0
+	assert.deepEqual(renglones_descuento_automatico(venta), [{ medio: 'Efectivo', porcentaje: 5, importe: 5 }])
+	assert.deepEqual(lineas_agregadas(venta, prendida).lineas.join(' '), 'Incluye descuento por pago en Efectivo (5%): $5,00')
+})
