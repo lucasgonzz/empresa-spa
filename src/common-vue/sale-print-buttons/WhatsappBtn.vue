@@ -12,7 +12,8 @@
 
 	@focusout="on_focus_out"
 
-	@keydown.esc="on_escape">
+	@keydown.esc="on_escape"
+	@keydown.tab="on_button_tab">
 
 		<b-button
 		ref="boton"
@@ -1071,7 +1072,7 @@ export default {
 				by_keyboard = false
 			}
 			if (by_keyboard) {
-				this.open_panel()
+				this.open_panel(true)
 			}
 
 		},
@@ -1094,9 +1095,29 @@ export default {
 
 		on_panel_focus_out(event) {
 			const box = this.$refs.panel_box
-			if (!(box && event.relatedTarget && box.contains(event.relatedTarget))) {
-				this.panel_has_focus = false
+			const next = event.relatedTarget
+			if (box && next && box.contains(next)) {
+				return
 			}
+			this.panel_has_focus = false
+			const in_button = next && this.$el && this.$el.contains && this.$el.contains(next)
+			if (this.panel_open && !this.mouse_inside && !in_button) {
+				this.schedule_close()
+			}
+
+		},
+
+		/* El panel está portado fuera del DOM del botón: Tab desde el botón abierto lleva el foco al panel. */
+		on_button_tab(event) {
+			if (!this.panel_open || event.shiftKey) {
+				return
+			}
+			const box = this.$refs.panel_box
+			if (box && event.target && box.contains(event.target)) {
+				return
+			}
+			event.preventDefault()
+			this.focus_panel_input()
 
 		},
 
@@ -1133,8 +1154,9 @@ export default {
 
 		},
 
-		/* Abre el panel junto al botón y pide la lista de números del cliente. */
-		open_panel() {
+		/* Abre el panel junto al botón y pide la lista de números del cliente.
+		   @param {boolean} [focus_input] Abrió por foco de teclado: el foco pasa al input cuando monta. */
+		open_panel(focus_input) {
 			if (!this.panel_enabled || this.panel_open || !this.target_client) {
 				return
 			}
@@ -1147,7 +1169,7 @@ export default {
 			/* Ya dibujado se mide el alto real. Sin teléfono, el foco va al input para cargar uno. */
 			this.$nextTick(function () {
 				self.update_position()
-				if (self.panel_open && !self.effective_phone) {
+				if (self.panel_open && (focus_input === true || !self.effective_phone)) {
 					self.focus_panel_input()
 				}
 			})
@@ -1163,13 +1185,14 @@ export default {
 			if (!this.panel_open) {
 				return
 			}
-			this.panel_open = false
-			this.panel_has_focus = false
-			this.listen_to_window(false)
+			/* El foco vuelve al botón con el panel todavía abierto: on_focus_in no reabre. */
 			const button = this.$el && this.$el.querySelector ? this.$el.querySelector('button') : null
 			if (return_focus && button) {
 				button.focus()
 			}
+			this.panel_open = false
+			this.panel_has_focus = false
+			this.listen_to_window(false)
 
 		},
 
