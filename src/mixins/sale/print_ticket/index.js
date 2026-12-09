@@ -778,6 +778,9 @@ export default {
 
             this.total()
 
+            // Línea informativa del descuento automático por medio de pago (sólo si el negocio la prendió)
+            this.descuento_automatico_informativo()
+
             if (this.sale_to_print.afip_tickets.length) {
                 await this.print_iva_pagado()
             } else {
