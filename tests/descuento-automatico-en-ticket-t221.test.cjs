@@ -27,6 +27,14 @@ function cargar_fuente(ruta) {
 	const archivo = path.join(raiz, 'src', ruta)
 	assert.ok(fs.existsSync(archivo), 'falta el archivo src/' + ruta)
 	let fuente = fs.readFileSync(archivo, 'utf8')
+	// Imports `{ a, b } from '@/x'` o './x': carga ese módulo con este mismo cargador y define a, b.
+	const importados = []
+	fuente = fuente.replace(/^import \{([^}]*)\} from '([^']+)'\s*$/gm, (_, nombres, origen) => {
+		const destino = origen.startsWith('@/') ? origen.slice(2) : path.relative(path.join(raiz, 'src'),
+			path.resolve(path.dirname(archivo), origen))
+		importados.push(destino.endsWith('.js') ? destino : destino + '.js')
+		return 'const {' + nombres + '} = __importados[' + (importados.length - 1) + ']'
+	})
 	fuente = fuente
 		.replace(/^export default /gm, 'exports.default = ')
 		.replace(/^export (async )?function (\w+)/gm, 'exports.$2 = $2; $1function $2')
@@ -34,7 +42,8 @@ function cargar_fuente(ruta) {
 		.replace(/^export \{([^}]*)\}/gm, (_, nombres) => nombres.split(',').map(n => n.trim()).filter(Boolean)
 			.map(n => 'exports.' + n + ' = ' + n + ';').join('\n'))
 	const exports = {}
-	vm.runInThisContext('(function (exports) {' + fuente + '\n})', { filename: archivo })(exports)
+	const __importados = importados.map(ruta_importada => cargar_fuente(ruta_importada))
+	vm.runInThisContext('(function (exports, __importados) {' + fuente + '\n})', { filename: archivo })(exports, __importados)
 	return exports
 }
 
@@ -104,6 +113,15 @@ function lineas_agregadas(sale, owner) {
 	assert.equal(typeof ctx.descuento_automatico_informativo, 'function', 'falta descuento_automatico_informativo() en el mixin')
 	ctx.descuento_automatico_informativo()
 	return { ctx, lineas: ctx.content.slice(antes).map(l => l.replace(/\n$/, '')) }
+}
+
+/** Une las líneas que wrapText partió: toda línea que no arranca con "Incluye" continúa la anterior. */
+function unir_partidas(lineas) {
+	const unidas = []
+	lineas.forEach(l => {
+		if (/^Incluye/.test(l) || !unidas.length) { unidas.push(l) } else { unidas[unidas.length - 1] += ' ' + l }
+	})
+	return unidas
 }
 
 const prendida = { sale_ticket_show_payment_discount: 1 }
@@ -209,7 +227,8 @@ test('CA3: el pie de hoy sigue devolviendo [] y con la opción prendida se agreg
 test('CA5: mixto, sólo la parte elegible (Efectivo 5% por $2,50) y nada de Tarjeta', () => {
 	const { renglones_descuento_automatico } = util()
 	assert.deepEqual(renglones_descuento_automatico(venta_mixta()), [{ medio: 'Efectivo', porcentaje: 5, importe: 2.5 }])
-	const { lineas } = lineas_agregadas(venta_mixta(), prendida)
+	const { lineas: partidas } = lineas_agregadas(venta_mixta(), prendida)
+	const lineas = unir_partidas(partidas)
 	assert.deepEqual(lineas, ['Incluye descuento por pago en Efectivo (5%): $2,50'])
 	assert.ok(!lineas.join(' ').includes('Tarjeta'))
 })
@@ -220,7 +239,8 @@ test('CA5: mixto con dos elegibles da dos líneas en el orden del pivot y el tot
 		{ medio: 'Efectivo', porcentaje: 10, importe: 6 },
 		{ medio: 'Transferencia', porcentaje: 5, importe: 2 },
 	])
-	const { ctx, lineas } = lineas_agregadas(venta_mixta_dos(), prendida)
+	const { ctx, lineas: partidas } = lineas_agregadas(venta_mixta_dos(), prendida)
+	const lineas = unir_partidas(partidas)
 	assert.deepEqual(lineas, [
 		'Incluye descuento por pago en Efectivo (10%): $6,00',
 		'Incluye descuento por pago en Transferencia (5%): $2,00',
@@ -290,7 +310,8 @@ test('CA8: la opción apagada no cambia el corrido del pie (descuentos_y_recargo
 test('CA9: legado con discount_amount 5 usa ese importe, el renglón "Desc" del corrido queda igual y no se resta dos veces', () => {
 	const { renglones_descuento_automatico } = util()
 	assert.deepEqual(renglones_descuento_automatico(venta_legado()), [{ medio: 'Efectivo', porcentaje: 5, importe: 5 }])
-	const { ctx, lineas } = lineas_agregadas(venta_legado(), prendida)
+	const { ctx, lineas: partidas } = lineas_agregadas(venta_legado(), prendida)
+	const lineas = unir_partidas(partidas)
 	assert.deepEqual(lineas, ['Incluye descuento por pago en Efectivo (5%): $5,00'])
 	const pie = ctx.renglones_pie_descuentos_y_recargos()
 	assert.ok(pie.some(r => r.etiqueta === 'Desc $5,00 Efe'), 'el renglón Desc $5,00 Efe del corrido sigue igual')
