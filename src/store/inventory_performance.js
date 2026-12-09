@@ -31,8 +31,87 @@ export default __base_store({
 		// Flag de carga específico del listado paginado (independiente del `loading` genérico del store).
 		loading_articles: false,
 		articles_error: false,
+		// Filtro «Ver los que no avisan»: lista los artículos con «Avisar» apagado para poder reactivarlos.
+		// Es local a la solapa Alertas: el modal de inicio lo limpia y nunca lo hereda.
+		solo_apagados: false,
+		// Cantidad de guardados de «Avisar»/mínimo en vuelo. Mientras sea > 0 no se vuelve a pedir la lista,
+		// para que una respuesta vieja no pise la fila que otro guardado todavía está cambiando.
+		guardados_pendientes: 0,
 	},
 	mutations: {
+		/**
+		 * Prende/apaga el filtro «Ver los que no avisan»: vuelve a la primera página, descarta lo que
+		 * viniera en vuelo y vacía la lista para no mostrar filas del otro modo mientras llega la nueva.
+		 * El resumen (chips) no se toca: dentro y fuera del filtro se muestra siempre el normal.
+		 * @param {Object} state
+		 * @param {Boolean} value
+		 */
+		set_solo_apagados(state, value) {
+			state.articles_request++
+			state.loading_articles = false
+			state.solo_apagados = !!value
+			state.page = 1
+			state.articles_stock_minimo = []
+			state.total_stock_minimo = 0
+		},
+		/**
+		 * Descarta cualquier pedido de lista en vuelo (su respuesta ya no se aplica) y apaga el spinner.
+		 * Se usa al empezar un guardado: la lista que está por llegar no incluye ese cambio.
+		 * @param {Object} state
+		 */
+		invalidar_pedidos_de_lista(state) {
+			state.articles_request++
+			state.loading_articles = false
+		},
+		/**
+		 * Suma (o resta) un guardado en vuelo.
+		 * @param {Object} state
+		 * @param {Number} delta 1 al empezar, -1 al terminar
+		 */
+		sumar_guardados_pendientes(state, delta) {
+			state.guardados_pendientes = Math.max(0, state.guardados_pendientes + delta)
+		},
+		/**
+		 * Saca de la página actual todas las filas del artículo (el mismo artículo puede estar en varias
+		 * sucursales) y descuenta el total. Devuelve en `payload.quitadas` lo quitado, con su posición,
+		 * para poder restituirlo si el guardado falla.
+		 * @param {Object} state
+		 * @param {Object} payload { article_id, quitadas: Array } (quitadas se completa acá)
+		 */
+		quitar_filas_de_articulo(state, payload) {
+			let id = payload.article_id
+			let restantes = []
+			state.articles_stock_minimo.forEach(function (row, index) {
+				if (row.id == id) {
+					payload.quitadas.push({ index: index, row: row })
+				} else {
+					restantes.push(row)
+				}
+			})
+			state.articles_stock_minimo = restantes
+			state.total_stock_minimo = Math.max(0, state.total_stock_minimo - payload.quitadas.length)
+		},
+		/**
+		 * Vuelve a poner filas quitadas por `quitar_filas_de_articulo` (guardado fallido), en su posición
+		 * original y sin duplicar las que ya hubieran vuelto con una lista nueva.
+		 * @param {Object} state
+		 * @param {Array} quitadas [{ index, row }] en orden ascendente de posición
+		 */
+		restituir_filas_quitadas(state, quitadas) {
+			let lista = state.articles_stock_minimo.slice()
+			let repuestas = 0
+			quitadas.forEach(function (item) {
+				let ya_esta = lista.some(function (row) {
+					return row.id == item.row.id && (row.pivot ? row.pivot.address_id : null) == (item.row.pivot ? item.row.pivot.address_id : null)
+				})
+				if (!ya_esta) {
+					lista.splice(Math.min(item.index, lista.length), 0, item.row)
+					repuestas++
+				}
+			})
+			state.articles_stock_minimo = lista
+			state.total_stock_minimo += repuestas
+		},
 		set_stock_minimo_scope(state, value) {
 			state.stock_minimo_scope = value
 		},
@@ -187,12 +266,17 @@ export default __base_store({
 					per_page: state.per_page,
 					search: state.search,
 					address_id: state.address_id,
+					// Sólo se manda con el filtro prendido: sin él el pedido queda idéntico al de siempre.
+					solo_apagados: state.solo_apagados ? 1 : undefined,
 				},
 			})
 			.then(res => {
 				if (request_id !== state.articles_request) { return }
 				commit('set_stock_minimo_scope', res.data.scope || null)
-				commit('set_stock_minimo_summary', res.data.summary || null)
+				// El resumen es siempre el normal: con el filtro de apagados prendido no se reemplaza.
+				if (!state.solo_apagados) {
+					commit('set_stock_minimo_summary', res.data.summary || null)
+				}
 				// Si todavía no hay reporte generado, el backend devuelve `models: []`: dejo lista vacía y total 0.
 				let models = res.data.models
 				if (models && models.data) {
@@ -207,7 +291,9 @@ export default __base_store({
 				if (request_id === state.articles_request) {
 					commit('set_articles_stock_minimo', [])
 					commit('set_total_stock_minimo', 0)
-					commit('set_stock_minimo_summary', null)
+					if (!state.solo_apagados) {
+						commit('set_stock_minimo_summary', null)
+					}
 					commit('set_articles_error', true)
 				}
 				console.log(err)
@@ -217,6 +303,59 @@ export default __base_store({
 					commit('set_loading_articles', false)
 				}
 			})
+		},
+
+		/**
+		 * Guarda de forma parcial y persistente un cambio de la alerta de un artículo:
+		 *  - `alertar_stock_minimo` (boolean): «Avisar» prendido/apagado.
+		 *  - `stock_min` (entero o '' / null): el mínimo; en blanco se manda `null` (no 0). Va siempre con
+		 *    `address_id` (null = mínimo general, número = mínimo de esa sucursal), que es el origen que la
+		 *    fila de la alerta está usando.
+		 * Sólo se envían las claves recibidas: una clave ausente significa «no se toca». Contra una API
+		 * anterior a esta función el PUT da 404 y la promesa se rechaza para que quien llama restituya la fila.
+		 *
+		 * @param {Object} context commit
+		 * @param {Object} payload { article_id, address_id?, alertar_stock_minimo?, stock_min? }
+		 * @returns {Promise} Con `{ model, en_alerta }`; se rechaza si el guardado falla.
+		 */
+		guardar_stock_minimo_alerta({commit}, payload) {
+			let body = {}
+			if (typeof payload.alertar_stock_minimo != 'undefined') {
+				body.alertar_stock_minimo = !!payload.alertar_stock_minimo
+			}
+			if (typeof payload.stock_min != 'undefined') {
+				body.stock_min = (payload.stock_min === '' || payload.stock_min === null) ? null : Number(payload.stock_min)
+				body.address_id = payload.address_id || null
+			}
+			commit('invalidar_pedidos_de_lista')
+			commit('sumar_guardados_pendientes', 1)
+			return axios.put('/api/inventory-performance/articles-stock-minimo/' + payload.article_id, body)
+			.then(res => {
+				commit('sumar_guardados_pendientes', -1)
+				return res.data
+			})
+			.catch(err => {
+				commit('sumar_guardados_pendientes', -1)
+				throw err
+			})
+		},
+
+		/**
+		 * Después de guardar: si ya no queda ningún guardado en vuelo, vuelve a pedir la página (rellena el
+		 * hueco, saca la fila que dejó de estar bajo el mínimo y actualiza los chips) y el reporte (contador
+		 * del menú). Si todavía hay otro guardado en curso no hace nada: lo refrescará el último en terminar.
+		 *
+		 * @param {Object} context dispatch, state
+		 * @returns {Promise}
+		 */
+		refrescar_tras_guardar({dispatch, state}) {
+			if (state.guardados_pendientes > 0) {
+				return Promise.resolve()
+			}
+			return Promise.all([
+				dispatch('get_articles_stock_minimo'),
+				dispatch('get_models_con_estado'),
+			])
 		},
 	},
 })

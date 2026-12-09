@@ -6,7 +6,7 @@ import article from '@/models/article'
  * romper la vista de los clientes actuales al desplegar este cambio.
  */
 const ARTICLE_KEYS_VISIBLE_BY_DEFAULT = [
-	'id', 'bar_code', 'provider_code', 'name', 'final_price', 'provider_id', 'stock', 'stock_min',
+	'id', 'bar_code', 'provider_code', 'name', 'final_price', 'provider_id', 'stock', 'alertar_stock_minimo', 'stock_min',
 ]
 
 /**

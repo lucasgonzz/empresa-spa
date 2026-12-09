@@ -114,12 +114,18 @@ export default {
 		 * nada por su cuenta; el aviso existe porque los campos que dependen de este interruptor
 		 * por `v_if_function` se evaluan en ModelForm, no aca.
 		 *
+		 * Si la propiedad declara `guardar_booleano: true` (opt-in, hoy solo `alertar_stock_minimo`
+		 * de article), el modelo guarda true/false y no 0/1.
+		 *
 		 * @param {Event} event change del input checkbox
 		 * @emits cambio valor nuevo del interruptor (1 prendido, 0 apagado)
 		 */
 		cambiar(event) {
 			let valor = event.target.checked ? 1 : 0
-			this.$set(this.model, this.prop.key, valor)
+			/* Opt-in `guardar_booleano`: el modelo recibe true/false en vez de 0/1 (el evento
+			   `cambio` sigue siendo 0/1). Sin la opcion, todo queda como antes. */
+			let valor_en_modelo = this.prop.guardar_booleano === true ? valor === 1 : valor
+			this.$set(this.model, this.prop.key, valor_en_modelo)
 			this.valor_tocado = valor === 1
 			this.$emit('cambio', valor)
 		},
