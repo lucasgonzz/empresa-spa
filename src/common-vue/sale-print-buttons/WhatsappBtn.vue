@@ -1013,10 +1013,14 @@ export default {
 		 * el panel, no envía.
 		 */
 
-		on_button_click() {
+		on_button_click(event) {
 			if (!this.panel_enabled) {
 				this.whatsapp()
 				return
+			}
+			/* Modo con panel: el clic no debe seleccionar la fila (abrir el modal de la venta) que lo contiene. */
+			if (event && event.stopPropagation) {
+				event.stopPropagation()
 			}
 			if (!hay_hover()) {
 				this.panel_open ? this.close_panel() : this.open_panel()
