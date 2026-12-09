@@ -566,6 +566,17 @@ export default {
 			description: 'Cuando el stock del articulo sea menor o igual a este campo, el articulo aparecera en las alertas de "Stock minimo"',
 		},
 		{
+			text: 'alertar stock mínimo',
+			key: 'alertar_stock_minimo',
+			type: 'checkbox',
+			// La API distingue la preferencia explícita (bool) del 0/1 crudo que reenvían otros consumidores.
+			guardar_booleano: true,
+			value: true,
+			not_show: true,
+			use_to_update: true,
+			description: 'Si lo apaga, este articulo no aparece en las alertas de "Stock minimo"',
+		},
+		{
 			text: 'stock actualizado',
 			key: 'stock_updated_at',
 			type: 'date',
