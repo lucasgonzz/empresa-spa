@@ -110,6 +110,7 @@ export default __base_store({
 		 * @param {number|string} payload.ai_confirm_delay_seconds Espera de confirmación antes de enviar.
 		 * @param {boolean} payload.ai_vision_enabled Si el agente interpreta las fotos que llegan.
 		 * @param {boolean} payload.chat_simulation_enabled Si se puede simular un mensaje del cliente desde la conversación.
+		 * @param {boolean} [payload.ai_promos_search_enabled] Búsqueda estricta de mixes y promos. Opcional: sin la clave no viaja.
 		 * @param {string} payload.shipping_rule Regla de envío del comercio (texto libre; vacío viaja como null).
 		 * @param {string} payload.sales_rule Regla de venta del comercio (texto libre; vacío viaja como null).
 		 * @param {string|null} payload.agent_objective Clave del objetivo (`visit_branch`, `buy_online`, `order_by_whatsapp`, `custom`) o null = sin objetivo.
@@ -165,6 +166,11 @@ export default __base_store({
 			}
 			if (payload.ai_mode_default) {
 				body.ai_mode_default = payload.ai_mode_default
+			}
+			// Búsqueda estricta de promos: sólo viaja si el payload la trae (el dueño movió el switch).
+			// Así un guardado ajeno no pisa lo que activó soporte, y una API vieja ignora la clave.
+			if (payload.ai_promos_search_enabled !== undefined) {
+				body.ai_promos_search_enabled = !!payload.ai_promos_search_enabled
 			}
 			return axios.put('/api/' + state.route_string, body)
 				.then(res => {

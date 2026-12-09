@@ -265,6 +265,23 @@
 			</small>
 		</div>
 
+		<!-- Búsqueda estricta de promos (mixes y combos de vinoteca). Sólo se muestra con la
+		extensión vinoteca, que es la que tiene promos. Nace apagado: prendido cambia cómo
+		contesta el agente cuando piden un mix, y eso lo activa soporte negocio por negocio. -->
+		<div
+		v-if="show_promos_search"
+		class="whatsapp-agent-config__toggle-group">
+			<b-form-checkbox
+			v-model="form.ai_promos_search_enabled"
+			@change="marcar_promos_search_tocado"
+			switch>
+				Búsqueda estricta de mixes y promos
+			</b-form-checkbox>
+			<small class="text-muted">
+				Prendido: cuando el cliente pide un mix o combo, el agente usa sólo promos vigentes con todos sus productos activos, prioriza el nombre exacto, pregunta cuántos mixes quiere sin decir cuántos hay y revela el disponible sólo si le piden más. Apagado: funciona como hasta ahora.
+			</small>
+		</div>
+
 		<b-form-group
 		label="Espera antes de responder (segundos)">
 			<b-form-input
@@ -363,6 +380,13 @@ export default {
 				// Arranca apagado por el mismo motivo: sin esto, a los clientes ya activos les
 				// aparecería de golpe un botón nuevo que nadie pidió.
 				chat_simulation_enabled: false,
+				// Búsqueda estricta de mixes y promos. Arranca apagada, igual que la columna: una API
+				// vieja no manda el campo y el switch se ve apagado.
+				ai_promos_search_enabled: false,
+				// true sólo si el dueño movió ese switch desde la última carga: únicamente así la
+				// opción viaja al guardar (un guardado ajeno no pisa lo que activó soporte).
+				// Nunca viaja a la API.
+				ai_promos_search_enabled_tocado: false,
 				// Clave del objetivo de la conversación (`visit_branch`, `buy_online`,
 				// `order_by_whatsapp` o `custom`). null = sin objetivo, que es como viene: el
 				// agente solo asesora y el prompt queda igual que antes de la misión.
@@ -375,6 +399,15 @@ export default {
 		}
 	},
 	computed: {
+		/**
+		 * Indica si se muestra el switch de búsqueda estricta de promos: sólo con la extensión
+		 * `vinoteca`, que es la que maneja mixes y promos.
+		 *
+		 * @returns {boolean} true si hay que mostrarlo.
+		 */
+		show_promos_search() {
+			return !!this.hasExtencion('vinoteca')
+		},
 		/**
 		 * La API expone la config como lista de 0 o 1 ítem (mismo patrón que el resto del ABM).
 		 */
@@ -542,6 +575,10 @@ export default {
 				// como 0/1 si algún día se le cae el cast del modelo.
 				this.form.ai_vision_enabled = !!value.ai_vision_enabled
 				this.form.chat_simulation_enabled = !!value.chat_simulation_enabled
+				// Con una API vieja el campo no viene (undefined) o viene null: queda apagado.
+				// Cargar la configuración baja la marca de "tocado": lo que se ve es lo guardado.
+				this.form.ai_promos_search_enabled = !!value.ai_promos_search_enabled
+				this.form.ai_promos_search_enabled_tocado = false
 				// Con una API vieja los dos campos no vienen (undefined): quedan sin objetivo y
 				// sin detalle. Un valor que no está entre las tarjetas también se toma como sin
 				// objetivo, igual que hace el backend con un valor desconocido.
@@ -659,6 +696,15 @@ export default {
 			this.form.ai_mode_default_tocado = true
 		},
 		/**
+		 * Marca que el dueño movió el switch de búsqueda estricta de promos: recién ahí la opción
+		 * viaja al guardar.
+		 *
+		 * @returns {void}
+		 */
+		marcar_promos_search_tocado() {
+			this.form.ai_promos_search_enabled_tocado = true
+		},
+		/**
 		 * Arma lo que se manda a la API al guardar: una copia del form. Si el envío automático
 		 * está bloqueado (número no listo) se OMITE `auto_send_sale_pdf`: la API sólo actualiza los
 		 * campos que llegan, así que el dato guardado queda como estaba, sin reenviar true ni
@@ -668,6 +714,9 @@ export default {
 		 * booleano compatible (`ai_enabled_default`, true sólo en Automático) para una API anterior. Sin
 		 * tocar el selector no viaja `ai_mode_default` y el booleano sale como estaba. La marca interna
 		 * `ai_mode_default_tocado` nunca viaja.
+		 *
+		 * Búsqueda estricta de promos: igual que el modo, `ai_promos_search_enabled` sólo viaja si el
+		 * dueño movió el switch; la marca `ai_promos_search_enabled_tocado` nunca viaja.
 		 *
 		 * @returns {Object} Payload para `updateAgentConfig`.
 		 */
@@ -683,6 +732,10 @@ export default {
 				delete payload.ai_mode_default
 			}
 			delete payload.ai_mode_default_tocado
+			if (!payload.ai_promos_search_enabled_tocado) {
+				delete payload.ai_promos_search_enabled
+			}
+			delete payload.ai_promos_search_enabled_tocado
 			return payload
 		},
 		/**

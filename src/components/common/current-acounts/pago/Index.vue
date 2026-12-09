@@ -69,6 +69,15 @@ title="Pago">
         <p class="pago-cc__total-ayuda">El total se completa solo: sumá el importe en el método de pago de abajo.</p>
     </div>
 
+    <!--
+        Cuentas por unidad (c3): select "Unidad" con la sugerida ya elegida (la del movimiento elegido, la de la caja o la de la
+        sucursal del usuario). Sólo con la extensión `multiempresa`; sin ella no hay nada nuevo a la vista.
+    -->
+    <select-unidad-de-negocio
+    v-model="business_unit_id"
+    :sugerida="unidad_sugerida"
+    :tocada.sync="unidad_tocada"></select-unidad-de-negocio>
+
     <div class="pago-cc__campos">
 
         <b-form-group
@@ -145,6 +154,8 @@ title="Pago">
 <script>
 import PaymentMethods from '@/components/common/current-acounts/pago/PaymentMethods'
 import BtnLoader from '@/common-vue/components/BtnLoader'
+import SelectUnidadDeNegocio from '@/components/common/current-acounts/SelectUnidadDeNegocio'
+import { parametros_de_unidad, unidad_sugerida_para_cobro } from '@/utils/cuentas_por_unidad'
 
 import clients from '@/mixins/clients'
 import current_acounts from '@/mixins/current_acounts'
@@ -155,6 +166,7 @@ export default {
     components: {
         PaymentMethods,
     	BtnLoader,
+        SelectUnidadDeNegocio,
     },
     data() {
         return {
@@ -175,9 +187,36 @@ export default {
                 // ],
             },
         	loading: false,
+            // Unidad del cobro (null = sin unidad) y si la persona ya la eligió a mano (cuentas por unidad, c3).
+            business_unit_id: null,
+            unidad_tocada: false,
         }
     },
     computed: {
+        /**
+         * Unidad que se sugiere para el cobro: la del primer movimiento elegido que tenga unidad, si no la de la primera caja
+         * con unidad, si no la de la sucursal del usuario. null si nada tiene unidad (o sin la extensión).
+         *
+         * @returns {Number|null}
+         */
+        unidad_sugerida() {
+            if (!this.hasExtencion('multiempresa')) {
+                return null
+            }
+            let lista = this.$store.state.current_acount.to_pay_list || []
+            let elegidos = lista.length ? lista : (this.to_pay ? [this.to_pay] : [])
+            // Sólo cuando ya llegaron los saldos de ESTA cuenta (traen el corte de activación de las unidades).
+            return unidad_sugerida_para_cobro({
+                elegidos: elegidos,
+                payment_methods: this.pago.current_acount_payment_methods,
+                cajas: this.$store.state.caja.models,
+                user: this.user,
+                addresses: this.$store.state.address.models,
+                movimientos: this.$store.state.current_acount.models,
+                saldos: this.$store.state.business_unit.saldos_de_cuenta,
+                credit_account_id: this.from_credit_account ? this.from_credit_account.id : null,
+            })
+        },
         title() {
             return `Cuentas corriente de ${this.from_model.name}`
         },
@@ -274,6 +313,8 @@ export default {
                     // asi una API que no conoce `to_pay_ids` degrada a "al primero + FIFO".
                     ...(this.to_pay_ids.length >= 2 ? { to_pay_ids: this.to_pay_ids } : {}),
                     payment_plan_cuota: this.payment_plan_cuota,
+                    // Cuentas por unidad (c3): sólo con la extensión y una unidad elegida; si no, el pedido de siempre.
+                    ...parametros_de_unidad(this.business_unit_id, this.hasExtencion('multiempresa')),
         		}, {
                     skip_global_error_event: true,
                 })
@@ -484,6 +525,8 @@ export default {
             this.clear()
         },
         clear() {
+            this.business_unit_id = null
+            this.unidad_tocada = false
             this.pago = {
                 current_date: true,
                 created_at: '',

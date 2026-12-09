@@ -468,6 +468,48 @@ export default [
 		icon: 'journal-text',
 	},
 	{
+		// Bienes de uso y amortizaciones: sin la extensión ni el permiso el ítem no aparece en el menú (y la
+		// pantalla, si se entra por la URL, muestra el aviso y no pide datos).
+		text: 'Bienes de uso',
+		path: '/bienes-de-uso',
+		name: 'bienes_de_uso',
+		component: '@/views/FixedAssets',
+		can: 'bienes_uso.index',
+		if_has_extencion: 'bienes_de_uso',
+		params: {
+			view: 'bienes',
+		},
+		icon: 'building',
+	},
+	{
+		// Centros de costo: sin la extensión ni el permiso el ítem no aparece en el menú (y la pantalla, si se
+		// entra por la URL, muestra el aviso y no pide datos).
+		text: 'Centros de costo',
+		path: '/centros-de-costo',
+		name: 'centros_de_costo',
+		component: '@/views/CostCenters',
+		can: 'centros_de_costo.index',
+		if_has_extencion: 'centros_de_costo',
+		params: {
+			view: 'centros',
+		},
+		icon: 'diagram-3',
+	},
+	{
+		// Unidades de negocio: sin la extensión ni el permiso el ítem no aparece en el menú (y la pantalla, si se
+		// entra por la URL, muestra el aviso y no pide datos).
+		text: 'Unidades de negocio',
+		path: '/unidades-de-negocio',
+		name: 'unidades_de_negocio',
+		component: '@/views/BusinessUnits',
+		can: ['unidades_negocio.index', 'unidades_transferencias.index'],
+		if_has_extencion: 'multiempresa',
+		params: {
+			view: 'tablero',
+		},
+		icon: 'buildings',
+	},
+	{
 		// Fórmulas y producción: sin la extensión el ítem no aparece en el menú (ni la pantalla sirve datos).
 		// Es una pantalla simple (fórmula + orden de un paso); Producción V2 conserva su propio ítem y su gate.
 		text: 'Fórmulas y producción',
@@ -480,6 +522,43 @@ export default [
 			view: 'ordenes',
 		},
 		icon: 'clipboard-data',
+	},
+	{
+		// Remitos y entregas: sin la extensión el ítem no aparece en el menú (ni la pantalla sirve datos).
+		// La venta por remitos se emite desde Vender / el detalle de la venta; acá se ven y se anulan los
+		// remitos, las entregas pendientes y se emite el remito de muestra (permiso remitos.muestras).
+		text: 'Remitos',
+		path: '/remitos',
+		name: 'remitos',
+		component: '@/views/Remitos',
+		can: 'sale.index',
+		if_has_extencion: 'remitos_entregas',
+		params: {
+			view: 'emitidos',
+		},
+		icon: 'truck',
+	},
+	{
+		// Facturas de crédito MiPyME: sin la extensión el ítem no aparece en el menú (ni la pantalla sirve datos).
+		// Seguimiento de cada FCE emitida: vencimiento de pago, plazo de aceptación, cobro y alertas.
+		text: 'Facturas de crédito',
+		path: '/facturas-de-credito',
+		name: 'facturas_de_credito',
+		component: '@/views/FacturasDeCredito',
+		can: 'comprobantes.index',
+		if_has_extencion: 'fce_mipyme',
+		icon: 'bank',
+	},
+	{
+		// Tableros externos: claves de solo lectura para conectar Power BI, Excel o Looker Studio. Sin la extensión no
+		// aparece en el menú, y solo lo ve el dueño o un empleado con admin_access.
+		text: 'Tableros externos',
+		path: '/tableros-externos',
+		name: 'tableros_externos',
+		component: '@/views/TablerosExternos',
+		check_is_owner: true,
+		if_has_extencion: 'api_datos',
+		icon: 'bar-chart-line',
 	},
 	{
 		text: 'Tesoreria',

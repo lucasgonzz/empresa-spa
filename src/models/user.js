@@ -370,6 +370,20 @@ export default {
 			v_if_function: 'is_owner_v_if_function',
 		},
 		{
+			text: 'Artículo cuyos precios escritos en Personalizado reciben el descuento del medio de pago',
+			key: 'custom_price_payment_discount_article_id',
+			type: 'search',
+			store: 'article',
+			search_from_api: true,
+			route_to_search: 'vender/buscar-articulo-por-nombre/1',
+			v_if_function: 'is_owner_v_if_function',
+			descriptions: [
+				'Por ejemplo Varios. Con Efectivo o Transferencia, si tienen un descuento configurado, lo que escribas en Personalizado de ese artículo baja igual que un precio de lista.',
+				'No se aplican recargos de otros medios ni cuotas. Los tickets de balanza y las ventas ya guardadas no cambian.',
+				'Dejalo vacío para no usarlo (viene así).',
+			],
+		},
+		{
 			text: 'Elegir la cuenta corriente como un medio de pago',
 			key: 'cuenta_corriente_como_medio_de_pago',
 			type: 'checkbox',
@@ -787,6 +801,28 @@ export default {
 				'El sistema arma ofertas personalizadas para tus clientes con la frecuencia que elijas, a la madrugada.',
 				'Cada oferta nace como sugerencia: vos revisas el descuento y la fecha de vencimiento antes de activarla.',
 				'Con "Nunca", las ofertas se generan unicamente a mano desde la pantalla de Ofertas.',
+			],
+		},
+
+
+		{
+			group_title: 'Aviso de precios en compras',
+			if_has_extencion: 'aviso_precio_compras',
+		},
+		/*
+		 * Misión aviso-precio-compras: porcentaje de cambio del costo (hacia arriba o hacia abajo) a partir del
+		 * cual una compra resalta el renglón. Lo guarda sólo el dueño (UserController@update ignora lo que esté
+		 * fuera de 0,01 a 1000). Sin la extensión no se muestra.
+		 */
+		{
+			text: 'Aviso de cambio de costo en compras (%)',
+			key: 'umbral_aviso_precio_porcentaje',
+			type: 'number',
+			value: 10,
+			if_has_extencion: 'aviso_precio_compras',
+			descriptions: [
+				'Al cargar una compra, cada artículo muestra cuánto cambió su costo. Si el cambio (para arriba o para abajo) supera este porcentaje, el renglón se resalta y aparece en el resumen.',
+				'Por defecto es 10.',
 			],
 		},
 

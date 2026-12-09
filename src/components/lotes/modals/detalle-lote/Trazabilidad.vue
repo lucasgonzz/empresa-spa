@@ -85,6 +85,7 @@
 <script>
 import moment from 'moment'
 import { descripcion_de_trazabilidad_de_produccion, fecha_corta, formatear_cantidad } from '@/utils/formulas_produccion'
+import { descripcion_de_trazabilidad_de_remito, es_trazabilidad_de_remito } from '@/utils/remitos'
 
 /*
 	Trazabilidad de un lote en los dos sentidos (`GET api/article-lots/{id}/trazabilidad`):
@@ -95,6 +96,10 @@ import { descripcion_de_trazabilidad_de_produccion, fecha_corta, formatear_canti
 	Con la extensión `formulas_produccion` aparecen dos tipos más: `produccion` (de dónde vino: la
 	orden y los insumos con su lote y vencimiento) y `consumo_produccion` (a dónde fue: la orden y el
 	producto y lote en los que terminó).
+
+	Con la extensión `remitos_entregas` aparecen tres más (a dónde fue): `remito` ("Remito N° 1 a
+	Heladería Sur"), `remito_muestra` ("Muestra N° 3 a ...") y `anulacion_remito` ("Anulación del
+	remito N° 1", la mercadería que volvió al lote).
 */
 export default {
 	props: {
@@ -165,6 +170,10 @@ export default {
 		 */
 		descripcion(fila) {
 			let numero = fila.numero ? ' N° ' + fila.numero : ''
+			/* Remitos y entregas: el remito, la muestra o la anulación, con su número y a quién fue. */
+			if (es_trazabilidad_de_remito(fila)) {
+				return descripcion_de_trazabilidad_de_remito(fila)
+			}
 			if (fila.tipo == 'compra') {
 				return 'Compra' + numero + (fila.provider_name ? ' a ' + fila.provider_name : '')
 			}

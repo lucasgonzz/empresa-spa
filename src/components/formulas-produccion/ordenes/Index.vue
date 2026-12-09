@@ -57,7 +57,7 @@
 						<td>{{ fecha(orden.expiration_date) }}</td>
 						<td class="fp-ordenes__numero">{{ plata(orden.unit_cost) }}</td>
 						<td>
-							<b-badge :variant="orden.anulada ? 'secondary' : 'success'">{{ orden.estado }}</b-badge>
+							<b-badge :variant="orden.anulada ? 'secondary' : (orden.planificada ? 'info' : 'success')">{{ orden.estado }}</b-badge>
 						</td>
 					</tr>
 				</tbody>
@@ -72,11 +72,14 @@
 		:per-page="paginacion.per_page"
 		@change="cargar_pagina"></b-pagination>
 
-		<nueva-orden @confirmada="al_confirmar"></nueva-orden>
+		<nueva-orden
+		:planificada="orden_a_producir"
+		@confirmada="al_confirmar"></nueva-orden>
 
 		<detalle-orden
 		:orden_id="orden_elegida"
-		@anulada="recargar"></detalle-orden>
+		@anulada="recargar"
+		@producir="producir_planificada"></detalle-orden>
 
 	</div>
 </template>
@@ -101,6 +104,8 @@ export default {
 			orden_elegida: null,
 			/* Si el listado ya se pidió una vez (para no decir "no hay órdenes" antes de tiempo). */
 			cargado: false,
+			/* Orden planificada que se está por producir (null: orden nueva común). */
+			orden_a_producir: null,
 		}
 	},
 	computed: {
@@ -151,7 +156,26 @@ export default {
 		 * @returns {void}
 		 */
 		abrir_nueva() {
-			this.$bvModal.show('orden-nueva')
+			let self = this
+			this.orden_a_producir = null
+			this.$nextTick(function() {
+				self.$bvModal.show('orden-nueva')
+			})
+		},
+		/**
+		 * Se pidió producir una orden planificada desde pedidos: se abre el formulario con sus datos.
+		 *
+		 * 🔴 El show() va en un $nextTick para que el formulario ya haya recibido la orden por la prop.
+		 *
+		 * @param {Object} orden Orden planificada (normalizada).
+		 * @returns {void}
+		 */
+		producir_planificada(orden) {
+			let self = this
+			this.orden_a_producir = orden
+			this.$nextTick(function() {
+				self.$bvModal.show('orden-nueva')
+			})
 		},
 		/**
 		 * Se confirmó una orden: se vuelve a la primera página para verla arriba de todo y se abre

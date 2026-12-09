@@ -808,7 +808,8 @@ export default {
 		 *   pasa a ser una fila, para que no se pierda: con varios precios el renglon vale solo la
 		 *   suma de sus filas (getTotalItem suma calculated_price_vender y la API guarda solo las
 		 *   filas).
-		 *     - Precio tipeado en "Personalizado" sin Enter: se confirma como fila, igual que el Enter.
+		 *     - Precio tipeado en "Personalizado" sin Enter: se confirma como fila, igual que el Enter
+		 *       (con la marca es_precio_personalizado).
 		 *     - Precio propio (de lista, o el de un renglon de una venta o presupuesto que se esta
 		 *       editando): pasa a ser la primera fila (pasar_precio_del_renglon_a_fila).
 		 * - Si NO ESTA (o solo esta con variante), se agrega con ese importe (agregar_linea_de_ticket).
@@ -849,8 +850,14 @@ export default {
 					Precio tipeado sin Enter: se confirma como fila, igual que el Enter. La cantidad
 					es la del renglon solo si el renglon todavia no tiene varios precios (ver
 					cantidad_de_la_fila_pendiente).
+
+					🔴 Lleva la marca es_precio_personalizado (4to parametro) igual que el Enter de
+					ArticlesTable: es un precio que escribio el vendedor, y la marca es lo que le da el
+					descuento del medio de pago (o los ajustes generales). Sin ella, esa fila perdia el
+					descuento al llegar el ticket (3000 sin Enter = 2850, y con el ticket de 350 el total
+					era 3350 en vez de 3200). El importe del ticket, en cambio, NO la lleva.
 				*/
-				this.agregar_otro_precio(linea, pendiente, cantidad_de_la_fila_pendiente(linea))
+				this.agregar_otro_precio(linea, pendiente, cantidad_de_la_fila_pendiente(linea), true)
 				linea.price_vender_personalizado = ''
 
 			} else if (

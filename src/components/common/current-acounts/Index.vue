@@ -88,6 +88,8 @@
         <current-acounts-nav></current-acounts-nav>
         <!-- <color-info></color-info> -->
         <saldo-y-limite v-if="from_credit_account.id"></saldo-y-limite>
+        <!-- Cuentas por unidad (c3): saldo por unidad de la cuenta; sólo con la extensión `multiempresa`. -->
+        <saldos-por-unidad v-if="from_credit_account.id && hasExtencion('multiempresa')"></saldos-por-unidad>
         <list></list>
 
         <!--
@@ -173,6 +175,7 @@ export default {
         List,
         BtnPagoNotaCredito,
         SaldoYLimite: () => import('@/components/common/current-acounts/SaldoYLimite'),
+        SaldosPorUnidad: () => import('@/components/common/current-acounts/SaldosPorUnidad'),
         ModelIndex: () => import('@/common-vue/components/model/Index'),
         // Mision `compras-factura-manual-alicuotas` (17/9/2026): las alicuotas de IVA de la factura
         // de compra que se abre desde la cuenta corriente (ver el comentario del slot).

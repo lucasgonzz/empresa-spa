@@ -28,6 +28,14 @@
 		<template #payment_methods>
 			<btn-payment-method></btn-payment-method>
 		</template>
+
+		<!-- Centros de costo (extensión `centros_de_costo`): reparto del neto del gasto. Sin la extensión no se dibuja. -->
+		<template #cost_center_allocations="slotProps">
+			<allocation-field
+			tipo="expense"
+			:model="slotProps.model"
+			:base="neto_del_gasto(slotProps.model)"></allocation-field>
+		</template>
 	</view-component>
 </div>
 </template>
@@ -41,6 +49,7 @@ export default {
 		PaymentMethods: () => import('@/components/expenses/modals/payment-methods/Index'),
 		TotalExpenses: () => import('@/components/expenses/components/TotalExpenses'),
 		BtnPaymentMethod: () => import('@/components/expenses/components/BtnPaymentMethod'),
+		AllocationField: () => import('@/components/cost-centers/AllocationField'),
 	},
 	data() {
 		return {
@@ -61,6 +70,18 @@ export default {
 		},
 	},
 	methods: {
+		/**
+		 * Neto imputable del gasto (monto sin IVA), para la leyenda del campo Centros de costo.
+		 *
+		 * @param {Object} model Modelo del formulario.
+		 * @returns {Number|null} null si todavía no hay monto.
+		 */
+		neto_del_gasto(model) {
+			if (!model || model.amount === undefined || model.amount === null || model.amount === '') {
+				return null
+			}
+			return Math.round((Number(model.amount) - (Number(model.importe_iva) || 0)) * 100) / 100
+		},
 		exportarGastos() {
 			const rango = this.rango_exportable
 			if (!rango || this.exportando) return

@@ -101,10 +101,40 @@
 					<btn-nota-credito
 					:model="extras.model"></btn-nota-credito>
 				</div>
+
+				<!--
+					Mision aviso-precio-compras: resumen debajo de la tabla de articulos de la compra (cuantos
+					cambian de costo mas que el umbral). Solo con la extension; usa el mismo punto aditivo de
+					arriba, sin tocar common-vue.
+				-->
+				<aviso-precios
+				v-if="extras.prop.key == 'articles' && hasExtencion('aviso_precio_compras')"
+				:avisos="avisos_de_la_compra"
+				:articulos="articulos_de_la_compra"
+				:umbral="umbral_del_aviso"
+				:update_prices="update_prices_de_la_compra"></aviso-precios>
+			</template>
+
+			<!--
+				Mision aviso-precio-compras: costo anterior y variacion de cada renglon, en la celda de opciones
+				de la derecha de la tabla de articulos (`#belongs`, tambien sin tocar common-vue).
+			-->
+			<template #belongs="belongs_props">
+				<renglon-aviso
+				v-if="hasExtencion('aviso_precio_compras')"
+				:aviso="aviso_del_articulo(belongs_props.model.id)"></renglon-aviso>
 			</template>
 
 			<template #total="props">
 				<total></total>	
+			</template>
+
+			<!-- Centros de costo (extension `centros_de_costo`): reparto del total de la compra. Sin la extension no se dibuja. -->
+			<template #cost_center_allocations="slotProps">
+				<allocation-field
+				tipo="provider_order"
+				:model="slotProps.model"
+				:base="total_para_centros"></allocation-field>
 			</template>
 
 			<template #iva_breakdown="props">
@@ -175,9 +205,12 @@
 <script>
 import moment from 'moment'
 import models_to_show from '@/mixins/provider_order/models_to_show'
+import { filas_de_compra, armar_pedido } from '@/components/provider/components/orders/aviso-precios/pedido_de_avisos'
 export default {
 	mixins: [models_to_show],
 	components: {
+		// Centros de costo (mision centros-de-costo)
+		AllocationField: () => import('@/components/cost-centers/AllocationField'),
 		Import: () => import('@/components/provider/modals/orders/Import'),
 		// Mision cuenta-corriente-proveedor-en-compras (30/9/2026)
 		CurrentAcounts: () => import('@/components/common/current-acounts/Index'),
@@ -206,8 +239,92 @@ export default {
 		// Mision `compras-factura-manual-alicuotas` (17/9/2026): las alicuotas de IVA de una
 		// factura de compra (ver el comentario del slot en el template)
 		AlicuotasIva: () => import('@/components/provider/components/orders/afip-ticket/AlicuotasIva'),
+		// Mision aviso-precio-compras: resumen y aviso por renglon (carpeta aviso-precios)
+		AvisoPrecios: () => import('@/components/provider/components/orders/aviso-precios/Index'),
+		RenglonAviso: () => import('@/components/provider/components/orders/aviso-precios/RenglonAviso'),
 	},
 	computed: {
+		/**
+		 * Mision aviso-precio-compras: cuerpo del pedido de avisos para la compra que se esta cargando.
+		 * Es null (no se pide nada) sin la extension, sin proveedor o sin renglones con articulo y costo.
+		 *
+		 * @returns {Object|null}
+		 */
+		pedido_de_avisos() {
+			let compra = this.$store.state.provider_order.model
+
+			if (!compra) {
+				return null
+			}
+
+			/*
+				El buscador entrega el articulo como objeto ya observado por Vue y ModelForm le asigna `pivot = {}`
+				despues, con una asignacion comun: ese pivote NO es reactivo, asi que tipear el costo en el input
+				cambia el modelo pero ningun computed se entera (el aviso quedaba con el primer pedido). Sin tocar
+				common-vue, aca se lo observa en el lugar (Vue.observable es idempotente y conserva el objeto)
+				ANTES de leerlo, para que el computed quede suscripto a `cost` y `cost_in_dollars`.
+			*/
+			;(compra.articles || []).forEach(articulo => {
+				if (articulo && articulo.pivot && !articulo.pivot.__ob__) {
+					this.$options._base.observable(articulo.pivot)
+				}
+			})
+
+			return armar_pedido(compra, filas_de_compra(compra.articles), this.hasExtencion('aviso_precio_compras'))
+		},
+		/**
+		 * Avisos devueltos por el servidor, como lista (para el resumen).
+		 *
+		 * @returns {Array}
+		 */
+		avisos_de_la_compra() {
+			let por_articulo = this.$store.state.aviso_precios_compra.por_articulo
+			let presentes = {}
+			let avisos = []
+
+			// Sólo los artículos que están en la compra: lo que quedó en el store de otra compra no se lista.
+			this.articulos_de_la_compra.forEach(articulo => {
+				presentes[articulo.id] = true
+			})
+
+			Object.keys(por_articulo).forEach(article_id => {
+				if (presentes[article_id]) {
+					avisos.push(por_articulo[article_id])
+				}
+			})
+
+			return avisos
+		},
+		/**
+		 * Articulos de la compra en edicion (para ponerle nombre a cada aviso del resumen).
+		 *
+		 * @returns {Array}
+		 */
+		articulos_de_la_compra() {
+			let compra = this.$store.state.provider_order.model
+
+			return compra && compra.articles ? compra.articles : []
+		},
+		/**
+		 * Umbral que contesto el servidor (10 mientras no haya respuesta).
+		 *
+		 * @returns {Number}
+		 */
+		umbral_del_aviso() {
+			let umbral = Number(this.$store.state.aviso_precios_compra.umbral)
+
+			return umbral > 0 ? umbral : 10
+		},
+		/**
+		 * Si la compra en edicion actualiza precios.
+		 *
+		 * @returns {Number}
+		 */
+		update_prices_de_la_compra() {
+			let compra = this.$store.state.provider_order.model
+
+			return compra && Number(compra.update_prices) ? 1 : 0
+		},
 		/**
 		 * El select de facturacion (Con y sin factura / Solo CON / Solo SIN) esta filtrando.
 		 *
@@ -236,6 +353,15 @@ export default {
 		},
 		total() {
 			return this.$store.state.provider_order.total
+		},
+		/**
+		 * Total vivo de la compra (el que muestra "Total Final"), para la leyenda del campo Centros de costo.
+		 *
+		 * @returns {Number|null} null si todavia no hay total.
+		 */
+		total_para_centros() {
+			let total = Number(this.total)
+			return isNaN(total) || !total ? null : total
 		},
 		props_to_send_on_save() {
 			return [
@@ -282,7 +408,42 @@ export default {
 			return moment().format('YYYY-MM-DD')
 		},
 	},
+	watch: {
+		/*
+		 * Mision aviso-precio-compras: al abrir otra compra (nueva o existente) se vacian los avisos y se cancela el
+		 * temporizador que quedaba, para que nada de la compra anterior se aplique a esta. Va ANTES del watcher del
+		 * pedido para que, si los dos disparan juntos, primero se limpie y despues se pida.
+		 */
+		'$store.state.provider_order.model'() {
+			this.$store.dispatch('aviso_precios_compra/limpiar_compra')
+		},
+		/*
+		 * Mision aviso-precio-compras: cada vez que cambia lo que se compara (articulo, costo, moneda del
+		 * costo, proveedor, IVA incluido o moneda) se pide el aviso al store, que espera 600 ms y junta los
+		 * pedidos seguidos. Sin la extension `pedido_de_avisos` es null: no se pide nada y se limpia.
+		 */
+		pedido_de_avisos: {
+			handler(pedido) {
+				if (pedido) {
+					this.$store.dispatch('aviso_precios_compra/pedir', pedido)
+				} else {
+					// Sin proveedor o sin renglones con costo no hay nada que avisar: se borra lo anterior.
+					this.$store.dispatch('aviso_precios_compra/limpiar_compra')
+				}
+			},
+			deep: true,
+		},
+	},
 	methods: {
+		/**
+		 * Aviso de precio de un articulo de la compra (null si el servidor todavia no contesto).
+		 *
+		 * @param {Number} article_id
+		 * @returns {Object|null}
+		 */
+		aviso_del_articulo(article_id) {
+			return this.$store.state.aviso_precios_compra.por_articulo[article_id] || null
+		},
 		/**
 		 * Guarda en la compra en edicion la fecha que el usuario eligio a mano.
 		 *

@@ -2,7 +2,7 @@ import { inicializar_cotizacion, convertir_importe } from '@/utils/cotizacion_po
 import { trae_precios_propios_por_moneda } from '@/utils/lista_precio_final'
 import moment from 'moment'
 import { env } from '@/runtime_config'
-import { opera_en_vender } from '@/utils/visibilidad_de_caja'
+import { cajas_para_el_selector } from '@/utils/sucursales_de_caja'
 /* Código de barras sin espacios y siempre como texto: un campo vacío no tira (misión prueba-defectos-asistente-y-vender). */
 import { codigo_escaneado } from '@/utils/codigo_de_barras'
 /* El criterio unico de las ofertas por cantidad, espejo del helper de empresa-api. */
@@ -15,6 +15,8 @@ import { factor_de_recargos, renglon_lleva_recargos_de_venta, precio_sin_recargo
 import {
     ajustes_directos_por_precio_personalizado,
     permitir_ajustes_en_precio_personalizado,
+    descuento_de_pago_en_personalizado_habilitado,
+    precio_con_descuento_de_pago,
     precio_unitario_con_cuotas,
     factor_de_descuentos_de_venta,
     descuentos_en_precios_efectivos as calcular_descuentos_en_precios_efectivos,
@@ -487,37 +489,15 @@ export default {
                 text: 'Seleccione caja'
             }]
 
-            let cajas_disponibles = this.$store.state.caja.models.filter(caja => caja.abierta)
-
-
-            // Solo las cajas que tienen asignada y pertenecen a una sucursal 
-            if (address_id) {
-                cajas_disponibles = cajas_disponibles.filter(caja => {
-                    if (caja.address_id) {
-                        return caja.address_id == address_id
-                    } else {
-                        return true
-                    }
-                })
-            }
-
-            // Solo las cajas que tienen asignada y pertenecen a una moneda 
-            if (moneda_id) {
-                cajas_disponibles = cajas_disponibles.filter(caja => {
-                    if (caja.moneda_id !== null) {
-                        return caja.moneda_id == moneda_id
-                    } else {
-                        return true
-                    }
-                })
-            }
-
-
-            // Solo las cajas a las que el usuario tiene acceso: la regla (administrador siempre; si la caja
-            // tiene lista de empleados, solo los de la lista; sin lista, todos) vive en un solo lugar,
-            // src/utils/visibilidad_de_caja.js, y es la misma que aplica la API.
-            cajas_disponibles = cajas_disponibles.filter(caja => {
-                return opera_en_vender(caja, this.user)
+            // Cajas que ofrece el desplegable. Un solo lugar, src/utils/sucursales_de_caja.js, con la regla de siempre:
+            // abierta -> sucursal (la propia de la caja o una adicional, misión t193) -> unidad de negocio (multiempresa)
+            // -> moneda -> las que el usuario puede operar (src/utils/visibilidad_de_caja.js, la misma regla que la API).
+            let cajas_disponibles = cajas_para_el_selector(this.$store.state.caja.models, {
+                address_id: address_id,
+                moneda_id: moneda_id,
+                user: this.user,
+                addresses: this.$store.state.address.models,
+                multiempresa: !!this.hasExtencion('multiempresa'),
             })
 
             // Formate de nombres, se agrega nombre de empleado (en caso que pertenezca a uno) y la moneda (en caso de que sea USD) y la sucursal
@@ -1063,6 +1043,16 @@ export default {
                     if (Number(price) !== Number(precio_sin_ajuste_del_metodo)) {
                         pago_ajusto_precio_personalizado = true
                         item_des.push('Ajuste por método de pago: ' + this.price(precio_sin_ajuste_del_metodo) + ' -> ' + this.price(price))
+                    }
+                }
+
+                else if (descuento_de_pago_en_personalizado_habilitado(estado_cotizacion, this.owner, item)) {
+                    // Opción estrecha: sólo el descuento del medio de pago único, en el artículo elegido.
+                    let precio_sin_descuento_de_pago = price
+                    price = precio_con_descuento_de_pago(price, this.current_acount_payment_method_discounts, this.current_acount_payment_method_id)
+                    if (Number(price) !== Number(precio_sin_descuento_de_pago)) {
+                        pago_ajusto_precio_personalizado = true
+                        item_des.push('Descuento del medio de pago en precio personalizado: ' + this.price(precio_sin_descuento_de_pago) + ' -> ' + this.price(price))
                     }
                 }
 
