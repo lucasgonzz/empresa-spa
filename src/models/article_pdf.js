@@ -34,6 +34,14 @@ export default {
 			description: 'Muestra el precio con el descuento de efectivo/transferencia en un recuadro amarillo. Oculta el precio sin impuestos y el precio anterior. El descuento sale del que elijas abajo en «Descuento del cartel»; si lo dejás sin vincular, usa el de los métodos de pago.',
 		},
 		{
+			// Pasa a negro los textos del cartel SUPER OFERTA que hoy salen en azul marino (ticket 221).
+			// El precio del recuadro amarillo sigue en rojo. Desactivada por defecto, por plantilla.
+			text: 'Texto en negro',
+			key: 'texto_negro',
+			type: 'checkbox',
+			description: 'Imprime en negro los textos del cartel que salen en azul (título, nombre, precio de siempre, «pagando en efectivo o transferencia» y el texto personalizado). El precio del recuadro amarillo sigue en rojo.',
+		},
+		{
 			// Vínculo explícito a un descuento general (tabla discounts): el cartel muestra el precio con ese
 			// porcentaje, el mismo que se aplica al cobrar. Sin vincular = descuentos de los métodos de pago.
 			// La API guarda NULL si no hay vínculo y responde 422 con el motivo si el descuento no sirve.
