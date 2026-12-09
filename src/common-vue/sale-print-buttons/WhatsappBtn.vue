@@ -40,7 +40,6 @@
 		@mousedown.stop
 		@focusin="panel_has_focus = true"
 		@focusout="on_panel_focus_out">
-
 			<whatsapp-numbers-panel
 			ref="panel"
 			:numbers_list="numbers_list"
@@ -85,6 +84,15 @@ const API_OPTIONS = {
 const PANEL_WIDTH = 280
 
 const PANEL_HEIGHT_GUESS = 240
+
+/* No se pudo conseguir el token del PDF del comprobante (sólo importa en el panel). */
+function TokenError() {
+
+	this.token_failed = true
+
+}
+
+const TOKEN_ERROR_MESSAGE = 'No se pudo generar el enlace del comprobante. Probá de nuevo.'
 
 const OPEN_DELAY_MS = 150
 
@@ -194,48 +202,36 @@ export default {
 		},
 
 		/**
-
 		 * Opt-in al panel de números (misión whatsapp-numeros-del-cliente): al pasar el mouse por el botón
 		 * se despliega el input con el número y la lista de números usados. Default false: los demás
 		 * consumidores (SaleInfo, Vender, modal de presupuesto) quedan como siempre. Tampoco se activa en
 		 * Presupuestos (`from_budget`).
-
 		 */
 
 		with_numbers_panel: {
-
 			type: Boolean,
-
 			default: false,
 
 		},
 
 		/**
-
 		 * Cliente al que se le manda, cuando la venta no lo trae (cuenta corriente: el movimiento no
 		 * incluye `sale.client`). Default null: se usa `sale.client` como siempre.
-
 		 */
 
 		account_client: {
-
 			type: Object,
-
 			default: null,
 
 		},
 
 		/**
-
 		 * Movimiento de cuenta corriente que no es una venta (nota de crédito, nota de débito, pago): se
 		 * manda el PDF del propio movimiento. Default null: se manda el de la venta/presupuesto de siempre.
-
 		 */
 
 		current_acount: {
-
 			type: Object,
-
 			default: null,
 
 		},
@@ -248,12 +244,10 @@ export default {
 
 			/* Panel abierto y dónde se dibuja (`side`: derecha, abajo o arriba del botón). */
 			panel_open: false,
-
 			panel_position: { top: 0, left: 0, side: 'derecha' },
 
 			/* Números extra del cliente (último uso primero) y si se están pidiendo a la API. */
 			numbers_list: [],
-
 			is_loading_numbers: false,
 
 			/* Hay un guardado de número en curso: no se aceptan envíos duplicados. */
@@ -264,19 +258,19 @@ export default {
 
 			/* El mouse está sobre el botón o el panel / el foco está dentro del panel. */
 			mouse_inside: false,
-
 			panel_has_focus: false,
 
 			/* Timers de apertura y cierre del hover. */
 			open_timer: null,
-
 			close_timer: null,
 
-			/* Número de pedido de la lista (una respuesta vieja se descarta) y los números usados desde que
-			 * se cargó este cliente (se vuelven a aplicar sobre la lista que llegue del servidor). */
+			/* Número de pedido de la lista (una respuesta vieja se descarta) y los números usados mientras
+			 * esa lista se cargaba (se vuelven a aplicar sobre la que llegue del servidor). */
 			list_request: 0,
-
 			local_uses: [],
+
+			/* Cambia con cada cliente: los callbacks de un envío de otro cliente no tocan el panel. */
+			send_session: 0,
 
 			/* Hay listeners de scroll/resize puestos en window. */
 			listening_to_window: false,
@@ -288,18 +282,14 @@ export default {
 	watch: {
 
 		target_client_id() {
-
 			this.close_panel()
-
 			this.numbers_list = []
-
 			this.local_uses = []
-
 			this.pending_text = null
-
 			this.is_loading_numbers = false
-
 			this.list_request++
+			this.is_sending = false
+			this.send_session++
 
 		},
 
@@ -346,44 +336,33 @@ export default {
 		},
 
 		/**
-
 		 * Cliente destinatario: el de la venta o, si la venta no lo trae, el de la cuenta corriente.
-
 		 *
-
 		 * @returns {Object|null}
-
 		 */
 
 		target_client() {
-
 			return (this.sale && this.sale.client) || this.account_client
 
 		},
 
 		/* Id del cliente: si la fila se reutiliza con otro cliente, el panel y la lista se reinician. */
 		target_client_id() {
-
 			return this.target_client ? this.target_client.id : null
 
 		},
 
 		/* El panel se usa sólo si el consumidor lo pidió y no es Presupuestos. */
 		panel_enabled() {
-
 			return this.with_numbers_panel && !this.from_budget
 
 		},
 
 		/* Texto inicial del input: el que falló la última vez o el teléfono del cliente. */
 		panel_initial_phone() {
-
 			if (this.pending_text !== null) {
-
 				return this.pending_text
-
 			}
-
 			return String((this.target_client && this.target_client.phone) || '')
 
 		},
@@ -438,35 +417,24 @@ export default {
 
 			/* La pestaña se abre y el link se arma en send_document() (un solo armado para ventas,
 			 * presupuestos y comprobantes de cuenta corriente). */
-
 			let phone = this.effective_phone
-
 			this.send_document(function () {
-
 				return Promise.resolve(phone)
-
 			})
 
 			/* Avisa al padre el telefono usado -- VenderActionsBar lo escucha para ofrecer actualizar el telefono del cliente */
-
 			this.$emit('sent', this.effective_phone)
 
 		},
 
 		/**
-
 		 * Qué se manda: tipo de link (`sale`, `budget`, `current_acount`), id del recurso, URL del PDF y el texto
 		 * que antecede al link. null si no hay nada para mandar.
-
 		 *
-
 		 * Venta y presupuesto conservan el mensaje de siempre; un movimiento de cuenta corriente nombra el
 		 * comprobante («te envío la nota de crédito N° 12»).
-
 		 *
-
 		 * @returns {Object|null}
-
 		 */
 
 		get_document() {
@@ -474,19 +442,12 @@ export default {
 			/* Saludo generico si no hay cliente asignado (Vender permite enviar sin cliente) */
 
 			const name = this.client_name()
-
 			if (this.current_acount) {
-
 				const shipping = envio_del_movimiento(this.current_acount, this.owner.api_url)
-
 				if (shipping && shipping.tipo === 'current_acount') {
-
 					return { type: 'current_acount', id: shipping.id, url: shipping.url, text: mensaje_del_envio(name, shipping.etiqueta, '') }
-
 				}
-
 			}
-
 			if (!this.sale) {
 
 				return null
@@ -514,21 +475,19 @@ export default {
 		},
 
 		/**
-
 		 * Abre la pestaña de WhatsApp con el comprobante. La pestaña se abre YA, sincrónica en el gesto del
 		 * usuario (ver el docblock de whatsapp()), y recibe el link cuando llegan el token y el teléfono.
 		 * Sin opener, para que la página que se cargue ahí no pueda tocar esta pestaña del sistema.
-
 		 *
-
 		 * @param {Function} get_phone_promise Se llama una vez abierta la pestaña; devuelve una Promise con el
 		 *        teléfono (sólo dígitos). Si rechaza, la pestaña se cierra y no se abre ningún chat.
 		 * @param {Function} [on_error] Recibe el error si no se pudo armar el envío.
+		 * @param {boolean} [require_token] Con el panel: si no hay token del PDF no se abre ningún link (el
+		 *        destinatario no podría verlo), se cierra la pestaña y se avisa. Sin esto, el link histórico.
 		 * @returns {Promise<boolean>} true si se abrió el chat. Nunca rechaza.
-
 		 */
 
-		send_document(get_phone_promise, on_error) {
+		send_document(get_phone_promise, on_error, require_token) {
 
 			let self = this
 
@@ -543,19 +502,18 @@ export default {
 			}
 
 			const tab = window.open('', '_blank')
-
 			if (tab) {
-
 				tab.opener = null
-
 			}
 
 			return Promise.all([this.pedir_token_del_link(document.type, document.id), get_phone_promise()])
 
 			.then(function (results) {
 
+				if (require_token && !results[0]) {
+					throw new TokenError()
+				}
 				self.abrir_link_de_whatsapp(tab, document.text + self.agregar_token(document.url, results[0]), results[1])
-
 				return true
 
 			})
@@ -563,19 +521,12 @@ export default {
 			.catch(function (error) {
 
 				if (tab && !tab.closed) {
-
 					tab.close()
-
 				}
-
 				if (on_error) {
-
 					on_error(error)
-
 				}
-
 				return false
-
 			})
 
 		},
@@ -609,7 +560,6 @@ export default {
 		 *
 
 		 * @param {string} tipo 'sale', 'budget' o 'current_acount'.
-
 		 * @param {number} id Id del recurso (la venta, el presupuesto o el movimiento).
 
 		 * @returns {Promise<string|null>}
@@ -707,7 +657,6 @@ export default {
 		 * @param {string} mensaje Texto completo, con el link del PDF al final.
 
 		 * @param {string} [telefono] Teléfono (sólo dígitos); por defecto el efectivo del botón.
-
 		 */
 
 		abrir_link_de_whatsapp(ventana, mensaje, telefono) {
@@ -1028,324 +977,199 @@ export default {
 		},
 
 		/**
-
 		 * Clic en el botón verde. Sin panel: envía como siempre. Con panel y mouse: envía al teléfono
 		 * principal (si no tiene, abre el panel para cargar uno). Sin hover (tablet/teléfono): abre o cierra
 		 * el panel, no envía.
-
 		 */
 
 		on_button_click() {
-
 			if (!this.panel_enabled) {
-
 				this.whatsapp()
-
 				return
-
 			}
-
 			if (!hay_hover()) {
-
 				this.panel_open ? this.close_panel() : this.open_panel()
-
 				return
-
 			}
-
 			if (this.effective_phone) {
-
 				this.whatsapp()
-
 			} else if (this.panel_open) {
-
 				this.focus_panel_input()
-
 			} else {
-
 				this.open_panel()
-
 			}
 
 		},
 
 		/* El mouse entra al botón o al panel (descendiente del botón): abre a los 150 ms y cancela un cierre. */
 		on_mouse_enter() {
-
 			this.mouse_inside = true
-
 			clearTimeout(this.close_timer)
-
 			if (!this.panel_enabled || this.panel_open || this.open_timer || !hay_hover()) {
-
 				return
-
 			}
-
 			let self = this
-
 			this.open_timer = setTimeout(function () {
-
 				self.open_timer = null
-
 				if (self.mouse_inside) {
-
 					self.open_panel()
-
 				}
-
 			}, OPEN_DELAY_MS)
 
 		},
 
 		/* El mouse sale de todo: cierra a los 300 ms, salvo que el foco esté escribiendo en el panel. */
 		on_mouse_leave() {
-
 			this.mouse_inside = false
-
 			clearTimeout(this.open_timer)
-
 			this.open_timer = null
-
 			if (this.panel_open && !this.panel_has_focus) {
-
 				this.schedule_close()
-
 			}
 
 		},
 
 		/* Teclado: llegar al botón con Tab abre el panel (el foco por mouse o toque no lo abre acá). */
 		on_focus_in(event) {
-
 			if (!this.panel_enabled || this.panel_open) {
-
 				return
-
 			}
-
 			let by_keyboard = false
-
 			try {
-
 				by_keyboard = !!event.target.matches(':focus-visible')
-
 			} catch (e) {
-
 				by_keyboard = false
-
 			}
-
 			if (by_keyboard) {
-
 				this.open_panel()
-
 			}
 
 		},
 
 		/* El foco sale de todo el componente (no pasa del botón al panel): se cierra si el mouse tampoco está. */
 		on_focus_out(event) {
-
 			const next = event.relatedTarget
-
 			if (next && this.$el && this.$el.contains && this.$el.contains(next)) {
-
 				return
-
 			}
-
 			if (this.panel_open && !this.mouse_inside) {
-
 				this.schedule_close()
-
 			}
 
 		},
 
 		on_panel_focus_out(event) {
-
 			const box = this.$refs.panel_box
-
 			if (!(box && event.relatedTarget && box.contains(event.relatedTarget))) {
-
 				this.panel_has_focus = false
-
 			}
 
 		},
 
 		/* Esc cierra el panel (sin cerrar el modal que lo contiene) y devuelve el foco al botón. */
 		on_escape(event) {
-
 			if (this.panel_open) {
-
 				event.stopPropagation()
-
 				this.close_panel(true)
-
 			}
 
 		},
 
 		/* Un toque o clic fuera del botón y del panel lo cierra (tablet y teléfono no tienen mouseleave). */
 		on_outside_pointer(event) {
-
 			if (this.$el && this.$el.contains && !this.$el.contains(event.target)) {
-
 				this.close_panel()
-
 			}
 
 		},
 
 		schedule_close() {
-
 			let self = this
-
 			clearTimeout(this.close_timer)
-
 			this.close_timer = setTimeout(function () {
-
 				self.close_timer = null
-
 				if (!self.mouse_inside && !self.panel_has_focus) {
-
 					self.close_panel()
-
 				}
-
 			}, CLOSE_DELAY_MS)
 
 		},
 
 		/* Abre el panel junto al botón y pide la lista de números del cliente. */
 		open_panel() {
-
 			if (!this.panel_enabled || this.panel_open || !this.target_client) {
-
 				return
-
 			}
-
 			let self = this
-
 			this.panel_open = true
-
 			this.update_position()
-
 			this.listen_to_window(true)
-
 			this.load_numbers()
 
 			/* Ya dibujado se mide el alto real. Sin teléfono, el foco va al input para cargar uno. */
 			this.$nextTick(function () {
-
 				self.update_position()
-
 				if (self.panel_open && !self.effective_phone) {
-
 					self.focus_panel_input()
-
 				}
-
 			})
 
 		},
 
 		/* @param {boolean} [return_focus] Devuelve el foco al botón (Esc). */
 		close_panel(return_focus) {
-
 			clearTimeout(this.open_timer)
-
 			clearTimeout(this.close_timer)
-
 			this.open_timer = null
-
 			this.close_timer = null
-
 			if (!this.panel_open) {
-
 				return
-
 			}
-
 			this.panel_open = false
-
 			this.panel_has_focus = false
-
 			this.listen_to_window(false)
-
 			const button = this.$el && this.$el.querySelector ? this.$el.querySelector('button') : null
-
 			if (return_focus && button) {
-
 				button.focus()
-
 			}
 
 		},
 
 		focus_panel_input() {
-
 			const panel = this.$refs.panel
-
 			if (panel && typeof panel.focus_input === 'function') {
-
 				panel.focus_input()
-
 			}
 
 		},
 
 		/* Pone o saca los listeners de scroll (en captura: cualquier contenedor), resize y toque fuera. */
 		listen_to_window(on) {
-
 			if (on === this.listening_to_window) {
-
 				return
-
 			}
-
 			const method = on ? 'addEventListener' : 'removeEventListener'
-
 			window[method]('scroll', this.update_position, true)
-
 			window[method]('resize', this.update_position)
-
 			window[method]('pointerdown', this.on_outside_pointer, true)
-
 			this.listening_to_window = on
 
 		},
 
 		/* Recalcula dónde va el panel; si el botón salió de la ventana, lo cierra. */
 		update_position() {
-
 			if (!this.panel_open || !this.$el || typeof this.$el.getBoundingClientRect !== 'function') {
-
 				return
-
 			}
-
 			const rect = this.$el.getBoundingClientRect()
-
 			const view_width = window.innerWidth
-
 			const view_height = window.innerHeight
-
 			if (rect.bottom < 0 || rect.top > view_height || rect.right < 0 || rect.left > view_width) {
-
 				this.close_panel()
-
 				return
-
 			}
-
 			const box = this.$refs.panel_box
-
 			const height = box && box.offsetHeight ? box.offsetHeight : PANEL_HEIGHT_GUESS
-
 			this.panel_position = posicion_del_panel(rect, Math.min(PANEL_WIDTH, view_width - 16), height, view_width, view_height)
 
 		},
@@ -1354,193 +1178,132 @@ export default {
 		 * los números usados mientras tanto se vuelven a subir: no se pisa lo que ya se guardó. Error o 404 (API
 		 * vieja): queda la lista local, sin aviso. */
 		load_numbers() {
-
 			let self = this
-
 			const request = ++this.list_request
-
 			this.is_loading_numbers = true
-
 			this.$api.get('client/' + this.target_client.id + '/whatsapp-numbers', API_OPTIONS)
-
 			.then(function (res) {
-
 				if (request !== self.list_request) {
-
 					return
-
 				}
-
 				let list = (res && res.data && res.data.models) || []
-
 				self.local_uses.forEach(function (number) {
-
 					list = subir_numero(list, number)
-
 				})
-
 				self.numbers_list = list
-
 			})
-
 			.catch(function () {})
-
 			.then(function () {
-
 				if (request === self.list_request) {
-
 					self.is_loading_numbers = false
-
+					self.local_uses = []
 				}
-
 			})
 
 		},
 
-		/* Sube un número usado al primer lugar de la lista local (si el cliente sigue siendo el mismo). */
+		/* Sube un número usado al primer lugar de la lista local (si el cliente sigue siendo el mismo). Sólo
+		 * se superpone a un GET que está en curso: uno posterior ya trae el orden del servidor. */
 		remember_use(client_id, number) {
-
 			if (this.target_client_id !== client_id) {
-
 				return
-
 			}
-
-			this.local_uses.push(number)
-
+			if (this.is_loading_numbers) {
+				this.local_uses.push(number)
+			}
 			this.numbers_list = subir_numero(this.numbers_list, number)
 
 		},
 
 		/**
-
 		 * Enter o ícono con el texto del input. El principal se manda como siempre y no se guarda. Cualquier
 		 * otro se manda recién cuando la API lo valida y guarda: si falla (número inválido, API vieja, red) se
 		 * cierra la pestaña, se avisa y el texto queda escrito en el input.
-
 		 *
 		 * @param {string} text Lo que escribió el usuario.
-
 		 */
 
 		send_to_typed_number(text) {
-
 			let self = this
-
 			const typed = String(text || '').trim()
-
 			const digits = solo_digitos(typed)
-
 			if (this.is_sending) {
-
 				return
-
 			}
-
 			if (digits.length < 8) {
-
 				this.$toast.error('Escribí un número de WhatsApp válido')
-
 				return
-
 			}
-
 			if (digits === solo_digitos(this.target_client.phone)) {
-
 				this.close_panel()
-
 				this.whatsapp()
-
 				return
-
 			}
-
 			const client_id = this.target_client.id
+			const session = this.send_session
 
+			/* El principal se lee ahora: al volver la respuesta la fila puede ser de otro cliente. */
+			const main_phone = this.effective_phone
 			this.is_sending = true
-
 			this.send_document(function () {
-
 				return self.$api.post('client/' + client_id + '/whatsapp-numbers', { phone: typed }, API_OPTIONS)
-
 				.then(function (res) {
-
 					const data = res && res.data
-
 					if (data && data.is_main_phone) {
-
-						return self.effective_phone
-
+						return main_phone
 					}
-
 					if (data && data.model && data.model.phone) {
-
 						self.remember_use(client_id, data.model)
-
 						return data.model.phone
-
 					}
-
 					throw new Error('La API no devolvió el número guardado')
-
 				})
-
 			}, function (error) {
-
-				const status = error && error.response ? error.response.status : null
-
-				const message = status === 422 && error.response.data && error.response.data.message
-
-				self.pending_text = typed
-
-				self.$toast.error(message || 'No se pudo guardar el número. Probá de nuevo.')
-
-				self.focus_panel_input()
-
-			})
-
-			.then(function (sent) {
-
-				self.is_sending = false
-
-				if (sent) {
-
-					self.pending_text = null
-
-					self.close_panel()
-
+				if (error && error.token_failed) {
+					self.$toast.error(TOKEN_ERROR_MESSAGE)
+					return
 				}
-
+				const status = error && error.response ? error.response.status : null
+				const message = status === 422 && error.response.data && error.response.data.message
+				self.$toast.error(message || 'No se pudo guardar el número. Probá de nuevo.')
+				if (session === self.send_session) {
+					self.pending_text = typed
+					self.focus_panel_input()
+				}
+			}, true)
+			.then(function (sent) {
+				if (session !== self.send_session) {
+					return
+				}
+				self.is_sending = false
+				if (sent) {
+					self.pending_text = null
+					self.close_panel()
+				}
 			})
 
 		},
 
 		/**
-
 		 * Clic en un número de la lista: abre WhatsApp a ese número sin esperar al registro del último uso
 		 * (ya estaba guardado), que se avisa a la API por separado y sube el número en la lista local.
-
 		 *
 		 * @param {Object} number `{id, phone}` del número elegido.
-
 		 */
 
 		send_to_listed_number(number) {
-
+			let self = this
 			const client_id = this.target_client.id
-
 			this.remember_use(client_id, number)
-
 			this.send_document(function () {
-
 				return Promise.resolve(number.phone)
-
-			})
-
+			}, function (error) {
+				if (error && error.token_failed) {
+					self.$toast.error(TOKEN_ERROR_MESSAGE)
+				}
+			}, true)
 			this.$api.post('client/' + client_id + '/whatsapp-numbers', { phone: number.phone }, API_OPTIONS)
-
 			.catch(function () {})
-
 			this.close_panel()
 
 		},
