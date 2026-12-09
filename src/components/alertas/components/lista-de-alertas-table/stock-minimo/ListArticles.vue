@@ -306,6 +306,8 @@ import inventory_performance_model from '@/models/inventory_performance'
 import { env } from '@/runtime_config'
 // Columnas con control que la solapa Alertas muestra siempre (aunque las preferencias guardadas no las traigan).
 const COLUMNAS_DE_LA_ALERTA = ['alertar_stock_minimo', 'stock_min']
+// Grupo contextual fijo a la izquierda en la solapa editable (anchos compactos; el nombre envuelve).
+const GRUPO_CONTEXTUAL = [{ key: 'name', ancho: 124 }, { key: 'stock_min', ancho: 112 }, { key: 'alertar_stock_minimo', ancho: 78 }]
 export default {
 	mixins: [inventory_performance],
 	components: {
@@ -513,14 +515,35 @@ export default {
 			// Ancho mínimo de las columnas con control (el interruptor y el campo no se cortan).
 			let anchos_minimos = { alertar_stock_minimo: 90, stock_min: 120, stock_min_address: 130 }
 
-			this.dynamic_fields.forEach(function (prop) {
-				let ancho = prop.table_width || anchos_minimos[prop.key]
-				fields.push({
+			let props = this.dynamic_fields
+			// Grupo fijo de la solapa editable: nombre, mínimo y «Avisar» van primero y a la vista sin desplazar.
+			// Sólo si existen las tres; el resto de las columnas conserva su orden y su ancho guardado.
+			let grupo = this.solo_lectura ? [] : GRUPO_CONTEXTUAL.map(function (g) {
+				return props.find(function (prop) { return prop.key === g.key })
+			})
+			let con_grupo = grupo.length === GRUPO_CONTEXTUAL.length && grupo.every(function (prop) { return !!prop })
+			if (con_grupo) {
+				props = grupo.concat(props.filter(function (prop) { return grupo.indexOf(prop) === -1 }))
+			}
+			let izquierda = 0
+
+			props.forEach(function (prop) {
+				let fijo = con_grupo ? GRUPO_CONTEXTUAL.find(function (g) { return g.key === prop.key }) : null
+				let ancho = fijo ? fijo.ancho : (prop.table_width || anchos_minimos[prop.key])
+				let field = {
 					key: prop.key,
 					label: prop.key === 'alertar_stock_minimo' ? 'Avisar' : self.propText(prop, true, true),
 					tdClass: prop.table_wrap_content ? '' : 'text-nowrap',
 					thStyle: ancho ? { minWidth: ancho + 'px' } : {},
-				})
+				}
+				if (fijo) {
+					field.thStyle = { width: ancho + 'px', minWidth: ancho + 'px', maxWidth: ancho + 'px', left: izquierda + 'px' }
+					field.thClass = 'stock-minimo-fija'
+					field.tdClass = 'stock-minimo-fija' + (fijo.key === 'name' ? ' stock-minimo-fija--nombre' : '')
+					field.tdStyle = { left: izquierda + 'px', maxWidth: ancho + 'px' }
+					izquierda += ancho
+				}
+				fields.push(field)
 			})
 
 			return fields
@@ -538,7 +561,7 @@ export default {
 			return this.fields
 				.map(function (field) {
 					let width = field.thStyle && field.thStyle.minWidth ? field.thStyle.minWidth : ''
-					return field.key + ':' + width + ':' + (field.tdClass || '')
+					return field.key + ':' + width + ':' + (field.tdClass || '') + ':' + (field.thStyle && field.thStyle.left || '')
 				})
 				.join('|')
 		},
@@ -956,6 +979,25 @@ export default {
 		padding-right: 12px
 		font-size: 0.875rem
 		box-shadow: var(--toolbar-btn-shadow)
+
+// Grupo contextual fijo (nombre, mínimo, Avisar): queda pegado a la izquierda al desplazar la tabla.
+// Las celdas las dibuja b-table, de ahí el ::v-deep. El fondo evita que se vea lo que pasa por debajo.
+::v-deep th.stock-minimo-fija,
+::v-deep td.stock-minimo-fija
+	position: sticky
+	z-index: 2
+	box-sizing: border-box
+	padding-left: 6px
+	padding-right: 6px
+
+::v-deep td.stock-minimo-fija
+	background: var(--bg-card)
+
+::v-deep td.stock-minimo-fija--nombre
+	white-space: normal
+	overflow-wrap: anywhere
+	line-height: 1.25
+	font-size: 0.8125rem
 
 @keyframes stock-minimo-aviso-girar
 	from
