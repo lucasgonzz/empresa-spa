@@ -251,6 +251,50 @@ export function permitir_ajustes_en_precio_personalizado(vender_state, owner) {
 }
 
 /**
+ * Indica si el renglon es el articulo que el negocio eligio para que sus importes escritos en
+ * Personalizado reciban el DESCUENTO del medio de pago (opcion estrecha, users.
+ * custom_price_payment_discount_article_id). Null / 0 / vacio = opcion apagada.
+ * Mantiene las mismas exclusiones que la opcion amplia: presupuesto, budget y nota de credito.
+ *
+ * @param {Object} vender_state Estado local de Vender.
+ * @param {Object|null} owner Dueño del negocio.
+ * @param {Object|null} item Renglon de Vender.
+ * @returns {Boolean}
+ */
+export function descuento_de_pago_en_personalizado_habilitado(vender_state, owner, item) {
+	// Id del articulo elegido por el negocio (0 si la opcion esta apagada).
+	const articulo_elegido = owner ? Number(owner.custom_price_payment_discount_article_id) : 0
+	return Boolean(articulo_elegido && item && item.is_article && Number(item.id) === articulo_elegido
+		&& !vender_state.guardar_como_presupuesto && !vender_state.budget && !Number(vender_state.save_nota_credito))
+}
+
+/**
+ * Aplica SOLO el descuento (porcentaje > 0) del medio de pago unico a un precio. Los recargos
+ * (porcentaje negativo o cero) y la ausencia de regla o de medio dejan el precio tal cual.
+ *
+ * @param {Number|String} price Precio escrito, antes del descuento.
+ * @param {Array} payment_method_discounts Reglas de descuento por medio de pago del negocio.
+ * @param {Number|String} payment_method_id Medio de pago unico elegido (0 / vacio si no hay).
+ * @returns {Number}
+ */
+export function precio_con_descuento_de_pago(price, payment_method_discounts, payment_method_id) {
+	// Sin medio unico o sin reglas no hay descuento posible.
+	if (!payment_method_id || !Array.isArray(payment_method_discounts)) {
+		return Number(price)
+	}
+	// Regla del medio elegido (mismo criterio de busqueda que get_payment_method_discount).
+	const regla = payment_method_discounts.find(discount => {
+		return discount.current_acount_payment_method_id == payment_method_id
+	})
+	// Porcentaje de la regla: sólo cuenta si es un descuento positivo.
+	const porcentaje = regla ? Number(regla.discount_percentage) : 0
+	if (!(porcentaje > 0)) {
+		return Number(price)
+	}
+	return Number(price) - Number(price) * porcentaje / 100
+}
+
+/**
  * Los porcentajes de venta usan la misma capa de precio en todos los renglones elegibles.
  * Así los flags del comprobante describen cómo se calcularon sus precios al guardar.
  *
