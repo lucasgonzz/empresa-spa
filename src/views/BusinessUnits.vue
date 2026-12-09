@@ -42,6 +42,6 @@ export default {
 <style lang="sass">
 .unidades-de-negocio-vista
 	&__titulo
-		margin: 0 0 12px
+		margin: 12px 0
 		color: var(--color-text-primary)
 </style>

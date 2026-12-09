@@ -376,7 +376,7 @@ export default {
 		align-items: center
 		justify-content: space-between
 		gap: 8px
-		margin-bottom: 12px
+		margin: 12px 0
 
 	&__titulo
 		margin: 0
