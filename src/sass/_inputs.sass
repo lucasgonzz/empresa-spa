@@ -1,10 +1,19 @@
-select.custom-select
-	font-size: 1.4rem 
-	// font-size: 1.4rem !important
+// 9/12/2026 -- los controles de formulario (input, select, textarea) tenian 1.4rem de letra y 5px
+// de radio, o sea mas grandes y mas cuadrados que los botones, el buscador y los selects de barra
+// (--toolbar-control-h / --toolbar-btn-radius). Ahora comparten forma con ellos.
+// Especificidad (0,1,1): le gana a bootstrap (.form-control, 0,1,0) pero no pisa a .ui-small ni a las
+// esquinas de los inputs unidos de un .input-group, que siguen resolviendo lo suyo.
+select.custom-select, input.form-control, textarea.form-control
+	font-size: 0.9375rem
+	border-radius: var(--toolbar-btn-radius, 10px)
+	border: 1px solid var(--color-border, #ced4da)
 
-input.form-control
-	font-size: 1.4rem 
-	// font-size: 1.4rem !important
+// Una sola linea: misma altura que los botones. Los checkbox/radio/file no son .form-control.
+select.custom-select, input.form-control
+	height: var(--toolbar-control-h, 36px)
+	padding-top: 0
+	padding-bottom: 0
+	line-height: 1.2
 
 
 // El borde y el fondo del foco van por token con el literal viejo de fallback: esta regla es
@@ -12,8 +21,8 @@ input.form-control
 // por eso no los toca ninguna regla del tema. El azul del foco (borde y halo) NO se tokeniza: es
 // un color de accion y se mantiene identico en los dos modos.
 input, select
-	border-radius: 5px
-	border: 2px solid var(--color-border, #ced4da) /* un poco más grueso que el default */
+	border-radius: var(--toolbar-btn-radius, 10px)
+	border: 1px solid var(--color-border, #ced4da)
 
 input:focus, select:focus 
 	// border: 4px solid red !important

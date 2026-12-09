@@ -170,7 +170,7 @@ export default {
 <style lang="sass">
 .lotes
 	&__titulo
-		margin-bottom: 12px
+		margin: 12px 0
 		color: var(--color-text-primary)
 
 	&__nav
