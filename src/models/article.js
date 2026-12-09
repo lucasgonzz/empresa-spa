@@ -569,6 +569,8 @@ export default {
 			text: 'alertar stock mínimo',
 			key: 'alertar_stock_minimo',
 			type: 'checkbox',
+			// La API distingue la preferencia explícita (bool) del 0/1 crudo que reenvían otros consumidores.
+			guardar_booleano: true,
 			value: true,
 			not_show: true,
 			use_to_update: true,
