@@ -52,6 +52,9 @@
 							    <template v-if="permite_ajustes_en_precio_personalizado">
 							    A este precio se le aplican los descuentos y recargos de la venta, del medio de pago y de las cuotas.
 							    </template>
+							    <template v-else-if="es_articulo_con_descuento_de_pago_en_personalizado(items[data.index])">
+							    A este importe se le aplica el descuento del medio de pago elegido. No se le aplican recargos del medio ni cuotas.
+							    </template>
 							    <template v-else>
 							    Si completás este campo, el precio conserva el importe escrito frente a los ajustes por medio de pago y cuotas.
 							    </template>
@@ -307,7 +310,7 @@ import check_stock from '@/mixins/vender/check_stock'
 */
 import varios_precios, { tiene_varios_precios } from '@/mixins/vender/varios_precios'
 /* Cuando se muestra el precio original debajo del precio de un renglon (mision descuentos-aplicar-al-precio-del-articulo). */
-import { precio_original_a_mostrar } from '@/utils/descuentos_en_precios'
+import { precio_original_a_mostrar, descuento_de_pago_en_personalizado_habilitado } from '@/utils/descuentos_en_precios'
 /*
 	El foco de vuelta al codigo de barras (al sacar un renglon, al terminar de personalizar un
 	precio) va a la primera entrada A LA VISTA: con los diseños de Vender el codigo de barras puede
@@ -516,6 +519,16 @@ export default {
 		},
 	},
 	methods: {
+		/**
+		 * Indica si el renglon es el articulo elegido por el negocio para que sus importes escritos en
+		 * Personalizado reciban el descuento del medio de pago (sólo para el texto del popover).
+		 *
+		 * @param {Object} item Renglon de Vender.
+		 * @returns {Boolean}
+		 */
+		es_articulo_con_descuento_de_pago_en_personalizado(item) {
+			return descuento_de_pago_en_personalizado_habilitado(this.$store.state.vender, this.owner, item)
+		},
 		/**
 		 * El precio original -sin descuentos ni recargos de venta- que se muestra debajo del precio de
 		 * un renglon, o null si no hay que mostrar nada. getPriceVender() lo deja en

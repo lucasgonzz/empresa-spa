@@ -19,8 +19,44 @@
  */
 const TOLERANCIA_CANJE = 0.01
 
+import { renglones_descuento_automatico, texto_descuento_automatico } from '@/utils/descuento_automatico_del_ticket'
+
 export default {
     methods: {
+
+        /**
+         * Línea informativa (t221) con el descuento que se aplicó automáticamente por el medio de pago.
+         *
+         * Va después del TOTAL y NO resta nada: el total ya lo trae adentro. Sólo se imprime si el negocio
+         * prendió `sale_ticket_show_payment_discount`; con la opción apagada, o con una API vieja que no
+         * manda la clave, el ticket queda idéntico al de siempre. El importe sale de lo guardado en la venta.
+         */
+        descuento_automatico_informativo() {
+            let self = this
+
+            // Opción por negocio apagada (o sin dueño cargado): no se imprime nada.
+            if (!self.owner || !Number(self.owner.sale_ticket_show_payment_discount)) {
+                return
+            }
+
+            // Igual que el desglose: es información secundaria, un dato raro no debe impedir imprimir.
+            try {
+                renglones_descuento_automatico(self.sale_to_print).forEach(function (renglon) {
+                    let texto = texto_descuento_automatico(
+                        renglon,
+                        function (importe) { return self.price(importe, false) },
+                        function (porcentaje) { return self.porcentaje_es(porcentaje) }
+                    )
+                    // Sin tildes por la codificación de la comandera (ESC/POS), como el resto del ticket.
+                    let sin_tildes = texto.normalize('NFD').replace(/[\u0300-\u036f]/g, '')
+                    self.wrapText(sin_tildes, self.TICKET_WIDTH).forEach(function (linea) {
+                        self.content.push(linea + "\n")
+                    })
+                })
+            } catch (error) {
+                console.error('No se pudo armar la linea de descuento automatico del Ticket 2.0:', error)
+            }
+        },
 
         /**
          * Imprime en el ticket los renglones de la cuenta entre el sub total y el total.

@@ -370,6 +370,20 @@ export default {
 			v_if_function: 'is_owner_v_if_function',
 		},
 		{
+			text: 'Artículo cuyos precios escritos en Personalizado reciben el descuento del medio de pago',
+			key: 'custom_price_payment_discount_article_id',
+			type: 'search',
+			store: 'article',
+			search_from_api: true,
+			route_to_search: 'vender/buscar-articulo-por-nombre/1',
+			v_if_function: 'is_owner_v_if_function',
+			descriptions: [
+				'Por ejemplo Varios. Con Efectivo o Transferencia, si tienen un descuento configurado, lo que escribas en Personalizado de ese artículo baja igual que un precio de lista.',
+				'No se aplican recargos de otros medios ni cuotas. Los tickets de balanza y las ventas ya guardadas no cambian.',
+				'Dejalo vacío para no usarlo (viene así).',
+			],
+		},
+		{
 			text: 'Elegir la cuenta corriente como un medio de pago',
 			key: 'cuenta_corriente_como_medio_de_pago',
 			type: 'checkbox',
@@ -484,6 +498,21 @@ export default {
 			descriptions: [
 				'Los precios siempre se imprimen en negrita.',
 				'Valor recomendado: 10. Se ajusta entre 8 y 14.',
+			],
+		},
+		// Línea informativa con el descuento aplicado automáticamente por el medio de pago (t221).
+		{
+			text: 'Mostrar en el ticket el descuento por medio de pago',
+			key: 'sale_ticket_show_payment_discount',
+			type: 'checkbox',
+			value: 0,
+			// Sólo lo ve el dueño: es preferencia del comercio y vive en la fila del dueño. ModelForm
+			// postea el modelo entero, así que si un empleado la viera podría apagarla sin querer
+			// (la API además sólo deja que la escriba el dueño).
+			v_if_function: 'is_owner_v_if_function',
+			descriptions: [
+				'Si se activa, el ticket suma una línea con el porcentaje y el importe que se descontó por pagar en efectivo o transferencia.',
+				'Es sólo informativa: no cambia el total, los cobros ni la facturación.',
 			],
 		},
 

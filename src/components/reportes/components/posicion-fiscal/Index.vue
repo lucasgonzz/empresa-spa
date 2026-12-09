@@ -14,6 +14,11 @@
 	v-if="view == 'posicion-fiscal'"
 	class="posicion-fiscal m-t-20 p-b-100">
 
+		<!-- Barra de punto de venta de ARCA (misión iva-posicion-fiscal-pv): queda debajo de la barra de moneda
+		(que vive en views/Reportes.vue) y se dibuja solo si el negocio tiene dos o más puntos de venta. Va fuera
+		del skeleton para que no parpadee cada vez que se vuelve a pedir la posición. -->
+		<selector-punto-venta></selector-punto-venta>
+
 		<skeleton-cascada
 		v-if="loading"
 		:bloques="[
@@ -60,7 +65,18 @@
 							<i class="bi bi-filetype-txt" aria-hidden="true"></i>
 							Alícuotas .txt
 						</button>
+						<!-- Excel con el resumen y el detalle de cada comprobante, con los filtros elegidos arriba -->
+						<exportar-excel></exportar-excel>
 					</div>
+				</div>
+
+				<!-- Aviso de moneda: con Pesos o Dólares la pantalla muestra SOLO las operaciones de esa moneda
+				(los importes siguen en pesos, como se declararon a ARCA). Lo que se declara es Consolidado. -->
+				<div
+				v-if="moneda_filtrada"
+				class="posicion-fiscal__aviso-moneda"
+				:data-testid="'posicion-fiscal-aviso-moneda'">
+					Mostrando sólo operaciones en {{ moneda_filtrada == 'dolares' ? 'dólares' : 'pesos' }}. Lo que se declara es Consolidado.
 				</div>
 
 				<div
@@ -76,6 +92,18 @@
 					</span>
 					<span class="cascada-renglon__monto">{{ formatear(iva.iva_debito) }}</span>
 				</div>
+				<!-- Un IVA debito en cero tambien puede ser legitimo: facturas C (monotributo) no discriminan IVA.
+				Se dice cuantos comprobantes del periodo no suman IVA, para que el cero no quede mudo. -->
+				<div
+				v-if="iva.comprobantes_sin_iva > 0"
+				class="posicion-fiscal__aviso-sin-iva"
+				:data-testid="'posicion-fiscal-aviso-sin-iva'"
+				:data-cantidad="iva.comprobantes_sin_iva">
+					Emitiste {{ iva.comprobantes_sin_iva }}
+					{{ iva.comprobantes_sin_iva == 1 ? 'comprobante sin IVA discriminado' : 'comprobantes sin IVA discriminado' }}
+					—por ejemplo facturas C—: no suman IVA débito. Igual cuentan en el total facturado de abajo.
+				</div>
+
 				<!-- El debito fiscal que cancelan las notas de credito ya facturadas ante ARCA.
 				Se resta del saldo igual que el IVA credito, por eso va pegado abajo del debito. -->
 				<div
@@ -118,7 +146,13 @@
 						<span class="cascada-renglon__icono acento-fiscal">
 							<i class="bi bi-file-earmark-arrow-down" aria-hidden="true"></i>
 						</span>
-						IVA crédito
+						<span class="cascada-renglon__texto">
+							IVA crédito
+							<small
+						v-if="es_del_negocio('iva_credito')"
+						class="cascada-renglon__alcance"
+						:data-testid="'posicion-fiscal-alcance-iva-credito'">De todo el negocio (no depende del punto de venta)</small>
+						</span>
 					</span>
 					<span class="cascada-renglon__monto">{{ formatear(iva.iva_credito) }}</span>
 				</div>
@@ -131,7 +165,13 @@
 						<span class="cascada-renglon__icono acento-fiscal">
 							<i class="bi bi-funnel" aria-hidden="true"></i>
 						</span>
-						Percepciones de IVA sufridas
+						<span class="cascada-renglon__texto">
+							Percepciones de IVA sufridas
+							<small
+						v-if="es_del_negocio('percepcion_iva_sufrida')"
+						class="cascada-renglon__alcance"
+						:data-testid="'posicion-fiscal-alcance-percepcion-iva'">De todo el negocio (no depende del punto de venta)</small>
+						</span>
 					</span>
 					<span class="cascada-renglon__monto">{{ formatear(iva.percepcion_iva_sufrida) }}</span>
 				</div>
@@ -144,12 +184,35 @@
 						<span class="cascada-renglon__icono acento-fiscal">
 							<i class="bi bi-scissors" aria-hidden="true"></i>
 						</span>
-						Retenciones de IVA sufridas
+						<span class="cascada-renglon__texto">
+							Retenciones de IVA sufridas
+							<small
+						v-if="es_del_negocio('retencion_iva_sufrida')"
+						class="cascada-renglon__alcance"
+						:data-testid="'posicion-fiscal-alcance-retencion-iva'">De todo el negocio (no depende del punto de venta)</small>
+						</span>
 					</span>
 					<span class="cascada-renglon__monto">{{ formatear(iva.retencion_iva_sufrida) }}</span>
 				</div>
 
+				<!-- Con un punto de venta elegido NO hay saldo: seria el debito de un punto de venta contra el
+				credito de todo el negocio (las compras no tienen punto de venta). En su lugar va el debito neto
+				del punto de venta: IVA debito menos IVA de sus notas de credito. -->
 				<div
+				v-if="con_punto_de_venta"
+				class="cascada-renglon cascada-renglon--subtotal cascada-renglon--neutro"
+				:data-testid="'posicion-fiscal-debito-neto-punto-venta'"
+				:data-monto="iva.debito_neto_punto_venta">
+					<span class="cascada-renglon__label">
+						<span class="cascada-renglon__icono acento-fiscal">
+							<i class="bi bi-calculator" aria-hidden="true"></i>
+						</span>
+						IVA débito neto del punto de venta
+					</span>
+					<span class="cascada-renglon__monto">{{ formatear(iva.debito_neto_punto_venta) }}</span>
+				</div>
+				<div
+				v-else
 				class="cascada-renglon cascada-renglon--subtotal"
 				:data-testid="'posicion-fiscal-saldo-iva'"
 				:data-monto="iva.saldo"
@@ -164,6 +227,45 @@
 						{{ iva.tipo == 'a_favor' ? 'Saldo a favor' : 'Saldo a pagar' }}
 					</span>
 					<span class="cascada-renglon__monto">{{ formatear(iva.saldo) }}</span>
+				</div>
+
+				<!-- Lo facturado en el periodo, con o sin IVA (una factura C no suma IVA debito pero si facturacion).
+				Cada renglon lleva el filtro de moneda y de punto de venta elegido. -->
+				<div
+				class="cascada-renglon"
+				:data-testid="'posicion-fiscal-total-facturado'"
+				:data-monto="iva.total_facturado">
+					<span class="cascada-renglon__label">
+						<span class="cascada-renglon__icono acento-ventas">
+							<i class="bi bi-receipt" aria-hidden="true"></i>
+						</span>
+						Total facturado
+					</span>
+					<span class="cascada-renglon__monto">{{ formatear(iva.total_facturado) }}</span>
+				</div>
+				<div
+				class="cascada-renglon"
+				:data-testid="'posicion-fiscal-total-notas-credito'"
+				:data-monto="iva.total_notas_credito">
+					<span class="cascada-renglon__label">
+						<span class="cascada-renglon__icono acento-fiscal">
+							<i class="bi bi-arrow-return-left" aria-hidden="true"></i>
+						</span>
+						Total de notas de crédito emitidas
+					</span>
+					<span class="cascada-renglon__monto">{{ formatear(iva.total_notas_credito) }}</span>
+				</div>
+				<div
+				class="cascada-renglon cascada-renglon--subtotal cascada-renglon--neutro"
+				:data-testid="'posicion-fiscal-facturado-neto'"
+				:data-monto="iva.facturado_neto">
+					<span class="cascada-renglon__label">
+						<span class="cascada-renglon__icono acento-dinero">
+							<i class="bi bi-cash-stack" aria-hidden="true"></i>
+						</span>
+						Facturado neto
+					</span>
+					<span class="cascada-renglon__monto">{{ formatear(iva.facturado_neto) }}</span>
 				</div>
 			</div>
 
@@ -303,6 +405,9 @@ export default {
 	components: {
 		AvisoErrorReporte: () => import('@/components/reportes/components/AvisoErrorReporte'),
 		SkeletonCascada: () => import('@/components/reportes/components/SkeletonCascada'),
+		/* Barra de punto de venta de ARCA y boton de exportar a Excel (misión iva-posicion-fiscal-pv) */
+		SelectorPuntoVenta: () => import('@/components/reportes/components/posicion-fiscal/SelectorPuntoVenta'),
+		ExportarExcel: () => import('@/components/reportes/components/posicion-fiscal/ExportarExcel'),
 	},
 	created() {
 		// encolar_fetch_de_widget: si se llega por login, se encadena detras del arranque general
@@ -330,6 +435,33 @@ export default {
 			return this.model.pagos_a_cuenta_ganancias || {}
 		},
 		/**
+		 * Filtros que el servidor aplicó a lo que se ve (`moneda`, `punto_venta`, `cuit`). Una API vieja no
+		 * los manda: se trata como "sin filtros".
+		 *
+		 * @returns {Object}
+		 */
+		filtros() {
+			return this.model.filtros || {}
+		},
+		/**
+		 * true si lo que se ve es de UN punto de venta (el IVA débito y el de notas de crédito). Sale de la
+		 * respuesta y no de la barra, para que la pantalla muestre siempre lo que el servidor midió.
+		 *
+		 * @returns {Boolean}
+		 */
+		con_punto_de_venta() {
+			return !!this.filtros.punto_venta
+		},
+		/**
+		 * 'pesos' | 'dolares' si la pantalla muestra solo las operaciones de esa moneda; '' con Consolidado
+		 * (todas las operaciones, que es lo que se declara).
+		 *
+		 * @returns {String}
+		 */
+		moneda_filtrada() {
+			return (this.filtros.moneda == 'pesos' || this.filtros.moneda == 'dolares') ? this.filtros.moneda : ''
+		},
+		/**
 		 * Impuestos de retención propios del dueño con lo retenido en el período. Una API vieja no
 		 * manda la clave: se trata como vacía y el bloque no se dibuja.
 		 *
@@ -342,6 +474,17 @@ export default {
 	methods: {
 		formatear(valor) {
 			return this.price(valor, false, false)
+		},
+		/**
+		 * true si el renglon es de todo el negocio y NO depende del punto de venta elegido (compras,
+		 * percepciones, retenciones). Solo se avisa cuando hay un punto de venta elegido: con "Todos"
+		 * todo es del negocio y la leyenda sobraria.
+		 *
+		 * @param {String} renglon - clave de `posicion_iva.alcance` (iva_credito, percepcion_iva_sufrida, ...)
+		 * @returns {Boolean}
+		 */
+		es_del_negocio(renglon) {
+			return this.con_punto_de_venta && !!this.iva.alcance && this.iva.alcance[renglon] == 'negocio'
 		},
 		/**
 		 * Acento del icono de un renglon de saldo fiscal, para que siga al color que la clase
@@ -547,6 +690,24 @@ $acento-fiscal: #0891b2
 		&--favor
 			color: #059669
 
+	// Leyenda chica bajo el nombre de un renglon que es de todo el negocio (compras, percepciones y
+	// retenciones no tienen punto de venta), cuando hay un punto de venta elegido.
+	.cascada-renglon__texto
+		display: flex
+		flex-direction: column
+		min-width: 0
+
+	.cascada-renglon__alcance
+		font-size: 0.75rem
+		font-weight: 400
+		line-height: 1.3
+		color: var(--color-text-secondary, #64748b)
+
+	// Subtotal que no es una deuda ni un saldo a favor (debito neto del punto de venta, facturado neto):
+	// el rojo y el verde de los saldos fiscales no le corresponden.
+	.cascada-renglon--neutro
+		color: var(--color-text-primary, #0f172a)
+
 	&__aviso-iibb
 		padding: 16px 0
 		color: var(--color-text-secondary, #64748b)
@@ -554,6 +715,19 @@ $acento-fiscal: #0891b2
 
 		p
 			margin-bottom: 10px
+
+	// Avisos informativos de la tarjeta de IVA (moneda filtrada y comprobantes sin IVA): mismo molde que
+	// el de notas de credito, en el celeste fiscal porque no avisan de un numero incompleto sino de como leerlo.
+	&__aviso-moneda,
+	&__aviso-sin-iva
+		margin: 4px 0 12px
+		padding: 12px 14px
+		border-left: 3px solid $acento-fiscal
+		border-radius: 6px
+		background: rgba($acento-fiscal, 0.08)
+		color: var(--color-text-primary, #0f172a)
+		font-size: 0.85rem
+		line-height: 1.45
 
 	// Aviso de "todavia no lo medimos" del renglon de notas de credito. Va en el amarillo de
 	// $acento-deudas y no en el gris del aviso de IIBB a proposito: aquel explica una configuracion

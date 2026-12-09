@@ -1,5 +1,9 @@
 import { redondear_a_centavos } from '@/utils/recargos_en_precios'
-import { permitir_ajustes_en_precio_personalizado } from '@/utils/descuentos_en_precios'
+import {
+	permitir_ajustes_en_precio_personalizado,
+	descuento_de_pago_en_personalizado_habilitado,
+	precio_con_descuento_de_pago,
+} from '@/utils/descuentos_en_precios'
 export default {
 	computed: {
 		vender_items() {
@@ -129,6 +133,11 @@ export default {
 			// Las subfilas de catálogo, balanza o comprobante ya traen su importe.
 			const admite_ajustes_de_pago = permitir_ajustes_en_precio_personalizado(this.$store.state.vender, this.owner)
 
+			// Opcion estrecha: sólo el descuento del medio de pago, en el artículo elegido. Si la amplia
+			// está activa gana ella (ya incluye ese descuento) y esta no se aplica: un solo descuento.
+			const admite_descuento_de_pago_en_personalizado = !admite_ajustes_de_pago
+				&& descuento_de_pago_en_personalizado_habilitado(this.$store.state.vender, this.owner, item)
+
 			item.varios_precios.forEach(otro_precio => {
 
 				let amount = 1
@@ -174,9 +183,20 @@ export default {
 				// El precio ingresado sigue siendo la base editable. Los ajustes viven en el importe final.
 				const aplicar_ajustes_de_pago = admite_ajustes_de_pago
 					&& otro_precio.es_precio_personalizado && !otro_precio.desde_comprobante_guardado
-				const precio_base = aplicar_ajustes_de_pago
-					? this.aplicar_descuento_metodo_de_pago(item, precio_original)
-					: precio_original
+				// La fila escrita en Personalizado (no balanza ni comprobante guardado) del artículo elegido.
+				const aplicar_descuento_de_pago_estrecho = admite_descuento_de_pago_en_personalizado
+					&& otro_precio.es_precio_personalizado && !otro_precio.desde_comprobante_guardado
+				let precio_base = precio_original
+				if (aplicar_ajustes_de_pago) {
+					precio_base = this.aplicar_descuento_metodo_de_pago(item, precio_original)
+				} else if (aplicar_descuento_de_pago_estrecho) {
+					// Sin recargos ni cuotas: sólo el descuento positivo del medio único.
+					precio_base = precio_con_descuento_de_pago(
+						precio_original,
+						this.current_acount_payment_method_discounts,
+						this.current_acount_payment_method_id
+					)
+				}
 				let precio = precio_base
 
 				if (factor_descuentos !== null) {
