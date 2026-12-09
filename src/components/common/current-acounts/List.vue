@@ -178,6 +178,7 @@ class="cc-lista">
 </template>
 <script>
 import TableComponent from '@/common-vue/components/display/TableComponent'
+import formatting from '@/common-vue/mixins/generals/formatting'
 
 import current_acounts from '@/mixins/current_acounts' 
 import print from '@/mixins/current_acounts/print' 
@@ -185,10 +186,25 @@ import { consolidada_en } from '@/utils/consolidar_desde_cuenta_corriente'
 import { abre_detalle_propio, detalle_de_movimiento_manual } from '@/utils/detalle_movimiento_manual'
 import { filtrar_movimientos_por_unidad } from '@/utils/cuentas_por_unidad'
 import { envio_pedido_del_movimiento } from '@/utils/whatsapp_numeros_del_cliente'
+// El formatter global propText devuelve '&nbsp' para table_left_options y la columna «Detalle» (que en la cuenta de
+// un cliente se dibuja por ese slot) quedaba con el encabezado en blanco. Sólo en esta vista, el encabezado de esa
+// celda conserva su título; el resto lo resuelve el formatter global.
+const TableComponentConDetalle = {
+    extends: TableComponent,
+    methods: {
+        propText(prop, capitalize = true, from_table = false) {
+            if (from_table && prop.celda_de_detalle) {
+                return prop.table_text || prop.text || 'Detalle'
+            }
+            return formatting.methods.propText.call(this, prop, capitalize, from_table)
+        },
+    },
+}
+
 export default {
     mixins: [current_acounts, print],
     components: {
-        TableComponent,
+        TableComponent: TableComponentConDetalle,
         BtnPaymentMethodsInfo: () => import('@/components/common/current-acounts/BtnPaymentMethodsInfo'),
         CerrarVenta: () => import('@/components/ventas/components/table-buttons/CerrarVenta'),
         WhatsappBtn: () => import('@/common-vue/sale-print-buttons/WhatsappBtn'),

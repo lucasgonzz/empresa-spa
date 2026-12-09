@@ -561,6 +561,7 @@ function cargar_lista() {
 	const props_del_modelo = modelo.properties.filter(p => ['created_at', 'detalle', 'saldo'].includes(p.key))
 	const Lista = cargar('components/common/current-acounts/List.vue', {
 		'@/common-vue/components/display/TableComponent': { __esModule: true, default: { name: 'TableComponent', render(h) { return h('div') } } },
+		'@/common-vue/mixins/generals/formatting': { __esModule: true, default: { methods: { propText(prop) { return prop.text } } } },
 		'@/mixins/current_acounts': {
 			__esModule: true,
 			default: {
