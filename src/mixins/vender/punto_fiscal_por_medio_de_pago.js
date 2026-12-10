@@ -48,16 +48,26 @@ export default {
 
 		/**
 		 * Texto del aviso debajo del select. Vacío salvo con la opción prendida, select habilitado,
-		 * origen distinto de manual y punto sin elegir.
+		 * origen distinto de manual y punto sin elegir (precios en blanco con reparto avisa con cualquier punto).
 		 *
 		 * @returns {string}
 		 */
 		aviso_punto_fiscal() {
 			let vender = this.$store.state.vender
-			if (!this.punto_fiscal_activo || this.disabled || vender.afip_information_origen == 'manual' || Number(vender.afip_information_id) != 0) {
+			if (!this.punto_fiscal_activo || this.disabled || vender.afip_information_origen == 'manual') {
 				return ''
 			}
-			return MENSAJES_PUNTO_FISCAL[this.resolucion_punto_fiscal.estado] || ''
+			let estado = this.resolucion_punto_fiscal.estado
+			// Precios en blanco con reparto: la automática no toca nada y el punto que dejó puede no cubrir a todos los
+			// medios, así que se avisa con cualquier punto mientras no haya elegido el cajero.
+			if (estado === 'precios_en_blanco_con_reparto') {
+				return MENSAJES_PUNTO_FISCAL[estado] || ''
+			}
+			// Los demás estados avisan sólo con el select sin punto.
+			if (Number(vender.afip_information_id) != 0) {
+				return ''
+			}
+			return MENSAJES_PUNTO_FISCAL[estado] || ''
 		},
 
 		/**
