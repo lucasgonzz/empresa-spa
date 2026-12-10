@@ -105,7 +105,12 @@ export default {
 				this.guardando = false
 				this.$store.commit('auth/setLoading', false)
 				this.$store.commit('auth/setMessage', '')
-				this.$store.commit('sale_deletion_reason/add', res.data.model)
+				// La API devuelve 200 con el motivo existente si ya había uno con ese nombre: sólo se suma al
+				// store si su id todavía no está en la lista.
+				const ya_estaba = this.$store.state.sale_deletion_reason.models.some(motivo => motivo.id == res.data.model.id)
+				if (!ya_estaba) {
+					this.$store.commit('sale_deletion_reason/add', res.data.model)
+				}
 				this.$emit('creado', res.data.model)
 				this.cerrar()
 			})

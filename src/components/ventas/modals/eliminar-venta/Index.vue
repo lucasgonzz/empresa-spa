@@ -190,7 +190,9 @@ export default {
 			this.loading = true
 			this.$store.commit('auth/setMessage', 'Eliminando venta')
 			this.$store.commit('auth/setLoading', true)
-			this.$store.commit('sale/setCompensarCajaDelete', this.ofrece_compensar_caja ? this.compensar_caja : false)
+			// Sin casilla (la venta no se cobró con caja) se deja el valor por defecto (compensar), igual que la
+			// API cuando el parámetro no viene; con casilla manda lo que eligió el usuario.
+			this.$store.commit('sale/setCompensarCajaDelete', this.ofrece_compensar_caja ? this.compensar_caja : true)
 			this.$store.commit('sale/setMotivoDelete', cuerpo_de_eliminacion(this.seleccion, this.texto))
 			this.$store.dispatch('sale/delete')
 			.then(() => {
