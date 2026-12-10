@@ -344,7 +344,7 @@ function unit_index(rows, key) {
  * @param {Array} copy Filas clonadas (se modifican).
  * @param {string} key Key de la columna.
  * @param {string|null} before_key Key de la columna que queda a la derecha; null = al final; una key que no
- *        existe en las filas = al principio.
+ *        existe en las filas = al principio, salvo la de acciones de la derecha (al final).
  * @returns {Array} Las filas reordenadas y reindexadas.
  */
 function move_unit_in_copy(copy, key, before_key) {
@@ -354,10 +354,11 @@ function move_unit_in_copy(copy, key, before_key) {
 	}
 	let unit = copy[from_index]
 	let target_index = before_key === null || typeof before_key === 'undefined' ? -1 : unit_index(copy, before_key)
-	// Un before_key que no está en las filas (el th de table_left_options existe en pantalla aunque el modelo no
-	// tenga acciones a la izquierda) es "antes de la primera fila": así el resultado coincide con la línea de
-	// inserción, que se dibuja pegada al borde izquierdo de la tabla. Antes caía al final.
-	if (target_index === -1 && before_key !== null && typeof before_key !== 'undefined') {
+	// Un before_key que no está en las filas es un th de acciones que se dibuja igual aunque el modelo no tenga
+	// esa fila: el de la izquierda (table_left_options) está pegado al borde izquierdo => "antes de la primera
+	// fila"; el de la derecha (table_right_options) está pegado al borde derecho => "al final". Así el
+	// resultado coincide con la línea de inserción que se dibuja en pantalla.
+	if (target_index === -1 && before_key !== null && typeof before_key !== 'undefined' && before_key !== RIGHT_OPTIONS_KEY) {
 		target_index = 0
 	}
 	// Soltar antes de la propia unidad (o de una hermana del mismo bloque) no cambia nada.
