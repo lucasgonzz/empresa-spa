@@ -570,7 +570,9 @@ export default {
 					operacion: model.operacion_a_realizar,
 					actualizar_otro_proveedor: model.no_actualizar_otro_proveedor ? 'No' : 'Si',
 					provider_id: model.provider_id ? this.getProvider(model) : null,
-					employee_id: model.user_id == model.employee_id ? this.user.name : this.getModelFromId('employee', model.employee_id).name,
+					// Misión mcp-listas-excel: una importación hecha por una automatización (MCP) trae su `origen`
+					// ("MCP: clave de <persona>") y es lo que se muestra; sin `origen` (pantalla o API viejo) es lo de siempre.
+					employee_id: model.origen ? model.origen : (model.user_id == model.employee_id ? this.user.name : this.getModelFromId('employee', model.employee_id).name),
 					columnas: model.columnas,
 					link_excel: null,
 					total_chunks: model.total_chunks,

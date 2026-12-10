@@ -1991,5 +1991,29 @@ export default {
 					return ficha
 				})
 		},
+		/**
+		 * Prende o apaga el permiso «Puede importar Excel» de la clave viva (PUT, misión mcp-listas-excel).
+		 * El API cambia las habilidades del MISMO token (la clave que ya tiene la automatización no se
+		 * rota) y devuelve la misma ficha que GET api/mcp/conexion, que pasa a ser la del store.
+		 *
+		 * El valor viaja siempre como booleano real. Si el pedido falla (403, 409 sin clave, corte de red)
+		 * la promesa se rechaza SIN tocar la ficha que ya estaba: el modal vuelve el switch a su valor
+		 * anterior y avisa con un toast propio (por eso skip_global_error_event).
+		 *
+		 * @param {Boolean} puede true prende el permiso; false lo apaga.
+		 * @returns {Promise} resuelve con la ficha actualizada.
+		 */
+		cambiarPermisoImportarExcelMcp({ commit }, puede) {
+			return axios.put('/api/mcp/conexion/permisos', { puede_importar_excel: Boolean(puede) }, {
+				skip_global_error_event: true,
+				// `skip_navigation_cancel`: el permiso ya cambió en el API aunque el dueño navegue;
+				// la ficha del store tiene que enterarse igual. Ver fetchMcpConexion.
+				skip_navigation_cancel: true,
+			})
+				.then(res => {
+					commit('setMcpConexion', res.data)
+					return res.data
+				})
+		},
 	},
 }
