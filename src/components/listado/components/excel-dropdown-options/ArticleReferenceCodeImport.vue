@@ -15,8 +15,8 @@
 					<b-form-radio v-model="mode" name="reference-code-import-mode" value="replace" :disabled="submitting || active">
 						Reemplazar las que ya tiene
 					</b-form-radio>
-					<small v-if="mode === 'replace'" class="text-muted">
-						Reemplazar no toca los vínculos manuales (los que se hicieron con «Agregar equivalente»).
+					<small class="text-muted d-block mt-1">
+						Reemplazar no toca los equivalentes que vinculaste a mano (los vínculos manuales hechos con «Agregar equivalente»).
 					</small>
 				</b-form-group>
 				<b-form-group label="Archivo Excel (.xlsx, hasta 10 MB)" label-for="article-reference-code-file">

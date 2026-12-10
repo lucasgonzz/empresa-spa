@@ -1,5 +1,5 @@
 <template>
-	<div>
+	<div class="equivalent-articles">
 		<label class="font-weight-bold mb-1">Artículos equivalentes</label>
 		<p v-if="!equivalents.length" class="text-muted small mb-2">No hay artículos equivalentes.</p>
 		<b-table-simple v-else small responsive stacked="md" class="mb-2">
@@ -19,7 +19,7 @@
 					<b-td stacked-heading="Marca">{{ item.brand || '—' }}</b-td>
 					<b-td stacked-heading="Precio">{{ price(item.final_price) }}</b-td>
 					<b-td stacked-heading="Stock">{{ item.stock }}</b-td>
-					<b-td stacked-heading="Código compartido">{{ (item.shared_codes || []).join(', ') }}</b-td>
+					<b-td stacked-heading="Código">{{ (item.shared_codes || []).join(', ') }}</b-td>
 					<b-td v-if="can_edit">
 						<b-button size="sm" variant="outline-danger" @click="remove_item(item)">Quitar</b-button>
 					</b-td>
@@ -116,3 +116,18 @@ export default {
 	},
 }
 </script>
+<style lang="scss" scoped>
+/*
+ * En teléfono (tabla apilada) el valor de cada celda corta línea y respeta su ancho, y el rótulo
+ * no se monta sobre el valor.
+ */
+.equivalent-articles ::v-deep .b-table-stacked-md > tbody > tr > td > div {
+	white-space: normal;
+	overflow-wrap: anywhere;
+	word-break: break-word;
+	min-width: 0;
+}
+.equivalent-articles ::v-deep .b-table-stacked-md > tbody > tr > td::before {
+	white-space: normal;
+}
+</style>

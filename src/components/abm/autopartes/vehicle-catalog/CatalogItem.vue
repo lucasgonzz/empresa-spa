@@ -1,22 +1,22 @@
 <template>
-	<div class="catalog-item d-flex flex-wrap align-items-center border-bottom py-1">
-		<div class="catalog-item__name flex-grow-1 mr-2">
+	<div class="catalog-item d-flex flex-column flex-md-row align-items-md-center border-bottom py-1 text-left">
+		<div class="catalog-item__name flex-grow-1 mr-md-2 mb-1 mb-md-0">
 			<form v-if="editing" class="form-inline" @submit.prevent="save_name">
 				<b-form-input v-model="draft_name" size="sm" maxlength="80" :aria-label="'Nombre nuevo de ' + item.name"
 					autofocus></b-form-input>
 				<b-button type="submit" size="sm" variant="primary" class="ml-1" :disabled="!draft_name.trim()">Guardar</b-button>
 				<b-button size="sm" variant="link" @click="editing = false">Cancelar</b-button>
 			</form>
-			<span v-else>
+			<span v-else class="d-block text-left" style="overflow-wrap: anywhere">
 				<strong v-if="level === 'brand'">{{ item.name }}</strong>
 				<span v-else>{{ item.name }}</span>
 				<small class="text-muted ml-2">{{ usage_text }}</small>
 			</span>
 		</div>
-		<div v-if="can_edit && !editing" class="catalog-item__actions">
-			<b-button size="sm" variant="outline-secondary" @click="start_editing">Renombrar</b-button>
-			<b-button size="sm" variant="outline-primary" class="ml-1" @click="$emit('merge')">Unificar en…</b-button>
-			<b-button size="sm" variant="outline-danger" class="ml-1" :disabled="!can_delete"
+		<div v-if="can_edit && !editing" class="catalog-item__actions d-flex flex-wrap justify-content-md-end">
+			<b-button size="sm" variant="outline-secondary" class="mb-1 mb-md-0" @click="start_editing">Renombrar</b-button>
+			<b-button size="sm" variant="outline-primary" class="ml-1 mb-1 mb-md-0" @click="$emit('merge')">Unificar en…</b-button>
+			<b-button size="sm" variant="outline-danger" class="ml-1 mb-1 mb-md-0" :disabled="!can_delete"
 				:title="can_delete ? '' : 'Está en uso: unificalo con otro en lugar de borrarlo'"
 				@click="ask_delete">Borrar</b-button>
 		</div>

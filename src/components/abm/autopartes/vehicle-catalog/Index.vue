@@ -291,6 +291,10 @@ export default {
 }
 </script>
 <style lang="scss" scoped>
+/* Árbol alineado a la izquierda con sangría por nivel: marca sin sangría, modelo y versión más adentro. */
+.vehicle-catalog {
+	text-align: left;
+}
 .vehicle-catalog__model {
 	margin-left: 20px;
 }

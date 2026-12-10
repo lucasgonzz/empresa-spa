@@ -14,14 +14,15 @@
 				</b-badge>
 			</li>
 		</ul>
-		<form v-if="can_edit" class="form-row align-items-end" @submit.prevent="submit_code">
-			<div class="col">
-				<b-form-input v-model="new_code" size="sm" maxlength="80" aria-label="Nuevo código de referencia"
+		<!-- Input y botón en línea: el botón va como append del grupo. -->
+		<form v-if="can_edit" @submit.prevent="submit_code">
+			<b-input-group size="sm">
+				<b-form-input v-model="new_code" maxlength="80" aria-label="Nuevo código de referencia"
 					placeholder="Ej.: 5U0 413 031"></b-form-input>
-			</div>
-			<div class="col-auto">
-				<b-button type="submit" size="sm" variant="outline-primary" :disabled="!new_code.trim()">Agregar</b-button>
-			</div>
+				<template #append>
+					<b-button type="submit" variant="outline-primary" :disabled="!new_code.trim()">Agregar</b-button>
+				</template>
+			</b-input-group>
 		</form>
 	</div>
 </template>

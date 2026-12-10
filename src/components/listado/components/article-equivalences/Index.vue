@@ -1,7 +1,5 @@
 <template>
 	<section aria-label="Equivalencias" class="article-equivalences">
-		<h6 class="mb-2">Equivalencias</h6>
-
 		<p v-if="!has_id" class="text-muted">Guardá el artículo para cargar equivalencias.</p>
 		<p v-else-if="loading" class="text-muted" role="status">Cargando equivalencias…</p>
 		<div v-else-if="load_failed" role="alert">

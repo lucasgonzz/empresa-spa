@@ -425,6 +425,7 @@ export default {
 			if_has_extencion: 'compatibilidad_vehiculos',
 		},
 		{
+			text: 'Vehículos compatibles',
 			key: 'vehicle_compatibility_editor',
 			if_has_extencion: 'compatibilidad_vehiculos',
 			full_cols: true,
@@ -434,6 +435,7 @@ export default {
 		},
 		/* Bloque de equivalencias (códigos de referencia y artículos equivalentes), en su propio slot. */
 		{
+			text: 'Equivalencias',
 			key: 'article_equivalences_editor',
 			if_has_extencion: 'compatibilidad_vehiculos',
 			full_cols: true,
