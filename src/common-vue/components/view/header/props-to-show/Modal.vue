@@ -14,6 +14,8 @@
 
 	title="Propiedades para mostrar"
 
+	@show="on_modal_show"
+
 	:id="modal_id">
 
 
@@ -221,6 +223,21 @@ export default {
 	},
 
 	methods: {
+
+		/**
+
+		 * Se abre el modal: re-sincroniza config_rows con lo guardado en el store, porque la tabla pudo haberse
+		 * editado en el lugar (o la preferencia haber llegado) despues de que el modal se creo, y su "Listo" no
+		 * tiene que pisar eso con valores viejos.
+		 *
+		 * @return {void}
+		 */
+
+		on_modal_show() {
+
+			this.sync_config_rows_only()
+
+		},
 
 		/**
 
@@ -554,9 +571,10 @@ export default {
 
 			}
 
-			// Lo que muestra el modal queda al dia con lo guardado (copia: las filas pueden venir de una sesion de edicion).
+			// Lo que muestra el modal queda al dia con lo guardado: se vuelve a leer del store, que acaba de recibir las filas
+			// (las filas pueden venir de una sesion de edicion sobre la tabla y el modal tenia valores viejos).
 
-			this.config_rows = JSON.parse(JSON.stringify(rows))
+			this.sync_config_rows_only()
 
 			return this.save_preference_in_api(rows_to_save)
 
