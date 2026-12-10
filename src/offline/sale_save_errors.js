@@ -32,6 +32,7 @@ export function is_session_problem(status, data) {
  * - `sin_respuesta`: error de axios sin respuesta (red caída, timeout).
  * - `error_del_servidor`: 5xx, y 408/425/429 (el servidor no la procesó por carga o tiempo).
  * - `sesion`: ver is_session_problem().
+ * - `cancelada`: el POST se canceló por cambio de pantalla (no se sabe si llegó; no duplica).
  * - null: no es un error de axios (un TypeError posterior al guardado, un request cancelado, el 422 de
  *   fecha armado en el cliente: la venta pudo haberse guardado y no hay forma de saberlo) o es un 4xx de
  *   negocio (400, 403 de bloqueo/prueba vencida, 404, 409, 422): guardarlo en el equipo sólo haría que
@@ -41,6 +42,23 @@ export function is_session_problem(status, data) {
  * @returns {string|null}
  */
 export function reason_to_save_on_device(err) {
+	/*
+		POST cancelado por el cambio de pantalla (el interceptor de main.js engancha un CancelToken):
+		axios rechaza con un objeto Cancel, sin `isAxiosError`. No se sabe si el servidor llegó a recibir la
+		venta; con el mismo `offline_uuid` guardarla en el equipo no duplica (la API devuelve la que ya existe).
+	*/
+	if (err && err.__CANCEL__) {
+		return 'cancelada'
+	}
+	/*
+		La guardia de cotizaciones (utils/guardia_cotizaciones_articulos.js) frena el POST cuando su GET
+		previo falla y lo reporta con `causa_de_red` (el error de axios original). El POST no salió, así que
+		la venta no se guardó: se decide por la causa. Si la guardia frenó porque el servidor respondió que no
+		conserva cotizaciones (sin `causa_de_red`), NO cae al equipo: se rechazaría igual al subirla.
+	*/
+	if (err && err.causa_de_red) {
+		return reason_to_save_on_device(err.causa_de_red)
+	}
 	if (!err || !err.isAxiosError) {
 		return null
 	}
@@ -108,6 +126,9 @@ export function save_on_device_toast(motivo) {
 	if (motivo === 'error_del_servidor') {
 		return 'El servidor tuvo un problema y no pudo guardar la venta: quedó guardada en este equipo y se sube sola cuando el servidor responda. Si el servidor ya la había guardado, no se duplica.'
 	}
+	if (motivo === 'cancelada') {
+		return 'Se interrumpió el guardado al cambiar de pantalla: la venta quedó guardada en este equipo y se sube sola. Si el servidor ya la había recibido, no se duplica.'
+	}
 	if (motivo === 'sesion') {
 		return 'Tu sesión se cerró o venció: la venta quedó guardada en este equipo. Volvé a iniciar sesión y se sube sola.'
 	}
@@ -123,6 +144,13 @@ export function save_on_device_toast(motivo) {
  * @returns {string}
  */
 export function short_error_detail(err) {
+	if (err && err.__CANCEL__) {
+		return 'cancelada por cambio de pantalla'
+	}
+	// La guardia de cotizaciones guarda el error de axios original en `causa_de_red`.
+	if (err && err.causa_de_red) {
+		err = err.causa_de_red
+	}
 	if (!err || !err.response) {
 		return 'sin respuesta'
 	}

@@ -11,8 +11,17 @@ export function instalar_guardia_cotizaciones(instancia, prefijo = '/api/') {
 		return instancia.get(prefijo + 'vender/cotizaciones-articulos').then(function (res) {
 			if (!res.data.supported) throw new Error('El sistema todavía no puede conservar las cotizaciones por artículo. Volvé a cargarlo antes de guardar.')
 			return config
-		}).catch(function () {
-			throw new Error('No se pudo verificar que el sistema conserve las cotizaciones por artículo. El comprobante no se guardó; volvé a intentar.')
+		}, function (causa) {
+			/*
+				El GET de verificación falló (sin respuesta, 5xx, sesión...). El POST de la venta NUNCA salió, así
+				que la venta no se guardó. Se conserva el error original en `causa_de_red` para que
+				offline/sale_save_errors.js::reason_to_save_on_device decida si cae al equipo (servidor/red/sesión)
+				o no (un 404 de una API vieja, un 4xx de negocio). Sin esto el error no tenía forma de axios y la
+				venta se perdía con el servidor caído (misión ventas-offline-ante-errores, ronda 2).
+			*/
+			let error = new Error('No se pudo verificar que el sistema conserve las cotizaciones por artículo. El comprobante no se guardó; volvé a intentar.')
+			error.causa_de_red = causa
+			throw error
 		})
 	})
 }

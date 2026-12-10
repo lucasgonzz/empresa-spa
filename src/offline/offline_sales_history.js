@@ -394,6 +394,7 @@ const MOTIVO_LABELS = {
 	sin_respuesta: 'Sin respuesta del servidor',
 	error_del_servidor: 'Error del servidor',
 	sesion: 'Sesión vencida',
+	cancelada: 'Interrumpida al cambiar de pantalla',
 	desconocido: 'Desconocido',
 }
 
