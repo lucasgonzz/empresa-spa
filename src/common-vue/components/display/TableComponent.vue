@@ -426,6 +426,9 @@ mixins: [column_editing_table],
 			edge_scroll_handle: null,
 			// Manija del hover que despliega la fila (null si no está enganchado).
 			hover_expand_handle: null,
+			// true mientras dura un gesto de edición de columnas: el auto-scroll por hover queda pausado
+			// aunque cambien los models (el watcher vuelve a llamar a enganchar_scroll_margenes).
+			hover_scroll_paused: false,
 		}
 	},
 	mounted() {
@@ -684,6 +687,8 @@ mixins: [column_editing_table],
 				|| !this.owner
 				|| !this.owner.scroll_en_tablas
 				|| this.disable_scroll
+				// Durante un gesto de edición de columnas el controlador trae su propio auto-scroll.
+				|| this.hover_scroll_paused
 			) {
 				return
 			}
@@ -911,6 +916,7 @@ mixins: [column_editing_table],
 		 * @returns {void}
 		 */
 		pause_hover_edge_scroll() {
+			this.hover_scroll_paused = true
 			this.desenganchar_scroll_margenes()
 		},
 		/**
@@ -919,6 +925,7 @@ mixins: [column_editing_table],
 		 * @returns {void}
 		 */
 		resume_hover_edge_scroll() {
+			this.hover_scroll_paused = false
 			this.enganchar_scroll_margenes()
 		},
 		/**
