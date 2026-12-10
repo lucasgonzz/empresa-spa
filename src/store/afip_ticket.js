@@ -49,6 +49,13 @@ export default {
 		*/
 		importe_personalizado_ivas: [],
     	afip_fecha_emision: moment().format('YYYY-MM-DD'),
+		/*
+			Tercero elegido en "Facturar a terceros" (BillingThirdParty serializado) o null si se
+			factura al cliente de la venta. Vive en el store porque el que arma el body del POST es
+			el mixin y el que lo elige es ConfirmAfipTickets; se limpia en
+			limpiar_datos_de_facturacion() para que no pase a la venta de otro cliente.
+		*/
+		billing_third_party: null,
 		loading: false,
 		props_to_show: [],
 
@@ -121,6 +128,15 @@ export default {
 		},
 		set_importe_personalizado_ivas(state, value) {
 			state.importe_personalizado_ivas = value
+		},
+		/**
+		 * Setea el tercero elegido para facturar (o null para facturar al cliente).
+		 *
+		 * @param {Object} state
+		 * @param {Object|null} value BillingThirdParty serializado.
+		 */
+		set_billing_third_party(state, value) {
+			state.billing_third_party = value
 		},
     
 	},

@@ -57,6 +57,23 @@
 				Procesos
 			</div>
 
+			<!--
+				Abre el modal "Offline" (components/common/offline-mode/Index.vue): artículos sincronizados
+				y ventas guardadas en esta computadora. El globito amarillo cuenta las que esperan subir.
+			-->
+			<div
+			class="item"
+			data-testid="menu-offline"
+			v-b-modal="'modo-offline'">
+				<i class="bi bi-wifi-off"></i>
+				Offline
+				<b-badge
+				v-if="ventas_en_equipo > 0"
+				variant="warning"
+				pill
+				data-testid="menu-offline-cantidad">{{ ventas_en_equipo }}</b-badge>
+			</div>
+
 		    <div
 		    v-if="is_admin">
 		        <div
@@ -133,6 +150,15 @@ export default {
 		}
 	},
 	computed: {
+		/**
+		 * Ventas guardadas en esta computadora que esperan subir (`auth.ventas_sin_subir`, lo mantiene
+		 * offline/sync_sales.js). El store `auth` es el de empresa-spa; sin él el globito no se muestra.
+		 *
+		 * @returns {number}
+		 */
+		ventas_en_equipo() {
+			return this.$store.state.auth ? Number(this.$store.state.auth.ventas_sin_subir) || 0 : 0
+		},
 		/**
 		 * El store installed_version es del SPA de empresa; el item sólo se dibuja si existe.
 		 *

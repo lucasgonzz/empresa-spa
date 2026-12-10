@@ -103,6 +103,16 @@ data-tour="ventas.contenedor">
 						<i class="bi bi-clipboard-check"></i>
 						Facturada en consolidación
 					</b-badge>
+
+					<!-- Distintivo gris: la venta se guardó en la computadora (sin conexión o por un error del servidor) y se subió después -->
+					<b-badge
+					variant="secondary"
+					data-testid="badge-offline"
+					:title="texto_badge_offline(props.model)"
+					v-if="props.model.guardada_offline">
+						<i class="bi bi-wifi-off"></i>
+						Offline
+					</b-badge>
 				</div>
 			</div>
 		</template>
@@ -219,6 +229,19 @@ export default {
 		 */
 		texto_badge_devoluciones(cantidad) {
 			return texto_badge_devoluciones(cantidad)
+		},
+		/**
+		 * Texto del distintivo "Offline": cuándo se subió la venta al servidor (si la API mandó la hora).
+		 *
+		 * @param {Object} venta Fila del listado (`guardada_offline`, `sincronizada_offline_at`).
+		 * @returns {string}
+		 */
+		texto_badge_offline(venta) {
+			let texto = 'Se guardó en la computadora sin conexión'
+			if (venta.sincronizada_offline_at) {
+				return texto + ' y se subió al servidor el ' + this.date(venta.sincronizada_offline_at) + ' a las ' + this.hour(venta.sincronizada_offline_at)
+			}
+			return texto + ' y se subió después al servidor'
 		},
 		reiniciar_filtros() {
 			this.$store.commit('sale/setVentasCobradasShowOption', 'cobradas-y-no-cobradas')

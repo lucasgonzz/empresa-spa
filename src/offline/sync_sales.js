@@ -5,8 +5,10 @@ import {
     CAMPOS_LOCALES_DE_REINTENTO,
     campos_tras_fallo_de_servidor,
     debe_avisar_el_fallo,
-    esta_en_espera,
 } from './reintentos_de_ventas'
+import { is_session_problem } from './sale_save_errors'
+import { filter_sales_to_upload } from './offline_sales_history'
+import { save_history_row, record_upload_result, purge_history } from './offline_sales_history_db'
 
 /**
  * Identificador único de una venta hecha sin conexión (misión ingreso-sin-internet, 23/10/2026).
@@ -64,6 +66,37 @@ export function contar_ventas_del_equipo(store) {
     })
 }
 
+/**
+ * Suma al store las ventas recién subidas que hay que facturar (las que se guardaron con punto de
+ * venta: son las que, con internet, habrían salido a facturar solas). Antes vivía en
+ * `offline/index.js::subir_y_facturar_ventas_pendientes`; el modal "Offline" la reusa para no
+ * duplicar la lógica.
+ *
+ * Aca NO se abre el modal de facturación: el chunk puede estar todavía bajando y `$bvModal.show()` no
+ * avisa si falla. Se deja la lista en el store y el modal decide abrirse solo cuando exista. Se SUMAN
+ * a las que ya esperaban (sin repetir la misma venta): reemplazar la lista sacaba del modal ventas ya
+ * subidas que nadie había decidido si facturar.
+ *
+ * @param {Object} store El store de Vuex.
+ * @param {Array} ventas_sincronizadas Lo que devuelve `sync_pending_sales()`.
+ * @returns {void}
+ */
+export function queue_sales_for_invoicing(store, ventas_sincronizadas) {
+    const ventas_para_facturar = ventas_sincronizadas.filter(venta => venta.afip.ventas_afip_information_id)
+
+    if (ventas_para_facturar.length) {
+        let actuales = store.state.afip_ticket.ventas_offline_para_facturar || []
+        let ids = []
+        actuales.forEach(venta => {
+            if (venta.sale) ids.push(venta.sale.id)
+        })
+        let nuevas = ventas_para_facturar.filter(venta => ids.indexOf(venta.sale.id) === -1)
+        if (nuevas.length) {
+            store.commit('afip_ticket/set_ventas_offline_para_facturar', actuales.concat(nuevas))
+        }
+    }
+}
+
 export default {
     methods: {
         /**
@@ -85,14 +118,24 @@ export default {
          * mismo nombre, el spread de aca abajo la pisaria con el momento de la captura.
          *
          * @param {Object} sale_data - Información completa de la venta
+         * @param {Object} [datos_del_historial] - `{motivo, detalle, cliente_nombre, owner_id, es_duenio}`
+         *        (misión ventas-offline-ante-errores): `owner_id` y `es_duenio` son la foto de la
+         *        sesión al INTENTAR guardar (un 503 de actualización desloguea antes de que esto
+         *        corra); el resto es para el historial local. Sin esto se usa la sesión actual.
          */
-        async save_sale_offline(sale_data) {
+        async save_sale_offline(sale_data, datos_del_historial) {
             console.log('agregando venta offlain:')
             console.log(sale_data)
 
             /** Momento de la captura, el mismo para `created_at` (local) y `capturada_at` (viaja). */
             // Si viene de un POST sin respuesta, conserva el instante del intento original.
             const ahora = sale_data.capturada_at || new Date().toISOString()
+            /** Foto de la sesión del intento (si viene), si no la sesión de ahora. */
+            const datos = datos_del_historial || {}
+            const dueno_de_la_venta = datos.owner_id || this.owner_id
+            const la_cargo_el_duenio = datos.es_duenio !== undefined ? datos.es_duenio : this.is_owner
+            /** El identificador, ya resuelto: lo usan la venta y su fila del historial. */
+            const offline_uuid = sale_data.offline_uuid || generar_offline_uuid()
 
             await db.sales.add({
                 ...sale_data,
@@ -101,7 +144,7 @@ export default {
                     lo que hace que reintentar la subida no duplique. Si ya viene (no hoy), se
                     respeta.
                 */
-                offline_uuid: sale_data.offline_uuid || generar_offline_uuid(),
+                offline_uuid: offline_uuid,
                 /*
                     Las dos viajan en el POST y el backend las usa solo con `venta_offline`
                     (ver sync_pending_sales):
@@ -112,14 +155,14 @@ export default {
                       ponia a nombre de ese empleado (vendedor, comision, caja).
                 */
                 capturada_at: ahora,
-                cargada_por_duenio: (!sale_data.employee_id && this.is_owner) ? 1 : 0,
+                cargada_por_duenio: (!sale_data.employee_id && la_cargo_el_duenio) ? 1 : 0,
                 /*
                     De que comercio es (campo LOCAL, no viaja): una venta se sube solo con una
                     sesion del mismo dueño (ver sync_pending_sales). Hoy cada origen es de un solo
                     comercio, pero es lo que evita que una venta termine en la cuenta de otro si
                     alguna vez dos comparten el mismo frente.
                 */
-                owner_id_local: this.owner_id,
+                owner_id_local: dueno_de_la_venta,
                 created_at: ahora
             })
 
@@ -129,6 +172,9 @@ export default {
                 vendedor reintentaria y quedarian dos ventas. Por eso va en su propio try.
             */
             try {
+                // Historial local (nunca rechaza): si falla, la venta igual quedó guardada.
+                await save_history_row(db, { ...sale_data, offline_uuid: offline_uuid, capturada_at: ahora, owner_id_local: dueno_de_la_venta }, datos)
+
                 await contar_ventas_del_equipo(this.$store)
 
                 let toast = '🛒 Venta guardada en modo offline'
@@ -157,8 +203,9 @@ export default {
          *
          * @param {Object} opciones `{omitir_rechazadas: true}` saltea las ventas que el servidor ya
          *                         rechazó con un 4xx (las usa el reintento periódico, para no
-         *                         repetir el mismo aviso cada 30 segundos). Sin opciones se
-         *                         intentan todas, como siempre.
+         *                         repetir el mismo aviso cada 30 segundos). `{solo_offline_uuids:
+         *                         [...]}` sube sólo esas, sin mirar rechazo ni pausa (pedido manual
+         *                         desde el modal "Offline"). Sin opciones se intentan todas, como siempre.
          * @returns {Promise<Array>}
          */
         sync_pending_sales(opciones) {
@@ -190,24 +237,19 @@ export default {
                 console.log('sync_pending_sales')
                 let pending_sales = await db.sales.toArray()
 
-                if (opciones && opciones.omitir_rechazadas) {
-                    pending_sales = pending_sales.filter(sale => !sale.rechazada_at)
-
-                    /*
-                        Y las que el servidor no pudo guardar hace poco (5xx): el reintento periodico
-                        espera la pausa de cada una (ver offline/reintentos_de_ventas.js). El evento
-                        `online` y el login no pasan por aca y las intentan todas.
-                    */
-                    let ahora = Date.now()
-                    pending_sales = pending_sales.filter(sale => !esta_en_espera(sale, ahora))
-                }
-
                 /*
-                    Solo las de este comercio (ver `owner_id_local` en save_sale_offline). Las de
-                    otro dueño se quedan en el equipo, sin tocarlas, hasta que entre una sesión suya.
-                    Las guardadas antes de esta version no traen la marca y se suben como siempre.
+                    Qué ventas se intentan (extraído a offline_sales_history.js::filter_sales_to_upload,
+                    sin cambiar su comportamiento):
+                    - `omitir_rechazadas` saltea las que el servidor ya rechazó con un 4xx y las que
+                      están en pausa tras un fallo del servidor (el reintento periódico espera la pausa
+                      de cada una, ver offline/reintentos_de_ventas.js; el evento `online` y el login no
+                      pasan por acá y las intentan todas).
+                    - `solo_offline_uuids` (modal "Offline"): sólo esas, aunque estén rechazadas o en pausa.
+                    - Solo las de este comercio (`owner_id_local`): las de otro dueño se quedan en el
+                      equipo, sin tocarlas, hasta que entre una sesión suya. Las guardadas antes de esta
+                      versión no traen la marca y se suben como siempre.
                 */
-                pending_sales = pending_sales.filter(sale => !sale.owner_id_local || !this.owner_id || sale.owner_id_local == this.owner_id)
+                pending_sales = filter_sales_to_upload(pending_sales, opciones, this.owner_id, Date.now())
 
                 console.log('ventas para guardar:')
                 console.log(pending_sales)
@@ -309,6 +351,7 @@ export default {
                                     rechazada_at: new Date().toISOString(),
                                     rechazo_mensaje: 'el servidor la tomó como repetida de otra venta igual',
                                 }).catch(err => console.log(err))
+                                await record_upload_result(db, sale, { tipo: 'rechazada', mensaje: 'el servidor la tomó como repetida de otra venta igual' })
                                 ventas_sin_confirmar++
                                 console.warn(`⚠️ El servidor no devolvio el modelo de la venta ${sale.id}; queda en el equipo`)
 
@@ -316,6 +359,17 @@ export default {
 
                                 // Elimino venta en bbdd local
                                 await db.sales.delete(sale.id)
+
+                                // Historial local: queda constancia de que subió, cuándo y con qué número de venta.
+                                await record_upload_result(db, sale, devolvio_la_venta
+                                    ? {
+                                        tipo: 'sincronizada',
+                                        sale_id: response.data.model.id,
+                                        sale_num: response.data.model.num,
+                                        // `venta_ya_existia` lo manda la API cuando el servidor ya tenía esa venta (no se duplicó).
+                                        venta_ya_existia: response.data.venta_ya_existia === true,
+                                    }
+                                    : { tipo: 'sin_confirmar', mensaje: 'el servidor no devolvió la venta' })
 
                                 /*
                                     Venta guardada ANTES de esta version (sin `offline_uuid`):
@@ -385,8 +439,7 @@ export default {
                                 que el reintento periodico la saltee aunque la venta este bien. Van
                                 por la rama de "se vuelve a intentar".
                             */
-                            let es_problema_de_sesion = status === 401 || status === 419
-                                || (status === 403 && error.response && error.response.data && error.response.data.misma_sesion_otra_pestana)
+                            let es_problema_de_sesion = is_session_problem(status, error && error.response ? error.response.data : null)
 
                             if (status && status >= 400 && status < 500 && !es_problema_de_sesion) {
                                 /*
@@ -400,6 +453,7 @@ export default {
                                     rechazada_at: new Date().toISOString(),
                                     rechazo_mensaje: String(message),
                                 }).catch(err => console.log(err))
+                                await record_upload_result(db, sale, { tipo: 'rechazada', mensaje: String(message) })
 
                                 this.$toast.error(`La venta offline del ${fecha} por ${total} fue rechazada: ${message}. Sigue guardada en este equipo.`, {
                                     duration: 15000,
@@ -418,6 +472,7 @@ export default {
                                 */
                                 let campos_del_fallo = campos_tras_fallo_de_servidor(sale, message, Date.now())
                                 await db.sales.update(sale.id, campos_del_fallo).catch(err => console.log(err))
+                                await record_upload_result(db, sale, { tipo: 'fallo', mensaje: String(message) })
 
                                 /*
                                     Se avisa en el primer fallo, en el quinto y despues cada 20 (antes
@@ -452,6 +507,9 @@ export default {
                         })
                     }
                 }
+
+                // Limpia del historial lo viejo (90 días / 1000 filas); nunca rechaza.
+                await purge_history(db)
 
                 // Cuantas siguen en el equipo (las rechazadas y las que no pudieron subir).
                 await contar_ventas_del_equipo(this.$store)
