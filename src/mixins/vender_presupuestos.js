@@ -1,6 +1,6 @@
 import { instalar_guardia_cotizaciones } from '@/utils/guardia_cotizaciones_articulos'
 import { copiar_cotizacion } from '@/utils/cotizacion_por_articulo'
-import { estado_de_iva, precio_del_item_incluye_iva } from '@/utils/iva_en_vender'
+import { estado_de_iva, flag, precio_del_item_incluye_iva } from '@/utils/iva_en_vender'
 import vender_mixin from '@/mixins/vender'
 import limpiar_vender from '@/mixins/vender/limpiar_vender'
 
@@ -794,8 +794,30 @@ export default {
 				return null
 			}
 
+			// En Monotributo con costeo fiscal activo, el catálogo no suma IVA al precio.
+			const es_monotributista = this.es_monotributista_del_negocio()
+			if (es_monotributista && this.owner && flag(this.owner.usar_condicion_fiscal_en_costeo)) {
+				return 0
+			}
+
+			if (item.is_article) {
+				// El catálogo conserva el importe fijado a mano en el artículo o la lista.
+				// Si puede ser el origen del precio, la alícuota del artículo no prueba su IVA.
+				const manual_article_price = item.price != null && item.price !== ''
+				const list_id = item.price_type_personalizado_id || (this.price_type && this.price_type.id)
+				const manual_list_price = Array.isArray(item.price_types) && item.price_types.some(list =>
+					list.id == list_id && list.pivot && flag(list.pivot.setear_precio_final)
+				)
+				const manual_currency_price = Array.isArray(item.price_type_monedas) && item.price_type_monedas.some(list =>
+					list.price_type_id == list_id && list.moneda_id == this.moneda_id && flag(list.setear_precio_final)
+				)
+				if (manual_article_price || manual_list_price || manual_currency_price) {
+					return null
+				}
+			}
+
 			// Un artículo sin IVA en su precio de lista sólo lo incorpora al activar el segundo check.
-			const tax_included = precio_del_item_incluye_iva(item, this.es_monotributista_del_negocio())
+			const tax_included = precio_del_item_incluye_iva(item, es_monotributista)
 				|| iva_state.iva_en_articulos_sin_iva
 			if (!tax_included) {
 				return 0
