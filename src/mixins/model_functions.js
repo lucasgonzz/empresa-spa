@@ -4,6 +4,7 @@ import select_payment_methods from '@/mixins/vender/select_payment_methods'
 import db from '@/offline/db'
 import { normalizar_telefono } from '@/utils/whatsapp_phone'
 import { texto_de_calle } from '@/utils/texto_de_calle'
+import { initial_total_from_afip_tickets } from '@/utils/provider_order_total_from_afip_tickets_default'
 import { es_perfil_de_ticket } from '@/constants/vender_print_shortcut_options'
 /* Formas de envío del pedido: Zipnova o forma propia, y el costo a convenir (misión formas-envio-direcciones-maps). */
 import { es_forma_propia_a_convenir, envio_va_por_zipnova, envio_va_por_andreani, precio_de_forma_propia_del_pedido } from '@/utils/formas_de_envio'
@@ -2506,6 +2507,17 @@ export default {
          */
         fecha_de_hoy_para_input() {
             return moment().format('YYYY-MM-DD')
+        },
+
+        /**
+         * value_function de «Total de las facturas» en una compra NUEVA: arranca como lo eligio el
+         * dueño del negocio en Configuración. `this.owner` es el propio usuario o, para un
+         * empleado, su dueño.
+         *
+         * @returns {Number} 1 activado, 0 desactivado.
+         */
+        initial_total_from_afip_tickets_value() {
+            return initial_total_from_afip_tickets(this.owner)
         },
 
         /**
