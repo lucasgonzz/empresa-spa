@@ -907,6 +907,8 @@ export default {
 	column_editing_active(is_active) {
 		if (is_active) {
 			collapse_all(this.hover_expand_handle)
+			// La vista previa aplica ya las filas de la sesión (orden, visibilidad, anchos), aunque props_to_show esté vacío.
+			this.preview_column_editing_session()
 		}
 		let self = this
 		this.$nextTick(function () {
@@ -996,6 +998,10 @@ export default {
 			let classes = []
 			if (this.is_options_column(field)) {
 				classes.push('th-options-column')
+			}
+			// Ancho explícito en una columna de datos: ancho exacto y título recortado con "…". Sin ancho se ve como siempre.
+			if (!this.is_options_column(field) && Number(field.width) > 0) {
+				classes.push('th-fixed-width')
 			}
 			if (this.header_filter_fits_by_key[field.key]) {
 				classes.push('th-filter-fits')
@@ -1590,6 +1596,19 @@ export default {
 		apply_column_editing_rows(rows) {
 			set_session_rows(this.column_editing_key, rows)
 			apply_column_preference_rows_to_module_store(this.$store, this.model_name, flatten_rows_for_save(rows), this.preference_scope)
+		},
+		/**
+		 * Lleva al store del módulo las filas de la sesión recién abierta, para que la tabla muestre de inmediato el
+		 * orden, la visibilidad y los anchos que se van a editar (si no, con props_to_show vacío la vista previa
+		 * recién aplicaba al primer cambio).
+		 *
+		 * @returns {void}
+		 */
+		preview_column_editing_session() {
+			if (!this.column_editing_active || !this.column_editing_rows || !this.column_editing_rows.length) {
+				return
+			}
+			this.apply_column_editing_rows(this.column_editing_rows)
 		},
 		/**
 		 * Si la tabla usa la columna de acciones de la derecha (trae botones o texto en las primeras filas), la suma
@@ -2232,12 +2251,22 @@ export default {
 				.cont-filter-buttons
 					max-width: fit-content
 
-			// Título de la columna: se corta con "…" si no entra (el texto entero está en el atributo title).
-			.cont-th-label
-				flex: 0 1 auto
-				min-width: 0
-				overflow: hidden
-				text-overflow: ellipsis
+			// Columna con ancho EXPLÍCITO (clase th-fixed-width): el ancho elegido es exacto, el título se corta con "…"
+			// (el texto entero está en el atributo title) y no ensancha la columna. Una columna sin ancho configurado
+			// no lleva esta clase y se ve como siempre: el título da el ancho mínimo.
+			&.th-fixed-width
+				.cont-th-label
+					flex: 0 1 auto
+					min-width: 0
+					overflow: hidden
+					text-overflow: ellipsis
+
+				// Con width 0 + min-width 100% el contenido del título no cuenta para el ancho de la columna
+				// (si no, un título largo la ensancharía por encima del ancho configurado).
+				.cont-th
+					width: 0
+					min-width: 100%
+					box-sizing: border-box
 
 			// La columna de relleno: sin ancho, con contenido (&nbsp;) para que se lleve todo el sobrante de la tabla.
 			&.col-filler
@@ -2262,12 +2291,6 @@ export default {
 						color: #cfe6ff
 
 			.cont-th
-				// Ancho exacto: con width 0 + min-width 100% el contenido del título no cuenta para el ancho de la
-				// columna (si no, un título largo la ensancharía por encima del ancho configurado).
-				width: 0
-				min-width: 100%
-				box-sizing: border-box
-
 				position: relative
 				display: flex
 				flex-direction: row
