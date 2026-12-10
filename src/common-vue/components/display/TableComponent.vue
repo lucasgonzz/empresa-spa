@@ -1147,8 +1147,8 @@ mixins: [column_editing_table],
 		box-shadow: inset 0 -3px 0 0 var(--color-primary)
 
 .table-component-th
-	// Los controles del título (interruptor de salto) se posicionan superpuestos contra este contenedor.
-	position: relative
+	// Sin position: relative a propósito: los controles de edición (interruptor y manija del ancho) se anclan al th
+	// (sticky), así la manija queda sobre el borde de la columna y no 5 px adentro / 10 px más abajo por el padding del th.
 	display: flex
 	flex-direction: row
 	align-items: center
