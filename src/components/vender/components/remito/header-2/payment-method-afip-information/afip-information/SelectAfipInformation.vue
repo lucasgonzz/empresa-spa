@@ -33,7 +33,7 @@
 		<!-- Aviso de la seleccion automatica por medio de pago (vacio cuando no corresponde). -->
 		<p
 		v-if="aviso_punto_fiscal"
-		class="punto-fiscal-aviso w-100 m-t-5"
+		class="punto-fiscal-aviso"
 		data-testid="venta-punto-venta-aviso">
 			{{ aviso_punto_fiscal }}
 		</p>
@@ -367,6 +367,8 @@ export default {
 
 /* Aviso de la seleccion automatica por medio de pago: texto chico con el color de advertencia */
 .punto-fiscal-aviso
+	width: 100%
+	margin-top: 5px
 	margin-bottom: 0
 	font-size: 0.8125rem
 	color: var(--color-warning, #856404)
