@@ -122,6 +122,12 @@
         <procesos-modal v-if="authenticated"></procesos-modal>
 
         <!--
+            Modal "Offline" (misión ventas-offline-ante-errores): artículos sincronizados y ventas
+            guardadas en esta computadora. Lo abre el ítem "Offline" del menú; cerrado no escucha nada.
+        -->
+        <modo-offline-modal v-if="authenticated"></modo-offline-modal>
+
+        <!--
             Panel de tutoriales de la demo (misión 51, corregido por la 52). El v-if es la guarda
             que protege a los ~40 clientes reales: para un cliente el componente NO se monta, no
             se ejecuta una línea suya y no se hace ninguna llamada. Es v-if y no v-show a propósito.
@@ -250,6 +256,8 @@ export default {
         // Procesos en segundo plano: píldora y modal (ver el comentario en el template).
         ProcesosTarjeta: () => import('@/components/common/procesos-en-segundo-plano/Tarjeta'),
         ProcesosModal: () => import('@/components/common/procesos-en-segundo-plano/Modal'),
+        // Modal "Offline": artículos sincronizados y ventas guardadas en el equipo.
+        ModoOfflineModal: () => import('@/components/common/offline-mode/Index'),
         // Carga diferida: sin demo, este chunk no se descarga nunca (misión 51).
         PanelDemo: () => import('@/components/demo/PanelDemo'),
     },
