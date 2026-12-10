@@ -85,6 +85,37 @@ test('el segundo check vuelve a incluir la tasa y el check principal apagado dej
 	assert.equal(contexto.get_articles()[0].pdf_iva_rate, 0)
 })
 
+test('el precio de un monotributista migrado no contiene IVA aunque el artículo tenga una alícuota', () => {
+	const contexto = vendedor({
+		owner: { usar_condicion_fiscal_en_costeo: '1', condicion_iva_precios: 'MT' },
+		es_monotributista_del_negocio: () => true,
+		articles: [articulo(1, { price_vender: 100 })],
+	})
+
+	assert.deepEqual(contexto.get_articles().map(fila => [fila.price, fila.pdf_iva_rate]), [[100, 0]])
+	contexto.owner.usar_condicion_fiscal_en_costeo = '0'
+	contexto.articles[0].price_vender = 121
+	assert.equal(contexto.get_articles()[0].pdf_iva_rate, 21)
+})
+
+test('los precios fijados a mano en el catálogo tampoco prueban qué IVA contienen', () => {
+	const contexto = vendedor({
+		price_type: { id: 5 },
+		moneda_id: 2,
+		articles: [
+			articulo(1, { price: 121 }),
+			articulo(2, { price_types: [{ id: 5, pivot: { setear_precio_final: '1' } }] }),
+			articulo(3, {
+				price_type_personalizado_id: 7,
+				price_type_monedas: [{ price_type_id: 7, moneda_id: 2, setear_precio_final: 1 }],
+			}),
+			articulo(4, { price_types: [{ id: 9, pivot: { setear_precio_final: '1' } }] }),
+		],
+	})
+
+	assert.deepEqual(contexto.get_articles().map(fila => fila.pdf_iva_rate), [null, null, null, 21])
+})
+
 test('editar un presupuesto conserva la evidencia sólo por renglón guardado y no presume tasas para precios manuales', () => {
 	const contexto = vendedor({
 		articles: [
