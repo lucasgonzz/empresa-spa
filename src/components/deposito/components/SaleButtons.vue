@@ -35,7 +35,7 @@ export default {
 	methods: {
 		deleteSale() {
 			this.$store.commit('sale/setDelete', this.sale)
-			this.$bvModal.show('delete-sale')
+			this.$bvModal.show('eliminar-venta-con-motivo')
 		},
 		print() {
 			let confirmed = 0

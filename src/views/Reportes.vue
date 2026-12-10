@@ -7,6 +7,9 @@
 		<!-- Selector unico de moneda (grupo 227): aplica a Estado de Resultados, Flujo de Caja y Posicion Fiscal. Solo se muestra en esas 3 secciones. -->
 		<selector-moneda v-if="muestra_selector_moneda"></selector-moneda>
 
+		<!-- Ventas eliminadas del período: tarjeta + lista con motivo. Sólo se ve en Estado de Resultados y con permiso de ventas. -->
+		<ventas-eliminadas></ventas-eliminadas>
+
 		<estado-resultados></estado-resultados>
 
 		<flujo-caja></flujo-caja>
@@ -70,6 +73,7 @@ export default {
 		SeleccionarFecha: () => import('@/components/reportes/components/seleccionar-fecha/Index'),
 		NavComponent: () => import('@/components/reportes/components/nav-component/Index'),
 		SelectorMoneda: () => import('@/components/reportes/components/SelectorMoneda'),
+		VentasEliminadas: () => import('@/components/reportes/components/ventas-eliminadas/Index'),
 		EstadoResultados: () => import('@/components/reportes/components/estado-resultados/Index'),
 		FlujoCaja: () => import('@/components/reportes/components/flujo-caja/Index'),
 		PosicionFiscal: () => import('@/components/reportes/components/posicion-fiscal/Index'),

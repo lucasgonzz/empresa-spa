@@ -114,9 +114,14 @@ export default {
 							value: value,
 						})
 					} else if (prop.type == 'checkbox' && !prop.value && !prop.belongs_to_many) {
+						/*
+							Mision total-facturas-por-defecto: un checkbox que declare
+							`value_function` nace con lo que devuelva al abrir el formulario (por
+							ejemplo, una preferencia del negocio). Sin ella sigue naciendo en 0.
+						*/
 						properties.push({
 							...prop,
-							value: 0,
+							value: prop.value_function ? this[prop.value_function]() : 0,
 						})
 					} else if (prop.type == 'date' && prop.value_function) {
 						/*

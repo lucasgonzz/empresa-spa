@@ -1,7 +1,7 @@
 <template>
 	<div
 	class="editable-cell"
-	:class="{ 'editable-cell--dudoso': dudoso }">
+	:class="{ 'editable-cell--dudoso': dudoso, 'editable-cell--solo-lectura': solo_lectura }">
 
 		<!--
 			🔴 El campo numérico es type="text" con inputmode="decimal", y NO type="number".
@@ -39,8 +39,8 @@
 		class="editable-cell__texto"
 		:class="{ 'editable-cell__texto--vacio': !texto }"
 		:title="title_del_span"
-		tabindex="0"
-		role="button"
+		:tabindex="solo_lectura ? null : 0"
+		:role="solo_lectura ? null : 'button'"
 		@click="empezar"
 		@keyup.enter="empezar"
 		@keyup.space.prevent="empezar">
@@ -83,6 +83,14 @@ export default {
 		placeholder: {
 			type: String,
 			default: '—',
+		},
+		/*
+		 * True cuando la celda sólo se consulta (escaneo ya confirmado): no abre el input, no se
+		 * anuncia como botón ni entra en el orden del tabulador.
+		 */
+		solo_lectura: {
+			type: Boolean,
+			default: false,
 		},
 	},
 	data() {
@@ -161,6 +169,11 @@ export default {
 		 * planilla.
 		 */
 		empezar() {
+			// Consulta de un escaneo confirmado: no se edita nada.
+			if (this.solo_lectura) {
+				return
+			}
+
 			this.borrador = this.texto
 			this.editando = true
 
@@ -386,6 +399,15 @@ export default {
 
 	&__input
 		font-size: 0.85rem
+
+	// En sólo lectura la celda es texto común: sin cursor de edición ni resalte al pasar el mouse.
+	&--solo-lectura
+		.editable-cell__texto
+			cursor: default
+
+			&:hover
+				border-color: transparent
+				background: transparent
 
 	&--dudoso
 		.editable-cell__texto
