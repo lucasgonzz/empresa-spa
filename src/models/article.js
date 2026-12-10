@@ -421,7 +421,7 @@ export default {
 
 		/* El editor tiene su propio slot. El array de compatibilidades sólo se envía si se edita. */
 		{
-			group_title: 'Compatibilidad de vehículos',
+			group_title: 'Autopartes',
 			if_has_extencion: 'compatibilidad_vehiculos',
 		},
 		{
@@ -432,10 +432,19 @@ export default {
 			not_show_on_table: true,
 			no_usar_en_filtros: true,
 		},
-
-		// Autopartes
+		/* Bloque de equivalencias (códigos de referencia y artículos equivalentes), en su propio slot. */
 		{
-			group_title: 'Autopartes',
+			key: 'article_equivalences_editor',
+			if_has_extencion: 'compatibilidad_vehiculos',
+			full_cols: true,
+			not_show: true,
+			not_show_on_table: true,
+			no_usar_en_filtros: true,
+		},
+
+		// Campos técnicos de autopartes (extensión `autopartes`; no confundir con el grupo «Autopartes»)
+		{
+			group_title: 'Campos técnicos de autopartes',
 			if_has_extencion: 'autopartes',
 			not_show: true,
 		},
