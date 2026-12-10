@@ -8,6 +8,7 @@ import { initial_total_from_afip_tickets } from '@/utils/provider_order_total_fr
 import { es_perfil_de_ticket } from '@/constants/vender_print_shortcut_options'
 /* Formas de envío del pedido: Zipnova o forma propia, y el costo a convenir (misión formas-envio-direcciones-maps). */
 import { es_forma_propia_a_convenir, envio_va_por_zipnova, envio_va_por_andreani, precio_de_forma_propia_del_pedido } from '@/utils/formas_de_envio'
+import { texto_estado_sync_meli, clase_color_sync_meli } from '@/utils/estado_sync_meli'
 export default {
     mixins: [select_payment_methods],
     computed: {
@@ -217,54 +218,26 @@ export default {
         sync_from_meli_articleGetColor(model) {
             return this.syncs_meli_color(model)
         },
+        /**
+         * Color de la fila de una sincronización. La regla vive en src/utils/estado_sync_meli.js.
+         *
+         * @param {Object} model la sincronización.
+         * @returns {String|undefined}
+         */
         syncs_meli_color(model) {
-            if (model.status == 'pendiente' || model.status == 'en_progreso') {
-                return 'sync-meli-warning'
-            }
-
-            if (
-                model.status == 'exitosa'
-                || model.status == 'terminado'
-            ) {
-                return 'sync-meli-success'
-            }
-
-            if (model.status == 'error') {
-                return 'sync-meli-danger'
-            }
+            return clase_color_sync_meli(model)
         },
 
         /**
          * Columna "Estado" de Mercado Libre → Publicaciones (salientes) (prop `status` de
-         * src/models/sync_to_meli_article.js; misión mercado-libre-pruebas, 27/10/2026).
-         *
-         * La tabla mostraba el valor crudo de la base (`en_progreso`, `exitosa`...). Acá se traduce
-         * a lo que le pasa a la publicación. Una sincronización exitosa con un aviso en el detalle
-         * (por ejemplo, el stock se actualizó pero el precio no) se dice "Con aviso" para que no se
-         * lea como que salió todo bien. Las etiquetas son de una o dos palabras para que no se corten
-         * en la celda: el porqué está en "Detalle".
+         * src/models/sync_to_meli_article.js; misión mercado-libre-pruebas, 27/10/2026). La
+         * traducción del estado vive en src/utils/estado_sync_meli.js.
          *
          * @param {Object} model la sincronización.
          * @returns {String}
          */
         sync_meli_estado_texto(model) {
-            if (!model) {
-                return ''
-            }
-            if (model.status == 'pendiente') {
-                return 'En cola'
-            }
-            if (model.status == 'en_progreso') {
-                return 'Enviando'
-            }
-            if (model.status == 'exitosa') {
-                let con_aviso = typeof model.error_message == 'string' && model.error_message.indexOf('Aviso:') === 0
-                return con_aviso ? 'Con aviso' : 'Actualizada'
-            }
-            if (model.status == 'error') {
-                return 'Con error'
-            }
-            return model.status || ''
+            return texto_estado_sync_meli(model)
         },
 
         /**
