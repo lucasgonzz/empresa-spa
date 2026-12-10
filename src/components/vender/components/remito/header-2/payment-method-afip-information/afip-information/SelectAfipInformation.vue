@@ -390,7 +390,7 @@ export default {
 	margin-top: 5px
 	margin-bottom: 0
 	font-size: 0.8125rem
-	color: var(--color-warning, #856404)
+	color: var(--color-warning-text, #b45309)
 
 /* Recuperacion del catalogo de puntos de venta AFIP (mision resiliencia-recursos-iniciales, 25/9/2026) */
 .afip-information-recuperacion

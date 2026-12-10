@@ -17,6 +17,8 @@ export default {
 			text: 'Punto de venta para facturar',
 			key: 'afip_information_id',
 			type: 'select',
+			// Sólo se edita en el formulario: en la lista generaba una columna vacía (id sin nombre).
+			not_show_on_table: true,
 			value: null,
 			// options: [] intencional (mismo patrón que models/address.js): evita el select genérico
 			// por «*_id»; las opciones reales las arma dynamic_options_function con los puntos del negocio.
