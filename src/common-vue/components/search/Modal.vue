@@ -1955,6 +1955,10 @@ export default {
 			this.seleccion_manual = false
 		},
 		seleccionar_resultado() { 
+			// En edicion de columnas el Enter del input no elige ni crea nada (igual que el clic en una fila).
+			if (this.column_editing) {
+				return
+			}
 			if (!this.loading) {
 				if (this.selected_index != -1 && this.results.length) {
 					// this.$emit('setSelected', this.results[this.selected_index])
