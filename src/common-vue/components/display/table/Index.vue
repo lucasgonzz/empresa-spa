@@ -468,6 +468,13 @@ export default {
 		this.unbind_scroll_margenes()
 		// Y del observer del ancho visible: una tabla que se destruye no tiene que seguir midiéndose.
 		this.dejar_de_observar_ancho_visible()
+		// Edición de columnas: la tabla que se destruye sale del registro de tablas editables (si no, el botón de
+		// columnas de la pantalla pasaría a "Listo" sin tabla que editar) y suelta el hover que despliega la fila.
+		this.unbind_hover_expand()
+		if (this.column_editing_registered_key) {
+			unregister_editable_table(this.column_editing_registered_key)
+			this.column_editing_registered_key = null
+		}
 	},
 	data() {
 		return {
@@ -1953,12 +1960,6 @@ export default {
 			// Idempotente: si esto se llamara dos veces, el observer anterior quedaría observando
 			// para siempre porque la referencia se pisa.
 			this.dejar_de_observar_ancho_visible()
-			// Edición de columnas: fuera del registro de tablas editables y sin hover enganchado.
-			this.unbind_hover_expand()
-			if (this.column_editing_registered_key) {
-				unregister_editable_table(this.column_editing_registered_key)
-				this.column_editing_registered_key = null
-			}
 
 			let that = this
 			this.observer_ancho_visible = new ResizeObserver(function() {
