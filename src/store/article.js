@@ -99,8 +99,19 @@ export default __base_store({
 		 * de bajarse).
 		 */
 		default_models: [],
+
+		/**
+		 * La API que sirve el catálogo guarda la descripción por canal (misión descripcion-articulo-por-canal):
+		 * se prende con `description_channels_available: true` en la respuesta del índice de artículos
+		 * (`index/from-status`, el que carga `_getModels`). Sirve para el alta, donde el artículo en blanco no
+		 * trae ninguna clave. Con la API anterior la clave no viene y queda en false (formulario viejo).
+		 */
+		description_channels_available: false,
 	},
 	mutations: {
+		setDescriptionChannelsAvailable(state, value) {
+			state.description_channels_available = !!value
+		},
 		/**
 		 * Elige la sucursal por la que se filtra el Listado, y deja armado el filtro extra que
 		 * `runGlobalSearch` le manda al backend en cada request.
