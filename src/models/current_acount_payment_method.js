@@ -13,6 +13,20 @@ export default {
 			type: 'select',
 			use_store_models: true,
 		},
+		{
+			text: 'Punto de venta para facturar',
+			key: 'afip_information_id',
+			type: 'select',
+			value: null,
+			// options: [] intencional (mismo patrón que models/address.js): evita el select genérico
+			// por «*_id»; las opciones reales las arma dynamic_options_function con los puntos del negocio.
+			options: [],
+			dynamic_options_function: 'get_payment_method_afip_information_options',
+			v_if_function: 'punto_fiscal_por_medio_de_pago_v_if_function',
+			descriptions: [
+				'Al elegir este medio de pago en Vender, la venta se factura con este punto de venta. Si la venta se reparte entre medios con puntos distintos, Vender no elige ninguno y te avisa.',
+			],
+		},
 	],
 	abm_descripcion: {
 		para_que_sirve: 'Define los métodos de pago con los que cobrás las ventas y los pagos de cuenta corriente: efectivo, transferencia, cheque, tarjeta, etc.',
