@@ -82,6 +82,9 @@ export default {
 
 			if (sugerido.afip_information_id != null) {
 				this.$store.commit('afip_ticket/set_afip_information_id', sugerido.afip_information_id)
+			} else if (sugerido.limpiar_punto_anterior) {
+				// Opción prendida sin punto que sugerir: no heredar el punto de la venta anterior.
+				this.$store.commit('afip_ticket/set_afip_information_id', 0)
 			}
 
 			this.$store.commit('afip_ticket/set_punto_de_venta_por_sucursal', sugerido.por_sucursal)
