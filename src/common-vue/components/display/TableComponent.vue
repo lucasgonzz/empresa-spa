@@ -409,7 +409,6 @@ mixins: [column_editing_table],
 			type: Array,
 			default: null,
 		},
-		// Opt-in: al dejar el mouse sobre una fila con celdas cortadas, la fila se despliega.
 		// La fila con celdas cortadas se despliega al pasar el mouse; `false` lo apaga en una tabla puntual.
 		expand_truncated_rows_on_hover: {
 			type: Boolean,
