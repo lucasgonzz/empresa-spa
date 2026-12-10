@@ -207,6 +207,22 @@
 							</b-button>
 						</div>
 
+						<!--
+							Un escaneo ya confirmado se puede volver a ver con el mismo comprobante
+							de la revisión, sólo para consultar. Los descartados no: no cargaron nada.
+						-->
+						<div
+						v-if="escaneo.estado_visible == 'confirmado'"
+						class="scan-history__acciones">
+							<b-button
+							size="sm"
+							variant="outline-primary"
+							:data-testid="'scan-history-ver-' + escaneo.uuid"
+							@click="ver_factura(escaneo)">
+								Ver factura
+							</b-button>
+						</div>
+
 					</div>
 				</div>
 
@@ -400,6 +416,18 @@ export default {
 		 */
 		revisar(escaneo) {
 			this.$bvModal.hide('scan-invoice-history')
+			this.$store.dispatch('provider_order_scan/abrir_revision', escaneo.uuid)
+			this.$bvModal.show('scan-invoice-review')
+		},
+		/*
+		 * Abre la factura de un escaneo ya confirmado en el modal de revisión, que al ver un
+		 * escaneo gestionado se muestra en sólo lectura. El historial NO se cierra: el modal de
+		 * la factura se apila encima y al cerrarlo se vuelve acá. Sólo pide el detalle: no marca
+		 * visto, ni gestionado, ni descarta nada.
+		 *
+		 * @param {Object} escaneo  Escaneo del historial (usa `uuid`).
+		 */
+		ver_factura(escaneo) {
 			this.$store.dispatch('provider_order_scan/abrir_revision', escaneo.uuid)
 			this.$bvModal.show('scan-invoice-review')
 		},

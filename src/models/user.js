@@ -821,6 +821,25 @@ export default {
 
 
 		{
+			group_title: 'Modulo de COMPRAS',
+		},
+		// Con qué valor arranca «Total de las facturas» en una compra nueva (total-facturas-por-defecto).
+		{
+			text: 'Compras nuevas con «Total de las facturas» activado',
+			key: 'provider_order_total_from_afip_tickets_default',
+			type: 'checkbox',
+			value: 0,
+			// Sólo la ve el dueño: es preferencia del negocio y vale también para los empleados.
+			v_if_function: 'is_owner_v_if_function',
+			descriptions: [
+				'Si la activás, cada compra nueva arranca con «Total de las facturas» tildado: el total de la compra y lo que le debés al proveedor salen de las facturas que cargues, y no de la suma de los artículos.',
+				'Mientras no cargues la factura, la compra queda en $0 y no le suma deuda al proveedor.',
+				'Lo podés cambiar en cada compra, y las compras que ya cargaste no cambian.',
+			],
+		},
+
+
+		{
 			group_title: 'Aviso de precios en compras',
 			if_has_extencion: 'aviso_precio_compras',
 		},
@@ -838,6 +857,29 @@ export default {
 			descriptions: [
 				'Al cargar una compra, cada artículo muestra cuánto cambió su costo. Si el cambio (para arriba o para abajo) supera este porcentaje, el renglón se resalta y aparece en el resumen.',
 				'Por defecto es 10.',
+			],
+		},
+
+
+		/*
+		 * Misión autopartes-versiones-y-equivalencias: un artículo sin vehículos propios toma los de sus
+		 * equivalentes. Por defecto está encendida (users.equivalences_share_vehicles default 1). Sólo la
+		 * guarda el dueño (UserController@update ignora a los empleados). Sin la extensión no se muestra.
+		 */
+		{
+			group_title: 'Autopartes',
+			if_has_extencion: 'compatibilidad_vehiculos',
+		},
+		{
+			text: 'Las equivalencias comparten los vehículos compatibles',
+			key: 'equivalences_share_vehicles',
+			type: 'checkbox',
+			value: 1,
+			if_has_extencion: 'compatibilidad_vehiculos',
+			v_if_function: 'is_owner_v_if_function',
+			descriptions: [
+				'Si se activa, un artículo que no tiene vehículos cargados toma los de sus equivalentes (los que comparten un código de referencia).',
+				'Un artículo con vehículos propios usa sólo los suyos.',
 			],
 		},
 

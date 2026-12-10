@@ -313,6 +313,7 @@ import production_batch_movement_type from '@/store/production_batch_movement_ty
 import c_a_payment_method_type from '@/store/c_a_payment_method_type'
 
 import sale_status from '@/store/sale_status'
+import sale_deletion_reason from '@/store/sale_deletion_reason'
 import sale_sender_info from '@/store/sale_sender_info'
 import inputs_size from '@/store/inputs_size'
 import actividad_cliente from '@/store/actividad_cliente'
@@ -623,6 +624,7 @@ export default new Vuex.Store({
         c_a_payment_method_type,
 
         sale_status,
+        sale_deletion_reason,
         sale_sender_info,
         inputs_size,
         actividad_cliente,
