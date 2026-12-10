@@ -487,13 +487,48 @@ export default {
 
 			let self = this
 
+			// El "Listo" del modal: mismo guardado de siempre (limpia filtros y recarga) y despues cierra el modal.
+
+			return this.save_rows(this.config_rows, { clear_filters: true })
+
+			.then(function () {
+
+				self.$bvModal.hide(self.modal_id)
+
+			})
+
+		},
+
+
+		/**
+
+		 * Guarda unas filas de columnas (las del modal o las de la edicion sobre la tabla): las aplica al store
+
+		 * del modulo y las persiste en la API. El porque de limpiar filtros y recargar esta explicado en `save()`.
+
+		 *
+
+		 * @param {Array} rows Filas de la interfaz (propias y bloques de relacion).
+
+		 * @param {Object} [options] `clear_filters` (default true): limpiar los filtros y volver a pedir lo que se veia.
+
+		 *        La edicion sobre la tabla lo manda en true SOLO si se saco alguna columna (si no, los filtros del
+
+		 *        usuario siguen valiendo).
+
+		 * @return {Promise<void>}
+
+		 */
+
+		save_rows(rows, options) {
+
+			let clear_filters = !options || options.clear_filters !== false
+
 			// Filas planas: un bloque de relacion no se guarda como fila, se guarda por sus hijas,
 
 			// todas con el order del bloque (ver flatten_column_preference_rows_for_save).
 
-			const rows_to_save = flatten_column_preference_rows_for_save(this.config_rows)
-
-
+			const rows_to_save = flatten_column_preference_rows_for_save(rows)
 
 			// Hay que mirar el estado ANTES de limpiarlo: si el modulo no estaba filtrado, la
 
@@ -505,25 +540,28 @@ export default {
 
 			let payload_de_busqueda = modulo ? modulo.global_search_payload : null
 
+			if (clear_filters) {
 
+				clear_module_filters_after_column_change(this.$store, this.model_name)
 
-			clear_module_filters_after_column_change(this.$store, this.model_name)
+			}
 
 			apply_column_preference_rows_to_module_store(this.$store, this.model_name, rows_to_save, this.ambito)
 
-			this.recargar_listado_despues_de_limpiar(estaba_filtrado, payload_de_busqueda)
+			if (clear_filters) {
 
+				this.recargar_listado_despues_de_limpiar(estaba_filtrado, payload_de_busqueda)
 
+			}
+
+			// Lo que muestra el modal queda al dia con lo guardado (copia: las filas pueden venir de una sesion de edicion).
+
+			this.config_rows = JSON.parse(JSON.stringify(rows))
 
 			return this.save_preference_in_api(rows_to_save)
 
-			.then(function () {
-
-				self.$bvModal.hide(self.modal_id)
-
-			})
-
 		},
+
 
 		/**
 
