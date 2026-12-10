@@ -496,6 +496,8 @@ export default {
 			scroll_move_handler: null,
 			// Handler de mouseleave enganchado a scroll_bound_el (para poder removerlo).
 			scroll_leave_handler: null,
+			// Frena el bucle de auto-scroll por hover (cancela el cuadro pendiente) al desenganchar.
+			scroll_stop_handler: null,
 			// Cantidad de filas placeholder del skeleton. Arranca en 12 como fallback del primer frame
 			// (antes de poder medir el DOM); update_skeleton_rows_count() la recalcula contra el alto real.
 			skeleton_rows_count: 12,
@@ -1860,6 +1862,8 @@ export default {
 		    let scrollDirection = null;
 		    let scrollSpeed = 0;
 		    let isScrolling = false;
+		    // Id del cuadro de animación pendiente (null si no hay), para poder cancelarlo al desenganchar.
+		    let frame_id = null;
 
 		    const startScroll = () => {
 		        if (isScrolling) return; // Evita duplicar la animación
@@ -1871,7 +1875,7 @@ export default {
 		                return; // Detiene si no hay dirección o velocidad
 		            }
 		            contTable.scrollLeft += scrollDirection === 'right' ? scrollSpeed : -scrollSpeed;
-		            requestAnimationFrame(scroll);
+		            frame_id = requestAnimationFrame(scroll);
 		        };
 		        scroll();
 		    };
@@ -1879,6 +1883,17 @@ export default {
 		    const stopScroll = () => {
 		        scrollDirection = null;
 		        scrollSpeed = 0;
+		    };
+
+		    // Frena el bucle de verdad (dirección, velocidad y cuadro pendiente): si sólo se sacaran los listeners,
+		    // un bucle ya iniciado seguiría scrolleando solo al empezar un gesto de edición de columnas.
+		    const destroyScroll = () => {
+		        stopScroll();
+		        if (frame_id !== null) {
+		            cancelAnimationFrame(frame_id);
+		            frame_id = null;
+		        }
+		        isScrolling = false;
 		    };
 
 		    const handleMouseMove = (e) => {
@@ -1927,6 +1942,7 @@ export default {
 		    this.scroll_bound_el = contTable;
 		    this.scroll_move_handler = handleMouseMove;
 		    this.scroll_leave_handler = stopScroll;
+		    this.scroll_stop_handler = destroyScroll;
 		},
 		/**
 		 * Empieza a observar el ancho visible de .cont-table.
@@ -2004,6 +2020,11 @@ export default {
 					this.scroll_bound_el.removeEventListener('mouseleave', this.scroll_leave_handler);
 				}
 			}
+			// Si el bucle de auto-scroll estaba corriendo, se frena (no queda ningún cuadro vivo).
+			if (this.scroll_stop_handler) {
+				this.scroll_stop_handler();
+			}
+			this.scroll_stop_handler = null;
 			this.scroll_bound_el = null;
 			this.scroll_move_handler = null;
 			this.scroll_leave_handler = null;
