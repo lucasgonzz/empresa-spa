@@ -224,6 +224,11 @@ test.describe.serial('Venta de mostrador: cobro con descuento, caja, y su revers
 		).toBeVisible()
 		await expect(compensar, 'el checkbox de compensar caja viene tildado por defecto').toBeChecked()
 
+		// El modal de eliminar pide el motivo: se elige "Otro motivo" y se escribe uno, para no depender
+		// de los motivos sembrados en el negocio de prueba.
+		await page.locator('[data-testid="motivo-eliminacion-otro"]').click()
+		await page.locator('[data-testid="motivo-eliminacion-texto"]').fill('Prueba e2e')
+
 		const [respuesta] = await Promise.all([
 			page.waitForResponse(res => /\/api\/sale\/\d+/.test(res.url()) && res.request().method() === 'DELETE'),
 			page.locator('[data-testid="btn-confirmar-delete-sale"]').click(),

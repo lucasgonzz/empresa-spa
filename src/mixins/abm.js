@@ -88,6 +88,7 @@ export default {
 						'sale_type',
 						'sale_sender_info',
 						'client_reputation',
+						'sale_deletion_reason',
 						// Al final a proposito: el primero de la lista es la solapa que abre por defecto.
 						'vender_layout',
 					],
