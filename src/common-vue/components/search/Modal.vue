@@ -54,13 +54,25 @@ body-class="search-modal-body"
 
 			<slot name="search_input_right"></slot>
 
+			<!--
+				Botón de columnas: con resultados en pantalla edita las columnas directamente sobre la tabla
+				(y pasa a ser "Listo", que guarda); sin resultados, o en teléfono, abre la ventana de siempre.
+			-->
 			<button
 			type="button"
 			class="search-modal-columnas-btn"
-			title="Elegir que propiedades se ven en los resultados"
-			@click="openColumnsConfig">
-				<i class="icon-eye"></i>
-				<i class="icon-list"></i>
+			:class="{ 'search-modal-columnas-btn--editando': column_editing }"
+			:title="column_editing ? 'Guardar las columnas y salir de la edicion' : 'Elegir que propiedades se ven en los resultados'"
+			data-testid="search-modal-columnas-btn"
+			@click="toggle_columns_editing">
+				<template v-if="column_editing">
+					<i class="bi bi-check-lg"></i>
+					<span>Listo</span>
+				</template>
+				<template v-else>
+					<i class="icon-eye"></i>
+					<i class="icon-list"></i>
+				</template>
 			</button>
 
 			<btn-create-model
@@ -123,6 +135,10 @@ body-class="search-modal-body"
 				:set_model_on_row_selected="false"
 				:no_hacer_seleccion="no_hacer_seleccion"
 				:is_from_search_modal="true"
+				:column_editing="column_editing"
+				:column_editing_rows="search_config_rows"
+				:expand_truncated_rows_on_hover="true"
+				@column-editing-rows-change="on_column_editing_rows_change"
 				@onRowSelected="onRowSelected"></table-component>	
 			</div>
 			<div
@@ -203,6 +219,7 @@ import {
 	default_column_width_for_property,
 	fallback_column_width_px,
 } from '@/common-vue/config/column_preference_defaults'
+import { choose_button_action, rows_changed } from '@/common-vue/helpers/column_editing'
 export default {
 	components: {
 		ColumnsPreferencesConfigModal,
@@ -381,6 +398,11 @@ export default {
 			search_config_rows: [],
 			search_preference_columns: [],
 
+			// Edicion de columnas directamente sobre la tabla de resultados (ver toggle_columns_editing).
+			column_editing: false,
+			// Copia de las filas al entrar en edicion: sirve para saber si hay algo que guardar al salir.
+			column_editing_initial_rows: [],
+
 			// Ultimo payload recibido del evento 'buscar' del buscador general embebido (props/
 			// relaciones tildadas, conector, extra_filters). Se reusa tal cual en las busquedas que
 			// dispara la paginacion (tarea 5, prompt 08 del grupo 179), para que la pagina 2 tenga
@@ -457,6 +479,10 @@ export default {
 		},
 		properties() {
 			const base_properties = this.getBaseSearchProperties()
+			// Editando las columnas sobre la tabla, se ve lo que se va armando (vista previa en vivo).
+			if (this.column_editing) {
+				return this.searchRowsToProperties(this.search_config_rows, base_properties)
+			}
 			return this.applySearchPreferenceToProperties(base_properties)
 		},
 		modal_id() {
@@ -812,6 +838,8 @@ export default {
 			}
 		},
 		onModalHidden() {
+			// Cerrar el modal editando las columnas guarda, igual que tocar "Listo".
+			this.finish_columns_editing()
 			this.modal_visible = false
 			this.$emit('setNotShowModel', false)
 			this.$emit('search-hidden')
@@ -1042,13 +1070,6 @@ export default {
 			return normalized
 		},
 		applySearchPreferenceToProperties(base_properties) {
-			const by_key = {}
-			base_properties.forEach(prop => {
-				if (prop && prop.key) {
-					by_key[prop.key] = prop
-				}
-			})
-
 			const defaults = base_properties
 				.filter(prop => prop && prop.key)
 				.map((prop, index) => ({
@@ -1061,6 +1082,23 @@ export default {
 				}))
 
 			const rows = this.normalizeSearchPreferenceRows(this.search_preference_columns, defaults)
+			return this.searchRowsToProperties(rows, base_properties)
+		},
+		/**
+		 * Convierte filas de preferencia (visibles, ordenadas, con ancho y salto de linea) en las
+		 * propiedades que dibuja la tabla de resultados.
+		 *
+		 * @param {Array} rows Filas normalizadas ({key, visible, order, width, wrap_content}).
+		 * @param {Array} base_properties Propiedades base de la busqueda.
+		 * @returns {Array} Propiedades de la tabla, en el orden de las filas.
+		 */
+		searchRowsToProperties(rows, base_properties) {
+			const by_key = {}
+			base_properties.forEach(prop => {
+				if (prop && prop.key) {
+					by_key[prop.key] = prop
+				}
+			})
 			return rows
 				.filter(row => row.visible)
 				.sort((a, b) => Number(a.order) - Number(b.order))
@@ -1128,9 +1166,17 @@ export default {
 			})
 			return keys
 		},
-		async saveSearchColumnsPreference() {
+		/**
+		 * Guarda las filas de columnas de la busqueda: mismo PUT de siempre, y sólo las claves que este
+		 * consumidor tiene derecho a guardar (ver savableSearchPreferenceKeys).
+		 *
+		 * @param {Array} rows Filas de la configuracion ({key, visible, order, width, wrap_content, ...}).
+		 * @returns {Promise<boolean>} true si se guardo; false si fallo (ya avisó con un toast).
+		 */
+		save_search_rows(rows) {
+			let self = this
 			const savable_keys = this.savableSearchPreferenceKeys()
-			const rows_to_save = this.search_config_rows
+			const rows_to_save = rows
 				.filter(row => row.key)
 				.filter(row => row.visible || savable_keys[row.key])
 				.map((row, index) => ({
@@ -1140,17 +1186,88 @@ export default {
 					width: row.width ? Number(row.width) : null,
 					wrap_content: !!row.wrap_content,
 				}))
-			try {
-				await this.$api.put('table-column-preference/' + this.model_name + '/' + this.search_preference_type, {
-					columns: rows_to_save,
-				})
-				this.search_preference_columns = rows_to_save
-				this.$toast.success('Configuracion de busqueda guardada')
-				this.$bvModal.hide(this.modal_id + '-columns-config')
-				this.$store.dispatch('table_column_preference/getModels')
-			} catch (error) {
-				this.$toast.error('No se pudo guardar la configuracion de busqueda')
+			this.$store.commit('auth/setMessage', 'Guardando')
+			this.$store.commit('auth/setLoading', true)
+			return this.$api.put('table-column-preference/' + this.model_name + '/' + this.search_preference_type, {
+				columns: rows_to_save,
+			})
+			.then(function () {
+				self.search_preference_columns = rows_to_save
+				self.$store.commit('auth/setLoading', false)
+				self.$store.commit('auth/setMessage', '')
+				self.$toast.success('Configuracion de busqueda guardada')
+				self.$store.dispatch('table_column_preference/getModels')
+				return true
+			})
+			.catch(function () {
+				self.$store.commit('auth/setLoading', false)
+				self.$store.commit('auth/setMessage', '')
+				self.$toast.error('No se pudo guardar la configuracion de busqueda')
+				return false
+			})
+		},
+		/**
+		 * "Listo" del modal anidado de columnas: guarda y, si salió bien, lo cierra.
+		 *
+		 * @returns {Promise<void>}
+		 */
+		saveSearchColumnsPreference() {
+			let self = this
+			return this.save_search_rows(this.search_config_rows)
+			.then(function (saved) {
+				if (saved) {
+					self.$bvModal.hide(self.modal_id + '-columns-config')
+				}
+			})
+		},
+		/**
+		 * Boton de columnas: con resultados en pantalla (y fuera de un telefono) edita las columnas
+		 * directamente sobre la tabla; editando, guarda y sale; si no, abre el modal anidado de siempre.
+		 *
+		 * @returns {void}
+		 */
+		toggle_columns_editing() {
+			const action = choose_button_action({
+				editing: this.column_editing,
+				table_available: !this.loading && this.results.length > 0,
+				is_mobile: !!this.is_mobile,
+			})
+			if (action === 'finish') {
+				this.finish_columns_editing()
+			} else if (action === 'start') {
+				this.buildSearchConfigRows()
+				this.column_editing_initial_rows = JSON.parse(JSON.stringify(this.search_config_rows))
+				this.column_editing = true
+			} else {
+				this.openColumnsConfig()
 			}
+		},
+		/**
+		 * Sale de la edicion de columnas: si algo cambio lo guarda; si no, no hay PUT.
+		 *
+		 * @returns {Promise<void>|void}
+		 */
+		finish_columns_editing() {
+			if (!this.column_editing) {
+				return
+			}
+			const rows = this.search_config_rows
+			const initial_rows = this.column_editing_initial_rows
+			this.column_editing = false
+			this.column_editing_initial_rows = []
+			if (!rows_changed(initial_rows, rows)) {
+				return
+			}
+			return this.save_search_rows(rows)
+		},
+		/**
+		 * La tabla avisa filas nuevas durante la edicion (soltar, alternar salto, soltar el borde).
+		 *
+		 * @param {Array} rows Filas nuevas.
+		 * @returns {void}
+		 */
+		on_column_editing_rows_change(rows) {
+			this.search_config_rows = rows
 		},
 		/**
 		 * El usuario eligio otra pagina en el paginador.
@@ -1838,6 +1955,10 @@ export default {
 			this.seleccion_manual = false
 		},
 		seleccionar_resultado() { 
+			// En edicion de columnas el Enter del input no elige ni crea nada (igual que el clic en una fila).
+			if (this.column_editing) {
+				return
+			}
 			if (!this.loading) {
 				if (this.selected_index != -1 && this.results.length) {
 					// this.$emit('setSelected', this.results[this.selected_index])
@@ -1955,6 +2076,10 @@ export default {
 			modal.scrollTop -= 200
 		},
 		onRowSelected(model) {
+			// En edicion de columnas la tabla no elige resultados (arrastrar no puede cerrar el modal).
+			if (this.column_editing) {
+				return
+			}
 			console.log('onRowSelected para SEARCH MODAL')
 			this.emitSetSelected(model)
 			// this.$emit('setNotShowModel', true)
@@ -2114,6 +2239,16 @@ export default {
 
 			i
 				font-size: 0.95rem
+
+			// Editando las columnas: el boton pasa a ser el "Listo" de acento.
+			&.search-modal-columnas-btn--editando
+				background: var(--color-primary, #007bff)
+				border-color: var(--color-primary, #007bff)
+				color: #fff
+				font-weight: 600
+				&:hover
+					background: var(--color-primary, #007bff)
+					color: #fff
 	// Encabezado de la lista de resultados, entre el input y la tabla.
 	//
 	// Reemplaza al viejo .results-title (1.2em en negrita con el contador entre parentesis), que era

@@ -1,3 +1,5 @@
+import { is_options_column_key, RIGHT_OPTIONS_KEY, RIGHT_OPTIONS_LABEL } from '@/common-vue/helpers/column_editing'
+
 // El slot es una columna de presentación, no un campo del modelo ni de sus búsquedas.
 // Este registro sigue a los consumidores de #table_left_options, incluidos los ABM anidados.
 const models_with_left_options = [
@@ -24,13 +26,27 @@ export function left_options_property(model_name) {
 }
 
 /**
+ * Definición de la columna de acciones de la derecha (slot #table_right_options).
+ * No depende del modelo: la tabla la usa siempre y sólo se ofrece en el editor si trae contenido.
+ * @returns {Object} Propiedad de presentación.
+ */
+export function right_options_property() {
+	return {
+		key: RIGHT_OPTIONS_KEY,
+		text: RIGHT_OPTIONS_LABEL,
+		no_usar_en_filtros: true,
+		locked_visible: true,
+	}
+}
+
+/**
  * Limita el contenido al ancho elegido sólo si las acciones pueden pasar de renglón.
  * @param {Object} prop Columna de presentación.
  * @param {number} horizontal_padding_px Padding horizontal total del td del renderizador.
  * @returns {Object|null} Estilo del contenedor interno de las acciones.
  */
 export function left_options_content_style(prop, horizontal_padding_px = 30) {
-	if (!prop || prop.key !== 'table_left_options' || !Number(prop.table_width)) {
+	if (!prop || !is_options_column_key(prop.key) || !Number(prop.table_width)) {
 		return null
 	}
 	let width = left_options_width(prop.table_width, prop.table_wrap_content, horizontal_padding_px) + 'px'

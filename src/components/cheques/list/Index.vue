@@ -11,6 +11,7 @@
 	    :models="cheques_to_show"
 	    :properties="properties_to_show"
 	    model_name="cheque"
+	    :column_editing_enabled="true"
 	    :show_actualizado="false"
 	    :show_btn_edit="false">
 	    	
@@ -180,6 +181,10 @@ export default {
 				let base = basePorKey[pref.key]
 				if (typeof base != 'undefined') {
 					resultado.push(Object.assign({}, base, pref))
+				} else if (pref.key === 'table_left_options' || pref.key === 'table_right_options') {
+					// Las columnas de acciones no están en las props base: se dejan pasar para que
+					// la posición, el ancho y el salto de línea que eligió el usuario se respeten.
+					resultado.push(Object.assign({}, pref))
 				}
 			})
 
