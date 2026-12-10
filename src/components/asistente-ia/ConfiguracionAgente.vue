@@ -317,6 +317,27 @@
 							</div>
 						</div>
 
+						<!--
+							El permiso «Puede importar Excel» de la clave (misión mcp-listas-excel): deja que la automatización
+							conectada actualice artículos subiendo un Excel. Va apagado en una clave nueva. Sólo aparece si el API
+							lo informa (un API viejo no manda `puede_importar_excel`: no hay nada que prender).
+						-->
+						<div
+						v-if="mcp_permiso_disponible"
+						class="config-agente__conexion__campo">
+							<b-form-checkbox
+							v-model="mcp_permiso_importar"
+							switch
+							:disabled="mcp_guardando_permiso"
+							data-testid="config-agente-mcp-permiso-importar"
+							@change="cambiar_permiso_importar">
+								Puede importar Excel
+							</b-form-checkbox>
+							<p class="config-agente__conexion__ayuda">
+								Permite que la automatización conectada actualice artículos subiendo un Excel. Una importación a la vez.
+							</p>
+						</div>
+
 						<div
 						v-if="!mcp_confirmando_revocacion"
 						class="config-agente__conexion__acciones">
@@ -432,6 +453,10 @@ export default {
 			mcp_error_de_carga: false,
 			mcp_generando: false,
 			mcp_revocando: false,
+			// Permiso «Puede importar Excel» (misión mcp-listas-excel): el valor del switch y si se está guardando.
+			// Se copia de la ficha del store (ver el watcher de `mcp_conexion`) y vuelve atrás si guardar falla.
+			mcp_permiso_importar: false,
+			mcp_guardando_permiso: false,
 			// El segundo clic de "Revocar" (ver el comentario de la sección en el template: acá
 			// no va msgBoxConfirm).
 			mcp_confirmando_revocacion: false,
@@ -502,6 +527,14 @@ export default {
 		mcp_url() {
 			return this.mcp_conexion && this.mcp_conexion.url ? this.mcp_conexion.url : null
 		},
+		/**
+		 * true si el API informó el permiso «Puede importar Excel» en la ficha (un API viejo no lo manda).
+		 *
+		 * @returns {Boolean}
+		 */
+		mcp_permiso_disponible() {
+			return !!this.mcp_conexion && typeof this.mcp_conexion.puede_importar_excel == 'boolean'
+		},
 		mcp_desde() {
 			return this.mcp_conexion ? this.fecha_corta(this.mcp_conexion.creada_at) : ''
 		},
@@ -537,6 +570,18 @@ export default {
 				}
 			})
 			return lista
+		},
+	},
+	watch: {
+		/**
+		 * La ficha de la conexión cambió (se abrió el modal, se generó una clave nueva, se revocó, se guardó el
+		 * permiso): el switch de «Puede importar Excel» muestra lo que dice el API.
+		 */
+		mcp_conexion: {
+			immediate: true,
+			handler(ficha) {
+				this.mcp_permiso_importar = !!ficha && ficha.puede_importar_excel === true
+			},
 		},
 	},
 	methods: {
@@ -638,6 +683,29 @@ export default {
 					self.mcp_generando = false
 					console.log(err)
 					self.$toast.error(self.mensaje_del_api(err, 'No pudimos generar la clave. Probá de nuevo.'))
+				})
+		},
+		/**
+		 * Guarda el permiso «Puede importar Excel» de la clave. El switch ya cambió de lado (v-model): si el API
+		 * no lo guarda, vuelve a su valor anterior y avisa. Mientras guarda queda deshabilitado.
+		 *
+		 * @param {Boolean} puede El valor nuevo del switch.
+		 */
+		cambiar_permiso_importar(puede) {
+			let self = this
+			if (this.mcp_guardando_permiso) {
+				return
+			}
+			this.mcp_guardando_permiso = true
+			this.$store.dispatch('ai_chat/cambiarPermisoImportarExcelMcp', puede)
+				.then(function () {
+					self.mcp_guardando_permiso = false
+				})
+				.catch(function (err) {
+					self.mcp_guardando_permiso = false
+					self.mcp_permiso_importar = !puede
+					console.log(err)
+					self.$toast.error('No se pudo guardar el permiso')
 				})
 		},
 		pedir_revocar() {
