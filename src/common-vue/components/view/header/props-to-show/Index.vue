@@ -231,13 +231,13 @@ export default {
 		},
 		/**
 		 * Vuelve a correr el arranque normal de preferencias del módulo: si quedó sin columnas y el caché de preferencias
-		 * (y las dependencias del módulo) ya están listos, aplica la guardada. Si el módulo ya tiene columnas no hace nada.
+		 * (y las dependencias del módulo) ya están listos, aplica la guardada; sin preferencia guardada no aplica defaults. Si el módulo ya tiene columnas no hace nada.
 		 *
 		 * @returns {void}
 		 */
 		reapply_saved_preferences() {
 			let preference_type = this.preference_scope ? 'table_' + this.preference_scope : 'table'
-			bootstrap_module_column_preferences_if_needed(this.$store, this.model_name, preference_type)
+			bootstrap_module_column_preferences_if_needed(this.$store, this.model_name, preference_type, { only_when_saved: true })
 		},
 	},
 }

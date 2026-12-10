@@ -1656,14 +1656,14 @@ export default {
 		},
 		/**
 		 * Vuelve a correr el arranque normal de preferencias del módulo (el mismo de download-resources y del modal):
-		 * si el módulo quedó sin columnas y el caché de preferencias y las dependencias ya están listos, aplica la
-		 * preferencia guardada, que pudo llegar mientras se editaba. Si el módulo ya tiene columnas no hace nada.
+		 * si el módulo quedó sin columnas y el caché de preferencias y las dependencias ya están listos Y hay una
+		 * preferencia guardada, la aplica (pudo llegar mientras se editaba). Sin preferencia guardada no aplica nada. Si el módulo ya tiene columnas no hace nada.
 		 *
 		 * @returns {void}
 		 */
 		reapply_saved_column_preferences() {
 			let preference_type = this.preference_scope ? 'table_' + this.preference_scope : 'table'
-			bootstrap_module_column_preferences_if_needed(this.$store, this.model_name, preference_type)
+			bootstrap_module_column_preferences_if_needed(this.$store, this.model_name, preference_type, { only_when_saved: true })
 		},
 		/**
 		 * Si la tabla usa la columna de acciones de la derecha (trae botones o texto en las primeras filas), la suma

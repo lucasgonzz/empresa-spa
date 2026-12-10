@@ -1109,9 +1109,12 @@ export function clear_module_filters_after_column_change(store_context, model_na
  * @param {Object} store
  * @param {string} model_name
  * @param {string} preference_type
+ * @param {{only_when_saved: (boolean|undefined)}} [options] Con only_when_saved sólo aplica si el caché trae una preferencia
+ *        guardada para el módulo y el tipo; sin ella no aplica los defaults (lo usa la salida de la edición sobre la
+ *        tabla, que no debe cambiar lo que la tabla mostraba antes de entrar).
  * @returns {boolean} true si aplicó columnas.
  */
-export function bootstrap_module_column_preferences_if_needed(store_context, model_name, preference_type) {
+export function bootstrap_module_column_preferences_if_needed(store_context, model_name, preference_type, options) {
 	// 'table_<ambito>' aplica sobre props_to_show_por_ambito[ambito] y no sobre props_to_show:
 	// la tabla principal del modulo y la vista con ambito conviven en el mismo store (el primer
 	// caso es Ventas y Ventas > Por Entregar, las dos sobre `sale`).
@@ -1142,6 +1145,14 @@ export function bootstrap_module_column_preferences_if_needed(store_context, mod
 	// prompt 461).
 	if (model_name == 'article' && !article_dynamic_dependencies_ready()) {
 		return false
+	}
+
+	// Salida de la edición: sin preferencia guardada no se inventa nada, la tabla queda como estaba (fallback).
+	if (options && options.only_when_saved) {
+		let saved_rows = table_column_preference_columns_from_store(store_context, model_name, preference_type)
+		if (!saved_rows || !saved_rows.length) {
+			return false
+		}
 	}
 
 	let rows = resolve_column_preference_rows(store_context, model_name, preference_type)
