@@ -341,6 +341,9 @@ export function start_column_move(options) {
 /**
  * Empieza el gesto de cambiar el ancho de una columna tirando de su borde derecho.
  *
+ * El gesto cuenta desde DRAG_START_THRESHOLD_PX de movimiento horizontal: un clic suelto en la manija no cambia
+ * el ancho, no genera guardado y no auto-scrollea aunque el borde esté en el margen de la tabla.
+ *
  * Durante el gesto el ancho se escribe directo en el DOM de esa columna (th + td) sólo cuando cruza un
  * escalón de 10 px: con 50 filas, re-renderizar todas por cada escalón trabaría. Al soltar se llama
  * `on_commit` UNA vez con el ancho final y la vista se actualiza por las filas. Escape restaura el ancho.
@@ -364,6 +367,9 @@ export function start_column_resize(options) {
 	let current_width = options.start_width
 	let finished = false
 	let frame_id = null
+	// Pasa a true al superar el umbral de movimiento: hasta entonces un clic en la manija no cambia el ancho
+	// (el ancho medido de las acciones puede no ser múltiplo de 10) ni arranca el auto-scroll.
+	let moved = false
 	// Estilos inline originales de cada celda de la columna (para restaurarlos si se cancela).
 	let saved_styles = []
 	let cells = container ? Array.prototype.slice.call(container.querySelectorAll(cells_selector(options.key))) : []
@@ -397,11 +403,13 @@ export function start_column_resize(options) {
 	 * @returns {void}
 	 */
 	function update() {
-		let scroll_dx = container ? container.scrollLeft - start_scroll : 0
-		let width = width_while_dragging(options.start_width, pointer_x - start_x, scroll_dx)
-		if (width !== current_width) {
-			current_width = width
-			apply_width(width)
+		if (moved) {
+			let scroll_dx = container ? container.scrollLeft - start_scroll : 0
+			let width = width_while_dragging(options.start_width, pointer_x - start_x, scroll_dx)
+			if (width !== current_width) {
+				current_width = width
+				apply_width(width)
+			}
 		}
 		// El globito acompaña al borde derecho de la columna.
 		let header_cell = cells.length ? cells[0] : null
@@ -440,6 +448,14 @@ export function start_column_resize(options) {
 	function on_move(event) {
 		pointer_x = event.clientX
 		pointer_y = event.clientY
+		if (!moved) {
+			if (Math.abs(pointer_x - start_x) < DRAG_START_THRESHOLD_PX) {
+				return
+			}
+			// Movimiento real: desde acá cuenta el ancho y arranca el auto-scroll del borde.
+			moved = true
+			frame_id = window.requestAnimationFrame(scroll_loop)
+		}
 		if (event.cancelable) {
 			event.preventDefault()
 		}
@@ -489,7 +505,7 @@ export function start_column_resize(options) {
 	 * @returns {void}
 	 */
 	function on_up() {
-		let changed = current_width !== options.start_width
+		let changed = moved && current_width !== options.start_width
 		finish()
 		if (changed) {
 			options.on_commit(current_width)
@@ -527,7 +543,6 @@ export function start_column_resize(options) {
 	window.addEventListener('pointercancel', on_abort, true)
 	window.addEventListener('keydown', on_key, true)
 	window.addEventListener('blur', on_abort)
-	frame_id = window.requestAnimationFrame(scroll_loop)
 	update()
 
 	return { cancel: on_abort }
