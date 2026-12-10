@@ -476,6 +476,19 @@ export default {
 			},
 			no_usar_en_filtros: true,
 		},
+
+		// Grupo Devoluciones: se dibuja con el slot `devoluciones` de SaleModal. Sólo aparece si la
+		// venta ya está guardada y tiene devoluciones (show_sale_devoluciones, mixins/model_functions.js).
+		{
+			group_title: 'Devoluciones',
+		},
+		{
+			text: 'Devoluciones',
+			key: 'devoluciones',
+			v_if_function: 'show_sale_devoluciones',
+			not_show: true,
+			no_usar_en_filtros: true,
+		},
 	],
 	singular_model_name_spanish: 'Venta',
 	plural_model_name_spanish: 'Ventas',
