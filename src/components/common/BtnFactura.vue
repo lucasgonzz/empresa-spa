@@ -32,6 +32,14 @@
 			</b-badge>
 		</div>
 
+		<!-- Receptor real de la factura cuando se emitió a un tercero (foto guardada en el comprobante). -->
+		<p
+		v-if="afip_ticket.receptor_name"
+		class="factura-card__receptor"
+		data-testid="factura-facturado-a">
+			Facturado a: {{ afip_ticket.receptor_name }}
+		</p>
+
 		<b-popover
 		:target="'btn-factura-'+afip_ticket.id"
 		triggers="hover"
@@ -680,5 +688,12 @@ export default {
 
 	&__actions
 		margin-top: 8px
+
+	// «Facturado a: <tercero>» bajo el encabezado de la tarjeta.
+	&__receptor
+		margin: 4px 0 0
+		font-size: 0.8rem
+		color: var(--color-text-secondary)
+		overflow-wrap: anywhere
 
 </style>

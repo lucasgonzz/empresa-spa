@@ -41,6 +41,58 @@
 				:options="getOptions({key: 'afip_tipo_comprobante_id', text: 'Tipo Comprobante'})"></b-form-select>
 			</b-form-group>
 
+			<!--
+				Receptor de la factura: sólo con UNA venta seleccionada que tiene cliente. Por defecto se
+				factura al cliente de la venta; "Facturar a terceros" permite emitirla a otro CUIT/DNI
+				(la venta, la deuda y la cuenta corriente siguen siendo del cliente).
+			-->
+			<div
+			v-if="mostrar_receptor"
+			class="confirm-afip__receptor"
+			data-testid="afip-receptor">
+				<span class="confirm-afip__receptor-label">Receptor</span>
+
+				<template v-if="billing_third_party">
+					<p
+					class="confirm-afip__receptor-texto"
+					data-testid="afip-receptor-tercero">
+						{{ texto_del_receptor(billing_third_party) }}
+					</p>
+					<div class="confirm-afip__receptor-acciones">
+						<b-button
+						variant="link"
+						size="sm"
+						class="confirm-afip__receptor-enlace"
+						@click="abrir_terceros">
+							Cambiar
+						</b-button>
+						<b-button
+						variant="link"
+						size="sm"
+						class="confirm-afip__receptor-enlace"
+						data-testid="afip-facturar-al-cliente"
+						@click="facturar_al_cliente">
+							Facturar al cliente
+						</b-button>
+					</div>
+				</template>
+
+				<template v-else>
+					<p class="confirm-afip__receptor-texto">
+						Se factura a: <strong>{{ venta_seleccionada.client.name }}</strong>
+						<span class="confirm-afip__receptor-nota">(cliente de la venta)</span>
+					</p>
+					<b-button
+					variant="outline-primary"
+					size="sm"
+					class="confirm-afip__receptor-boton"
+					data-testid="afip-facturar-a-terceros"
+					@click="abrir_terceros">
+						Facturar a terceros
+					</b-button>
+				</template>
+			</div>
+
 			<!-- Exportacion (tipo 8). Sin cambios funcionales. -->
 			<div v-if="afip_tipo_comprobante_id == 8">
 
@@ -223,14 +275,22 @@
 
 	</b-modal>
 
+	<!-- Terceros del cliente de la venta: se abre sobre este modal desde el bloque «Receptor». -->
+	<billing-third-parties
+	v-if="venta_seleccionada && venta_seleccionada.client"
+	:client="venta_seleccionada.client"
+	@elegido="tercero_elegido"></billing-third-parties>
+
 </div>
 </template>
 <script>
 import afip_ticket from '@/mixins/sale/afip_ticket'
 import set_afip_tipo_comprobante from '@/mixins/vender/set_afip_tipo_comprobante'
+import { receptor_para_tipo_comprobante, texto_del_receptor } from '@/utils/billing_third_party'
 export default {
 	mixins: [afip_ticket, set_afip_tipo_comprobante],
 	components: {
+		BillingThirdParties: () => import('@/components/ventas/modals/afip-ticket/billing-third-parties/Index'),
 		SelectIncoterms: () => import('@/components/vender/components/remito/header-2/payment-method-afip-information/afip-information/SelectIncoterms'),
 	},
 	data() {
@@ -302,6 +362,17 @@ export default {
 				return this.selected_sales[0]
 			}
 			return null
+		},
+		/**
+		 * El bloque «Receptor» sólo aparece con UNA venta seleccionada que tiene cliente: con varias
+		 * ventas cada una tendría su propio receptor y sin cliente no hay lista de terceros.
+		 *
+		 * @returns {Boolean}
+		 */
+		mostrar_receptor() {
+			return !!this.venta_seleccionada
+				&& !!this.venta_seleccionada.client_id
+				&& !!this.venta_seleccionada.client
 		},
 		bloque_importe_visible() {
 			return this.selected_sales.length == 1 && this.afip_tipo_comprobante_id != 8
@@ -460,6 +531,13 @@ export default {
 			this.set_tipo_comprobante()
 		},
 		/*
+			El receptor define si la factura es A o B: al elegir o descartar un tercero se recalcula
+			el tipo de comprobante con las mismas reglas de hoy.
+		*/
+		billing_third_party() {
+			this.set_tipo_comprobante()
+		},
+		/*
 			El reparto vive en el store porque el que arma el body del POST es el mixin, no este
 			componente. Se sincroniza por watcher y no en el click de emitir para que el estado
 			del store nunca quede atrasado respecto de lo que se ve en pantalla.
@@ -527,6 +605,7 @@ export default {
 		 * para la siguiente. En blanco significa "hoy", como dice la ayuda del campo.
 		 */
 		al_abrir() {
+			this.billing_third_party = null
 			this.monto_a_facturar = ''
 			this.afip_fecha_emision = null
 			this.filas_ivas = this.filas_ivas_vacias()
@@ -631,7 +710,13 @@ export default {
 
 			if (this.selected_sales.length == 1) {
 
-				let tipo_compobante_id = this.get_afip_tipo_comprobante(this.ventas_afip_information_id, this.selected_sales[0].client)
+				/*
+					El receptor es el tercero elegido o, si no hay, el cliente de la venta
+					(receptor_para_tipo_comprobante). Sin tercero es exactamente lo de siempre.
+				*/
+				let receptor = receptor_para_tipo_comprobante(this.selected_sales[0].client, this.billing_third_party)
+
+				let tipo_compobante_id = this.get_afip_tipo_comprobante(this.ventas_afip_information_id, receptor)
 
 				/*
 					get_afip_tipo_comprobante() devuelve null cuando no puede resolverlo (desde el
@@ -643,6 +728,26 @@ export default {
 				this.afip_tipo_comprobante_id = tipo_compobante_id ? tipo_compobante_id : 0
 			}
 
+		},
+		/** Línea de resumen del tercero (expone la función pura al template). */
+		texto_del_receptor(tercero) {
+			return texto_del_receptor(tercero)
+		},
+		/** Abre el modal de terceros del cliente de la venta. */
+		abrir_terceros() {
+			this.$bvModal.show('billing-third-parties')
+		},
+		/**
+		 * El usuario eligió (o cargó) un tercero en el modal hijo.
+		 *
+		 * @param {Object} tercero BillingThirdParty serializado.
+		 */
+		tercero_elegido(tercero) {
+			this.billing_third_party = tercero
+		},
+		/** Vuelve a facturar al cliente de la venta (descarta el tercero elegido). */
+		facturar_al_cliente() {
+			this.billing_third_party = null
 		},
 		cerrar() {
 			this.$bvModal.hide('confirm-make-afip-tickets')
@@ -735,6 +840,46 @@ export default {
 	// El numero protagonista del modal, con el mismo tratamiento que el total de sellers/Pago:
 	// rotulo chico en mayusculas y el numero grande abajo. Un solo acento de color en toda la
 	// pantalla, y es este.
+	// Bloque «Receptor»: rótulo chico en mayúsculas como el resto, línea de a quién se factura y
+	// el botón secundario abajo, sin competir con «Emitir Facturas».
+	&__receptor
+		margin-bottom: 16px
+		padding: 10px 12px
+		border: 1px solid var(--color-border)
+		border-radius: 10px
+		background: var(--bg-section)
+
+	&__receptor-label
+		display: block
+		font-size: 0.68rem
+		font-weight: 600
+		text-transform: uppercase
+		letter-spacing: 0.04em
+		color: var(--color-text-secondary)
+		margin-bottom: 4px
+
+	&__receptor-texto
+		font-size: 0.95rem
+		margin-bottom: 8px
+		overflow-wrap: anywhere
+
+	&__receptor-nota
+		font-size: 0.8rem
+		color: var(--color-text-secondary)
+		margin-left: 4px
+
+	&__receptor-acciones
+		display: flex
+		flex-wrap: wrap
+		gap: 4px 16px
+
+	&__receptor-enlace
+		padding: 0
+		font-size: 0.85rem
+
+	&__receptor-boton
+		min-height: 36px
+
 	&__total
 		display: flex
 		flex-direction: column
