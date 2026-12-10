@@ -56,22 +56,3 @@ export default {
 	},
 }
 </script>
-<style lang="sass">
-@import '@/sass/_custom'
-
-.sync-meli-success
-	td
-		background: $green !important
-
-.sync-meli-primary
-	td
-		background: $blue !important
-
-.sync-meli-warning
-	td
-		background: $yellow !important
-
-.sync-meli-danger
-	td
-		background: $red !important
-</style>
