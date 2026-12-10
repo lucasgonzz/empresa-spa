@@ -821,6 +821,25 @@ export default {
 
 
 		{
+			group_title: 'Modulo de COMPRAS',
+		},
+		// Con qué valor arranca «Total de las facturas» en una compra nueva (total-facturas-por-defecto).
+		{
+			text: 'Compras nuevas con «Total de las facturas» activado',
+			key: 'provider_order_total_from_afip_tickets_default',
+			type: 'checkbox',
+			value: 0,
+			// Sólo la ve el dueño: es preferencia del negocio y vale también para los empleados.
+			v_if_function: 'is_owner_v_if_function',
+			descriptions: [
+				'Si la activás, cada compra nueva arranca con «Total de las facturas» tildado: el total de la compra y lo que le debés al proveedor salen de las facturas que cargues, y no de la suma de los artículos.',
+				'Mientras no cargues la factura, la compra queda en $0 y no le suma deuda al proveedor.',
+				'Lo podés cambiar en cada compra, y las compras que ya cargaste no cambian.',
+			],
+		},
+
+
+		{
 			group_title: 'Aviso de precios en compras',
 			if_has_extencion: 'aviso_precio_compras',
 		},

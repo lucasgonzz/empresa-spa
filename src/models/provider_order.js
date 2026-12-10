@@ -615,9 +615,12 @@ export default {
 				'Si se activa: se calcula el total de la compra sumando los totales de las Facturas de la compra, ignorando:',
 				'La suma de los articulos comprados y los descuentos de la compra. Y teniendo en cuenta:',
 				'Los costos extras, y el "Total IVA" en caso de activar "Total con IVA"',
-				'Se se desactiva: se calcula el total de la compra sumando los totales de los articulos de la compra, ignorando la suma de las facturas.'
+				'Se se desactiva: se calcula el total de la compra sumando los totales de los articulos de la compra, ignorando la suma de las facturas.',
+				'El valor con el que arranca en una compra nueva se elige en Configuración → Módulo de COMPRAS.',
 			],
 			value: 0,
+			// El valor inicial lo decide la preferencia del negocio; `value` queda de respaldo.
+			value_function: 'initial_total_from_afip_tickets_value',
 			not_show: true,
 		},
 		{
