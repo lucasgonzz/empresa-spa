@@ -1011,6 +1011,11 @@ export default {
 			if (!this.is_options_column(field) && Number(field.width) > 0) {
 				classes.push('th-fixed-width')
 			}
+			// En edición las columnas de acciones muestran un título ("Acciones (derecha)") que no existe fuera de ella:
+			// se recorta con "…" para que no ensanche la columna (su ancho es el elegido, o el de sus botones si no hay).
+			if (this.column_editing_active && this.is_options_column(field)) {
+				classes.push('th-fixed-width')
+			}
 			if (this.header_filter_fits_by_key[field.key]) {
 				classes.push('th-filter-fits')
 			}
@@ -2280,6 +2285,7 @@ export default {
 			// Columna con ancho EXPLÍCITO (clase th-fixed-width): el ancho elegido es exacto, el título se corta con "…"
 			// (el texto entero está en el atributo title) y no ensancha la columna. Una columna sin ancho configurado
 			// no lleva esta clase y se ve como siempre: el título da el ancho mínimo.
+			// Las columnas de acciones la llevan sólo en edición (header_column_classes): su título "Acciones" no ensancha.
 			&.th-fixed-width
 				.cont-th-label
 					flex: 0 1 auto
