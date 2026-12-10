@@ -28,7 +28,11 @@ export function instalar_guardia_cotizaciones(instancia, prefijo = '/api/') {
 				El servidor contestó OK pero no conserva cotizaciones por artículo: no es una falla de red (sin
 				`causa_de_red`), la venta NO cae al equipo. El mensaje es el mismo de siempre.
 			*/
-			if (!res.data.supported) throw new Error(MENSAJE_SIN_VERIFICAR)
+			if (!res.data.supported) {
+				let sin_soporte = new Error(MENSAJE_SIN_VERIFICAR)
+				sin_soporte.config = config
+				throw sin_soporte
+			}
 			return config
 		}, function (causa) {
 			/*
@@ -40,6 +44,14 @@ export function instalar_guardia_cotizaciones(instancia, prefijo = '/api/') {
 			*/
 			let error = new Error(MENSAJE_SIN_VERIFICAR)
 			error.causa_de_red = causa
+			/*
+				El rechazo de un interceptor de REQUEST recorre igual los manejadores de error de los interceptores de
+				RESPONSE (main.js). Sin `config` ese manejador no ve `skip_global_error_event` del pedido original y
+				muestra el toast rojo "No pudimos conectarnos...", que contradice el aviso de "guardada en este
+				equipo". Con el config del POST (que ya trae la bandera) queda callado. NO se agrega `response` ni
+				`isAxiosError`: la regla de sale_save_errors.js sigue decidiendo por `causa_de_red`.
+			*/
+			error.config = config
 			throw error
 		})
 	})

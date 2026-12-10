@@ -137,3 +137,18 @@ test('guardar en el equipo con motivo cancelada limpia Vender sin redirigir', ()
 	assert.match(fuente, /if \(redirigir\) \{\s*this\.redirect_a_remito\(\)/)
 	assert.match(fuente, /resetear_vender\(false, !\(datos_del_historial && datos_del_historial\.motivo === 'cancelada'\)\)/)
 })
+
+test('guardia: el error lleva el config del pedido original (para que main.js respete skip_global_error_event) y no parece de axios', async () => {
+	const { instalar_guardia_cotizaciones } = cargar('utils/guardia_cotizaciones_articulos.js')
+	const config = { url: '/api/sale', method: 'post', data: { cotizacion_origen: 1 }, skip_global_error_event: true }
+
+	for (const get of [() => Promise.reject(error_http(500)), () => Promise.resolve({ data: { supported: false } })]) {
+		const instancia = instancia_falsa(get)
+		instalar_guardia_cotizaciones(instancia)
+		const err = await instancia.interceptor(config).then(() => assert.fail('tenía que frenar'), e => e)
+		assert.equal(err.config, config)
+		assert.equal(err.config.skip_global_error_event, true)
+		assert.equal(err.response, undefined)
+		assert.equal(err.isAxiosError, undefined)
+	}
+})
