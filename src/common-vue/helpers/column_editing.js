@@ -669,13 +669,28 @@ export function snapshot_props_to_show(module_state, ambito) {
 /**
  * Mutación del store que devuelve las columnas a como las tenía la foto.
  *
+ * Si se pasa `preview_props` (la referencia del props_to_show que dejó la última vista previa de la sesión) sólo se
+ * restaura cuando el store TODAVÍA tiene esa misma referencia: si otro escribió en el medio (la reconciliación de
+ * columnas dinámicas, el fallback de API del modal, una preferencia que llegó tarde) esa escritura es más nueva que la
+ * foto y no se pisa. `preview_props === null` significa "la sesión nunca previsualizó nada": no hay nada nuestro que
+ * devolver. Sin el parámetro (undefined) se restaura a ciegas, como antes.
+ *
  * @param {{props: (Array|undefined)}|null} snapshot Foto de snapshot_props_to_show.
  * @param {string|null} ambito Ámbito de la tabla o null.
- * @returns {{mutation: string, payload: (Array|Object)}|null} Mutación (sin el prefijo del módulo) y su valor; null si no hay foto.
+ * @param {Object} [module_state] Estado actual del módulo en el store (state[model_name]); hace falta con preview_props.
+ * @param {Array|null} [preview_props] Referencia que dejó la vista previa (session.preview_props).
+ * @returns {{mutation: string, payload: (Array|Object)}|null} Mutación (sin el prefijo del módulo) y su valor; null si no hay nada que restaurar.
  */
-export function props_to_show_restore_commit(snapshot, ambito) {
+export function props_to_show_restore_commit(snapshot, ambito, module_state, preview_props) {
 	if (!snapshot) {
 		return null
+	}
+	if (preview_props !== undefined) {
+		// Nunca hubo vista previa, o el store ya no tiene la que pusimos: no se toca.
+		let current = preview_props === null ? null : snapshot_props_to_show(module_state, ambito)
+		if (!current || current.props !== preview_props) {
+			return null
+		}
 	}
 	if (ambito) {
 		return { mutation: 'set_props_to_show_por_ambito', payload: { ambito: ambito, props: snapshot.props } }

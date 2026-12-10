@@ -13,7 +13,7 @@ import Vue from 'vue'
 /**
  * Estado reactivo.
  *  - registered: clave -> cantidad de instancias de tabla montadas (puede haber dos un instante al cambiar de ruta).
- *  - sessions:   clave -> { initial_rows, rows, store_snapshot } mientras la tabla está en edición.
+ *  - sessions:   clave -> { initial_rows, rows, store_snapshot, preview_props } mientras la tabla está en edición.
  */
 const state = Vue.observable({
 	registered: {},
@@ -79,6 +79,8 @@ export function open_session(key, rows, store_snapshot) {
 		initial_rows: copy_rows(rows),
 		rows: copy_rows(rows),
 		store_snapshot: store_snapshot || null,
+		// Referencia del props_to_show que dejó la última vista previa en el store; null = todavía no hubo ninguna.
+		preview_props: null,
 	})
 }
 
@@ -86,7 +88,7 @@ export function open_session(key, rows, store_snapshot) {
  * Sesión abierta de la tabla.
  *
  * @param {string} key Clave de la tabla.
- * @returns {{initial_rows: Array, rows: Array, store_snapshot: (Object|null)}|null} null si no se está editando.
+ * @returns {{initial_rows: Array, rows: Array, store_snapshot: (Object|null), preview_props: (Array|null)}|null} null si no se está editando.
  */
 export function get_session(key) {
 	return state.sessions[key] || null
@@ -104,6 +106,22 @@ export function set_session_rows(key, rows) {
 		return
 	}
 	state.sessions[key].rows = copy_rows(rows)
+}
+
+/**
+ * Anota la referencia del props_to_show que la vista previa acaba de dejar en el store. Al salir sin cambios sólo se
+ * devuelve la foto si el store sigue con esa referencia (ver props_to_show_restore_commit): si otro escribió después,
+ * lo suyo es más nuevo que la foto.
+ *
+ * @param {string} key Clave de la tabla.
+ * @param {Array|null} props El props_to_show que quedó en el store (null si el módulo no guarda columnas).
+ * @returns {void}
+ */
+export function set_session_preview_props(key, props) {
+	if (!state.sessions[key]) {
+		return
+	}
+	state.sessions[key].preview_props = props || null
 }
 
 /**
