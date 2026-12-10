@@ -245,13 +245,33 @@ export default {
 
 		 *
 
+		 * Sin argumento lee lo que haya en la cache de preferencias (abrir el modal). Con filas guardadas arma el modal
+
+		 * con ESAS filas: la cache recien se refresca despues del PUT y hasta entonces tiene las filas viejas.
+
+		 *
+
+		 * @param {Array} [saved_rows] Filas planas recien guardadas (formato del PUT); sin ellas se usa la cache.
+
 		 * @return {void}
 
 		 */
 
-		sync_config_rows_only() {
+		sync_config_rows_only(saved_rows) {
 
-			let rows = resolve_column_preference_rows(this.$store, this.model_name, this.preference_type)
+			let rows = null
+
+			if (saved_rows && saved_rows.length) {
+
+				// Las filas guardadas se normalizan igual que las que llegan de la API (bloques de relacion incluidos).
+
+				rows = normalize_column_preference_rows(saved_rows, get_default_rows_for_model(this.$store, this.model_name, this.preference_type))
+
+			} else {
+
+				rows = resolve_column_preference_rows(this.$store, this.model_name, this.preference_type)
+
+			}
 
 
 
@@ -572,9 +592,11 @@ export default {
 			}
 
 			// Lo que muestra el modal queda al dia con lo guardado: se vuelve a leer del store, que acaba de recibir las filas
-			// (las filas pueden venir de una sesion de edicion sobre la tabla y el modal tenia valores viejos).
+			// (las filas pueden venir de una sesion de edicion sobre la tabla y el modal tenia valores viejos). Se arma con las
 
-			this.sync_config_rows_only()
+			// filas guardadas y no con la cache de preferencias, que recien se refresca despues del PUT.
+
+			this.sync_config_rows_only(rows_to_save)
 
 			return this.save_preference_in_api(rows_to_save)
 
@@ -862,6 +884,10 @@ export default {
 			})
 
 			.then(function () {
+
+				// La cache ya trae lo guardado: el modal se vuelve a leer de ahi (misma fuente que al abrirlo).
+
+				self.sync_config_rows_only()
 
 				self.$store.commit('auth/setLoading', false)
 
