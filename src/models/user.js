@@ -364,6 +364,17 @@ export default {
 			],
 		},
 		{
+			text: 'Elegir el punto de venta según el medio de pago',
+			key: 'auto_afip_information_by_payment_method',
+			type: 'checkbox',
+			value: 0,
+			v_if_function: 'is_owner_v_if_function',
+			descriptions: [
+				'Vender elige solo el punto de venta de ARCA según el punto asignado a cada medio de pago (se asigna en Métodos de pago). Al elegir un medio con punto asignado, la venta se factura con ese punto.',
+				'Si el pago se reparte entre medios con puntos distintos o alguno no tiene punto, no se elige ninguno y se avisa: el punto de venta se elige a mano.',
+			],
+		},
+		{
 			text: 'Aplicar recargos y descuentos de la venta también a los precios personalizados',
 			key: 'recargos_en_precios_personalizados',
 			type: 'checkbox',

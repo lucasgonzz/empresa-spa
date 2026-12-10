@@ -233,6 +233,38 @@ export default {
         },
 
         /**
+         * v_if_function del campo «Punto de venta para facturar» de los medios de pago: se muestra
+         * sólo con la opción del negocio «Elegir el punto de venta según el medio de pago» prendida.
+         *
+         * @returns {boolean} true si el dueño prendió la opción (0, false o ausente = apagada).
+         */
+        punto_fiscal_por_medio_de_pago_v_if_function() {
+            return !!(this.owner && Number(this.owner.auto_afip_information_by_payment_method))
+        },
+
+        /**
+         * Opciones del select de punto de venta de un medio de pago: «Sin punto de venta» (null) y
+         * cada punto del negocio, con su descripción o razón social y el número de punto de venta.
+         *
+         * @returns {Array} Opciones con value y text.
+         */
+        get_payment_method_afip_information_options() {
+            // Constructor de objetos planos del store: las opciones se crean con él para que sean objetos
+            // planos del mismo tipo que los del store (y comparables con deepStrictEqual en los tests).
+            let Plano = this.$store.state.afip_information.constructor
+            // Una opción por punto de venta del negocio.
+            let opciones = this.$store.state.afip_information.models.map(punto => {
+                return Object.assign(new Plano(), {
+                    value: punto.id,
+                    text: (punto.description || punto.razon_social) + ' — PV ' + punto.punto_venta,
+                })
+            })
+            // La primera opción es la de no asignar punto.
+            opciones.unshift(Object.assign(new Plano(), { value: null, text: 'Sin punto de venta' }))
+            return opciones
+        },
+
+        /**
          * v_if_function para propiedades de formulario que solo deben verse cuando la cuenta es
          * Responsable Inscripto (Prompt 611). Se usa, por ejemplo, en el checkbox
          * "precios_incluyen_iva" del modelo de compra a proveedor (src/models/provider_order.js):

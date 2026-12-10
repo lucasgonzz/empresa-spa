@@ -425,6 +425,8 @@ export default {
 		surchages_in_services: 0,
 		current_acount_payment_method_id: 0,
 		afip_information_id: 0,
+		// Quién eligió el punto de venta: '' (nadie), 'auto' (medio de pago) o 'manual' (el cajero).
+		afip_information_origen: '',
 		employee_id: 0,
 		address_id: 0,
 		sale_type_id: 0,
@@ -1087,6 +1089,10 @@ export default {
 		},
 		setAfipInformationId(state, value) {
 			state.afip_information_id = value
+		},
+		// Origen de la elección del punto de venta ('', 'auto' o 'manual').
+		set_afip_information_origen(state, value) {
+			state.afip_information_origen = value
 		},
 		setEmployeeId(state, value) {
 			state.employee_id = value
