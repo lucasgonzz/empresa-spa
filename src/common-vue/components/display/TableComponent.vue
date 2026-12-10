@@ -3,12 +3,24 @@
 	class="m-t-15">
 		<div
 		v-if="!loading">
+		<column-editor
+		v-if="models.length"
+		ref="column_editor"
+		class="column-editor--compact"
+		:class="{ 'column-editor--fill': is_from_search_modal }"
+		:active="column_editing_active"
+		:rows="column_editing_rows || []"
+		:drag_state="drag_state"
+		:resize_state="resize_state"
+		@list_drag_start="on_list_drag_start">
 		<div
 		ref="tabla_contenedor" 
 		class="table-component-scroll"
+		:class="{ 'table-component-scroll--editing': column_editing_active }"
+		@pointerdown="on_table_pointerdown"
+		@dragstart="on_table_dragstart"
 		:style="container_style"
-		:id="'cont-table-results-'+model_name"
-		v-if="models.length">
+		:id="'cont-table-results-'+model_name">
 				<b-table
 				:dusk="'table-results-'+model_name"
 				:class="table_component_table_class"
@@ -17,12 +29,31 @@
 				:fields="fields"
 				:items="items"
 				:hover="hover"
-				selectable
+				:selectable="!column_editing_active"
 				ref="tableComponent"
 				:select-mode="_select_mode"
 				:tbody-tr-class="rowClass"
 				:tbody-tr-attr="rowAttrs"
 				@row-selected="onRowSelected">
+					<!--
+						Modo edición de columnas (sólo cuando se pide): el título lleva el interruptor de salto de línea y la
+						manija del ancho, y se corta con "…" si no entra. Fuera de edición el encabezado es el de siempre.
+					-->
+					<template
+					v-if="column_editing_active"
+					#head()="data">
+						<div class="table-component-th">
+							<span
+							class="table-component-th__label"
+							:title="data.label">{{ data.label }}</span>
+							<header-edit-controls
+							v-if="column_editing_has_row(data.column)"
+							:column_key="data.column"
+							:wrap_content="column_editing_wrap_of(data.column)"
+							@toggle_wrap="on_toggle_wrap(data.column)"
+							@resize_start="on_resize_start($event, data.column)"></header-edit-controls>
+						</div>
+					</template>
 					<template
 					v-for="(prop, prop_index) in visible_properties_for_table"
 					v-slot:[toCellName(prop.key)]="data">
@@ -211,6 +242,7 @@
 				<!-- <btn-add-to-show
 				:model_name="model_name"></btn-add-to-show> -->
 			</div>
+			</column-editor>
 			<!--
 				Estado vacio de la tabla, ahora reemplazable por quien la usa.
 
@@ -269,10 +301,18 @@ import BtnAddToShow from '@/common-vue/components/BtnAddToShow'
 import { fallback_column_width_px } from '@/common-vue/config/column_preference_defaults'
 import { left_options_content_style, left_options_width } from '@/common-vue/helpers/table_left_options'
 import { bind_edge_auto_scroll, unbind_edge_auto_scroll } from '@/common-vue/helpers/edge_auto_scroll'
+import ColumnEditor from '@/common-vue/components/display/column-editor/Index'
+import HeaderEditControls from '@/common-vue/components/display/column-editor/HeaderEditControls'
+import column_editing_table from '@/common-vue/mixins/column_editing_table'
+import { bind_row_hover_expand, collapse_all, unbind_row_hover_expand } from '@/common-vue/helpers/row_hover_expand'
+
 
 export default {
+mixins: [column_editing_table],
 	components: {
 		BtnAddToShow,
+		ColumnEditor,
+		HeaderEditControls,
 		TablePivotPropsToSet: () => import('@/common-vue/components/display/TablePivotPropsToSet'),
 		TableThumbnailImages: () => import('@/common-vue/components/display/table/TableThumbnailImages'),
 	},
@@ -359,6 +399,21 @@ export default {
 			type: Boolean,
 			default: false,
 		},
+		// Modo edición de columnas (opt-in, lo prende el buscador): lista lateral, controles en los títulos y gestos.
+		column_editing: {
+			type: Boolean,
+			default: false,
+		},
+		// Filas de la preferencia en edición (propias, sin bloques); el padre las mantiene y las recibe por evento.
+		column_editing_rows: {
+			type: Array,
+			default: null,
+		},
+		// Opt-in: al dejar el mouse sobre una fila con celdas cortadas, la fila se despliega.
+		expand_truncated_rows_on_hover: {
+			type: Boolean,
+			default: false,
+		},
 	},
 	data() {
 		return {
@@ -369,16 +424,20 @@ export default {
 			// Handle de los listeners de auto-scroll por bordes. Se guarda para poder desengancharlos
 			// cuando el contenedor se recrea (v-if) o cuando se destruye el componente.
 			edge_scroll_handle: null,
+			// Manija del hover que despliega la fila (null si no está enganchado).
+			hover_expand_handle: null,
 		}
 	},
 	mounted() {
 		this.recalcular_altura()
 		window.addEventListener('resize', this.recalcular_altura)
 		this.enganchar_scroll_margenes()
+		this.bind_hover_expand()
 	},
 	beforeDestroy() {
 		window.removeEventListener('resize', this.recalcular_altura)
 		this.desenganchar_scroll_margenes()
+		this.unbind_hover_expand()
 	},
 	watch: {
 		/**
@@ -426,9 +485,30 @@ export default {
 			// El contenedor .table-component-scroll tambien se recrea (v-if="models.length"), asi
 			// que hay que re-enganchar el auto-scroll de margenes despues de cada busqueda/pagina.
 			this.enganchar_scroll_margenes()
+			// Las filas se reutilizan: lo desplegado por hover ya no corresponde, y el contenedor puede haberse recreado.
+		/**
+		 * Entra o sale de la edición de columnas: se pliegan las filas desplegadas y cambia el alto disponible
+		 * (la línea de ayuda corre la tabla hacia abajo).
+		 */
+		column_editing_active(is_active) {
+			if (is_active) {
+				collapse_all(this.hover_expand_handle)
+			}
+			this.recalcular_altura()
+		},
+			collapse_all(this.hover_expand_handle)
+			this.bind_hover_expand()
 		},
 	},
 	computed: {
+	/**
+	 * true mientras se editan las columnas sobre la tabla (lo pide el padre por prop).
+	 *
+	 * @returns {boolean}
+	 */
+	column_editing_active() {
+		return !!this.column_editing
+	},
 		/**
 		 * Estilos inline del wrapper scroll.
 		 * En un listado la tabla ocupa un alto fijo hasta el borde inferior de la ventana.
@@ -527,6 +607,8 @@ export default {
 					// celda que en ese camino de render nunca existio (medido el 19/8/2026:
 					// celda-current_acount-debe-4). Si se toca uno de los dos, se toca el otro.
 					tdAttr: this.cellAttrs(prop.key),
+					// En edición de columnas el título dice a qué columna pertenece (el arrastre lo lee del DOM).
+					thAttr: this.column_editing_active ? { 'data-column-key': prop.key } : {},
 				})
 			})
 
@@ -682,12 +764,18 @@ export default {
 		 * @returns {Function} (value, key, item) => atributos del <td>, como los pide b-table.
 		 */
 		cellAttrs(key) {
+			let self = this
 			let model_name = this.model_name
 			return function (value, cell_key, item) {
 				if (!item || typeof item.id == 'undefined') {
 					return {}
 				}
-				return { 'data-testid': 'celda-' + model_name + '-' + key + '-' + item.id }
+				let attrs = { 'data-testid': 'celda-' + model_name + '-' + key + '-' + item.id }
+				// En edición de columnas la celda dice a qué columna pertenece (el arrastre lo lee del DOM).
+				if (self.column_editing_active) {
+					attrs['data-column-key'] = key
+				}
+				return attrs
 			}
 		},
 		download() {
@@ -791,7 +879,101 @@ export default {
 			}
 			return ''
 		},
+		/**
+		 * Elemento que scrollea (lo usa el mixin de edición de columnas).
+		 *
+		 * @returns {HTMLElement|null}
+		 */
+		column_editing_container() {
+			return this.$refs.tabla_contenedor || null
+		},
+		/**
+		 * Elemento de la lista lateral de propiedades disponibles (destino de "sacar una columna").
+		 *
+		 * @returns {HTMLElement|null}
+		 */
+		column_editing_list_element() {
+			return this.$refs.column_editor ? this.$refs.column_editor.get_list_element() : null
+		},
+		/**
+		 * Avisa al padre (el buscador) las filas nuevas: él las guarda y las pasa de vuelta por prop, así la
+		 * tabla se ve al instante.
+		 *
+		 * @param {Array} rows Filas nuevas.
+		 * @returns {void}
+		 */
+		apply_column_editing_rows(rows) {
+			this.$emit('column-editing-rows-change', rows)
+		},
+		/**
+		 * Apaga el auto-scroll por hover mientras dura un gesto de edición (el gesto trae el suyo).
+		 *
+		 * @returns {void}
+		 */
+		pause_hover_edge_scroll() {
+			this.desenganchar_scroll_margenes()
+		},
+		/**
+		 * Vuelve a enganchar el auto-scroll por hover al terminar el gesto.
+		 *
+		 * @returns {void}
+		 */
+		resume_hover_edge_scroll() {
+			this.enganchar_scroll_margenes()
+		},
+		/**
+		 * Evita que el navegador arrastre imágenes o enlaces de las celdas mientras se edita.
+		 *
+		 * @param {DragEvent} event Evento dragstart.
+		 * @returns {void}
+		 */
+		on_table_dragstart(event) {
+			if (this.column_editing_active) {
+				event.preventDefault()
+			}
+		},
+		/**
+		 * Engancha el hover que despliega la fila sobre el contenedor actual (sólo si el padre lo pidió).
+		 * Idempotente: si ya está enganchado al mismo contenedor no vuelve a enganchar.
+		 *
+		 * @returns {void}
+		 */
+		bind_hover_expand() {
+			if (!this.expand_truncated_rows_on_hover) {
+				return
+			}
+			let self = this
+			this.$nextTick(function () {
+				let element = self.$refs.tabla_contenedor
+				if (!element) {
+					self.unbind_hover_expand()
+					return
+				}
+				if (self.hover_expand_handle && self.hover_expand_handle.container === element) {
+					return
+				}
+				self.unbind_hover_expand()
+				self.hover_expand_handle = bind_row_hover_expand(element, {
+					is_enabled: function () {
+						return !self.column_editing_active && !self.loading
+					},
+				})
+			})
+		},
+		/**
+		 * Desengancha el hover que despliega la fila.
+		 *
+		 * @returns {void}
+		 */
+		unbind_hover_expand() {
+			unbind_row_hover_expand(this.hover_expand_handle)
+			this.hover_expand_handle = null
+		},
 		onRowSelected(items) {
+			// En edición de columnas la tabla no dispara acciones de fila (arrastrar no puede elegir un resultado).
+			if (this.column_editing_active) {
+				return
+			}
 			console.log('onRowSelected items:')
 			console.log(items)
 			console.log('is_from_keydown')
@@ -941,6 +1123,38 @@ export default {
 		width: 100%
 		margin-left: 0
 		margin-right: auto
+
+// Modo edición de columnas del buscador: manito en celdas y títulos, sin acciones en las filas, y título que se
+// corta con "…" en lugar de ensanchar la columna.
+.table-component-scroll--editing
+	th[data-column-key], td[data-column-key]
+		cursor: grab
+
+	th[data-column-key]
+		touch-action: none
+
+	tbody td .cont-tr, tbody td .cont-tr *
+		pointer-events: none
+
+	th[data-column-key]:hover
+		box-shadow: inset 0 -3px 0 0 var(--color-primary)
+
+.table-component-th
+	display: flex
+	flex-direction: row
+	align-items: center
+	justify-content: space-between
+	// Con width 0 + min-width 100% el título no cuenta para el ancho de la columna (la columna mide lo que se eligió).
+	width: 0
+	min-width: 100%
+	box-sizing: border-box
+
+	.table-component-th__label
+		flex: 0 1 auto
+		min-width: 0
+		overflow: hidden
+		text-overflow: ellipsis
+		white-space: nowrap
 
 .table
 	// background: #FFF
