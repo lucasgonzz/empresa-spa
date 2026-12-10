@@ -1,13 +1,13 @@
 <template>
 	<div>
 		<b-dropdown-divider></b-dropdown-divider>
-		<excel-dropdown-option-item icon="icon-right" @click="$bvModal.show('vehicle-compatibility-import')">
+		<excel-dropdown-option-item icon="icon-right" @click="$bvModal.show(modal_id)">
 			Importar compatibilidades de vehículos
 		</excel-dropdown-option-item>
 
-		<b-modal id="vehicle-compatibility-import" title="Importar compatibilidades de vehículos" hide-footer>
+		<b-modal :id="modal_id" title="Importar compatibilidades de vehículos" hide-footer>
 			<form @submit.prevent="submit_import">
-				<p>Primera fila del Excel: <code>codigo_interno, codigo_proveedor, marca, modelo, anio_desde, anio_hasta, observacion</code>.</p>
+				<p>Primera fila del Excel: <code>codigo_interno, codigo_proveedor, marca, modelo, anio_desde, anio_hasta, observacion</code>. Opcional: <code>version</code> (o <code>motor</code>); vacía sirve para todas las versiones.</p>
 				<p>Identificá el artículo por código interno o de proveedor. Usá formato de texto para conservar los ceros iniciales.</p>
 				<b-form-group label="Archivo Excel (.xlsx, hasta 10 MB)" label-for="vehicle-compatibility-file">
 					<b-form-file id="vehicle-compatibility-file" v-model="file" accept=".xlsx"
@@ -63,11 +63,23 @@ export default {
 		}
 	},
 	computed: {
+		/* Id del modal. Las variantes (p. ej. el importador de equivalencias) lo sobrescriben. */
+		modal_id() {
+			return 'vehicle-compatibility-import'
+		},
+		/* Endpoint al que se sube el Excel (el estado siempre se consulta en vehicle-compatibility-imports/{id}). */
+		upload_endpoint() {
+			return 'vehicle-compatibility-imports'
+		},
+		/* Prefijo de la clave de localStorage con el último trabajo de este importador. */
+		storage_prefix() {
+			return 'cc:importacion-compatibilidad-vehiculos'
+		},
 		/* Cada usuario recupera sólo su último identificador en el comercio actual. */
 		storage_key() {
 			const user = this.user
 			return user && user.id
-				? 'cc:importacion-compatibilidad-vehiculos:' + (user.owner_id || user.id) + ':' + user.id
+				? this.storage_prefix + ':' + (user.owner_id || user.id) + ':' + user.id
 				: null
 		},
 		/* Impide duplicar un envío mientras se recupera o procesa la importación anterior. */
@@ -148,7 +160,11 @@ export default {
 				// La limpieza del estado en pantalla no depende del almacenamiento.
 			}
 		},
-		/* Valida el archivo y envía únicamente el campo multipart que recibe el importador. */
+		/* Campos extra del multipart además de `file`. Las variantes lo sobrescriben (p. ej. `mode`). */
+		form_fields() {
+			return {}
+		},
+		/* Valida el archivo y envía el campo multipart `file` más los de form_fields(). */
 		submit_import() {
 			if (!this.file || this.submitting || this.active) {
 				return
@@ -162,11 +178,13 @@ export default {
 
 			const body = new FormData()
 			body.append('file', this.file)
+			const extra_fields = this.form_fields()
+			Object.keys(extra_fields).forEach(field => body.append(field, extra_fields[field]))
 			const key = this.storage_key
 			const version = this.context_version
 			this.submitting = true
 
-			return this.$api.post('vehicle-compatibility-imports', body, {
+			return this.$api.post(this.upload_endpoint, body, {
 				headers: { 'Content-Type': 'multipart/form-data' },
 				skip_global_error_event: true,
 				/* Al navegar, la respuesta todavía puede confirmar el trabajo ya encolado. */
