@@ -325,15 +325,7 @@ export default {
 	.form-group
 		margin-bottom: 14px
 
-	.form-control,
-	.custom-select
-		min-height: var(--toolbar-control-h)
-		height: auto
-		padding: 0.25rem 0.7rem
-		font-size: 0.95rem
-		border: 1px solid var(--color-border)
-		border-radius: 10px
-		box-shadow: none
+	// Los inputs y selects toman la forma global de src/sass/_inputs.sass (regla de controles del 9/12).
 
 	legend, label
 		font-size: 0.8rem
