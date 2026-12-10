@@ -1538,13 +1538,18 @@ export default {
 			this.$store.dispatch('papelera/' + this.model_name + '/run_papelera_search_from_store')
 		},
 		/**
-		 * Texto del encabezado: el de siempre, salvo en edición donde las acciones muestran su nombre (hoy su título es &nbsp).
+		 * Texto del encabezado: el de siempre, salvo en edición donde las acciones muestran su nombre (hoy su título es &nbsp)
+		 * y sólo si la columna existe de verdad en la sesión; un th de acciones sin fila no es una columna editable.
 		 *
 		 * @param {Object} field Field del header.
 		 * @returns {string} HTML del título.
 		 */
 		header_label(field) {
 			if (this.column_editing_active && this.is_options_column(field)) {
+				// Sin fila en la sesión el th es sólo un destino de arrastre: sin título.
+				if (!this.column_editing_has_row(field.key)) {
+					return field.label
+				}
 				return field.key === 'table_left_options' ? 'Acciones' : 'Acciones (derecha)'
 			}
 			return field.label
