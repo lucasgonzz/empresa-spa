@@ -486,6 +486,9 @@ mixins: [column_editing_table],
 			// que hay que re-enganchar el auto-scroll de margenes despues de cada busqueda/pagina.
 			this.enganchar_scroll_margenes()
 			// Las filas se reutilizan: lo desplegado por hover ya no corresponde, y el contenedor puede haberse recreado.
+			collapse_all(this.hover_expand_handle)
+			this.bind_hover_expand()
+		},
 		/**
 		 * Entra o sale de la edición de columnas: se pliegan las filas desplegadas y cambia el alto disponible
 		 * (la línea de ayuda corre la tabla hacia abajo).
@@ -495,9 +498,6 @@ mixins: [column_editing_table],
 				collapse_all(this.hover_expand_handle)
 			}
 			this.recalcular_altura()
-		},
-			collapse_all(this.hover_expand_handle)
-			this.bind_hover_expand()
 		},
 	},
 	computed: {
