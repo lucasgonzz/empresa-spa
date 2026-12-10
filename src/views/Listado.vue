@@ -65,6 +65,7 @@
 	:properties_to_show="properties_to_show"
 	:extra_properties_for_modal="price_type_modal_extra_properties"
 	:hidden_properties_for_modal="hidden_price_properties"
+	props_to_send_on_save_function="props_descripcion_por_canal_a_enviar"
 	@addressMovement="addressMovement"
 	:show_empty_text="show_empty_text"
 	:filtros_fijos_por_defecto="filtros_fijos_por_defecto"
@@ -124,6 +125,19 @@
 			<mercado-libre-form></mercado-libre-form>
 		</template>
 
+
+		<!-- Descripción por canal (misión descripcion-articulo-por-canal): el mismo TextEditor, con precarga del texto legado y «Generar con IA» en Categoría. Las props sólo se dibujan con la API nueva. -->
+		<template #general_description>
+			<descripcion-por-canal-editor field="general_description"></descripcion-por-canal-editor>
+		</template>
+
+		<template #online_store_description>
+			<descripcion-por-canal-editor field="online_store_description"></descripcion-por-canal-editor>
+		</template>
+
+		<template #meli_description_html>
+			<descripcion-por-canal-editor field="meli_description_html"></descripcion-por-canal-editor>
+		</template>
 
 		<template #percentage_gain>
 			<percentage-gain-input></percentage-gain-input>
@@ -272,6 +286,7 @@ export default {
 		MercadoLibre: () => import('@/components/listado/modals/mercado-libre/Index'),
 		MercadoLibreCategoryPredictor: () => import('@/components/listado/modals/mercado-libre/category-predictor/Index'),
 		MercadoLibreForm: () => import('@/components/listado/components/mercado-libre-form/Index'),
+		DescripcionPorCanalEditor: () => import('@/components/listado/components/DescripcionPorCanalEditor'),
 		ArticleUbications: () => import('@/components/listado/modals/article-ubications/Index'),
 
 

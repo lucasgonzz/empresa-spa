@@ -112,7 +112,7 @@
 						v-if="saving"
 						small
 						class="m-r-5"></b-spinner>
-						Guardar descripciones
+						{{ target_key ? 'Cargar en el editor' : 'Guardar descripciones' }}
 					</b-button>
 					<b-button
 					variant="outline-secondary"
@@ -126,6 +126,7 @@
 	</span>
 </template>
 <script>
+import { marcar_descripcion_editada } from '@/utils/descripcion_por_canal'
 export default {
 	name: 'ArticleDescriptionsAiBtn',
 	props: {
@@ -144,6 +145,24 @@ export default {
 		parent_model_name: {
 			type: String,
 			default: '',
+		},
+		/**
+		 * Con la API de descripción por canal (misión descripcion-articulo-por-canal) la tabla de filas
+		 * ya no existe en el formulario: si viene la clave del editor ('general_description'), al
+		 * confirmar se CARGA el texto con formato en ese editor y no se llama a `store` (no se
+		 * recrean filas). Vacía: comportamiento de siempre, con la tabla.
+		 */
+		target_key: {
+			type: String,
+			default: '',
+		},
+		/**
+		 * HTML que el editor está mostrando (puede ser el texto legado, con el modelo todavía en null).
+		 * Con `target_key`, lo generado se agrega a esto y no pisa lo que se ve. Null: se lee del modelo.
+		 */
+		current_html: {
+			type: String,
+			default: null,
 		},
 	},
 	data() {
@@ -287,6 +306,12 @@ export default {
 				return
 			}
 
+			// Con editor único: el texto confirmado pasa al editor y se guarda con el flujo normal del formulario.
+			if (this.target_key) {
+				this.load_into_editor()
+				return
+			}
+
 			this.saving = true
 			this.$store.commit('auth/setMessage', 'Guardando descripciones')
 			this.$store.commit('auth/setLoading', true)
@@ -321,6 +346,41 @@ export default {
 				}
 				this.$toast.error('No se pudieron guardar las descripciones')
 			})
+		},
+		/**
+		 * Pasa las secciones confirmadas (con formato: título en negrita + párrafos) al editor único. Si el
+		 * editor ya tiene texto lo conserva y agrega la ficha al final: nunca pisa lo escrito. Nada se
+		 * persiste hasta que la persona guarda el artículo. Las fuentes y la confianza se ven en el preview
+		 * para verificar; no se vuelcan al texto (saldrían publicadas en la ficha).
+		 *
+		 * @return {void}
+		 */
+		load_into_editor() {
+			const generated = this.sections.map(section => {
+				const title = section.title && String(section.title).trim()
+					? '<p><strong>' + this.escape_html(section.title) + '</strong></p>'
+					: ''
+				const paragraphs = String(section.content || '')
+					.split(/\n{2,}/)
+					.filter(paragraph => paragraph.trim())
+					.map(paragraph => '<p>' + this.escape_html(paragraph).replace(/\r?\n/g, '<br>') + '</p>')
+					.join('')
+				return title + paragraphs
+			}).join('')
+			const from_model = typeof this.parent_model[this.target_key] == 'string' ? this.parent_model[this.target_key] : ''
+			const current = this.current_html !== null ? this.current_html : from_model
+			const has_text = current.replace(/<[^>]*>/g, '').trim() !== ''
+			this.$set(this.parent_model, this.target_key, has_text ? current + generated : generated)
+			marcar_descripcion_editada(this.parent_model, this.target_key)
+			this.$toast.success('Descripción cargada en el editor. Guardá el artículo para conservarla.')
+			this.preview_visible = false
+		},
+		escape_html(text) {
+			return String(text)
+				.replace(/&/g, '&amp;')
+				.replace(/</g, '&lt;')
+				.replace(/>/g, '&gt;')
+				.replace(/"/g, '&quot;')
 		},
 		/**
 		 * Cierra el modal sin guardar nada. No crea ninguna fila en descriptions.
