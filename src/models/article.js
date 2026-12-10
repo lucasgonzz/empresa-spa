@@ -421,10 +421,11 @@ export default {
 
 		/* El editor tiene su propio slot. El array de compatibilidades sólo se envía si se edita. */
 		{
-			group_title: 'Compatibilidad de vehículos',
+			group_title: 'Autopartes',
 			if_has_extencion: 'compatibilidad_vehiculos',
 		},
 		{
+			text: 'Vehículos compatibles',
 			key: 'vehicle_compatibility_editor',
 			if_has_extencion: 'compatibilidad_vehiculos',
 			full_cols: true,
@@ -432,10 +433,20 @@ export default {
 			not_show_on_table: true,
 			no_usar_en_filtros: true,
 		},
-
-		// Autopartes
+		/* Bloque de equivalencias (códigos de referencia y artículos equivalentes), en su propio slot. */
 		{
-			group_title: 'Autopartes',
+			text: 'Equivalencias',
+			key: 'article_equivalences_editor',
+			if_has_extencion: 'compatibilidad_vehiculos',
+			full_cols: true,
+			not_show: true,
+			not_show_on_table: true,
+			no_usar_en_filtros: true,
+		},
+
+		// Campos técnicos de autopartes (extensión `autopartes`; no confundir con el grupo «Autopartes»)
+		{
+			group_title: 'Campos técnicos de autopartes',
 			if_has_extencion: 'autopartes',
 			not_show: true,
 		},
@@ -653,10 +664,27 @@ export default {
 			type: 'textarea',
 			use_to_update: true,
 			not_show: true,
+			// Con la API nueva el editor `general_description` lo reemplaza en el formulario; sigue declarada
+			// (texto plano) para el buscador. Con la API anterior es el campo que guarda.
+			v_if_function: 'mostrar_descripcion_legada',
 			// El `text` es lo que hace que el buscador (Vender, Listado) ofrezca esta propiedad en el desplegable
 			// de "Donde buscar" (own_props de buscador-general/Index.vue exige `text`). No es criterio por defecto:
 			// cada usuario la tilda si la quiere.
 			description: 'Utilice este campo como informacion complementaria del articulo, para de esa forma no tener un "Nombre tan extenso". Para buscar por este campo en VENDER o en el Listado, tilde "Descripción" en el filtro de propiedades del buscador'
+		},
+		// Editor con formato de la descripción de Categoría (API nueva). Lo dibuja Listado.vue con el slot
+		// #general_description: precarga el texto legado y trae «Generar con IA».
+		{
+			text: 'Descripción con formato',
+			key: 'general_description',
+			type: 'texteditor',
+			use_to_update: true,
+			not_show: true,
+			not_show_on_table: true,
+			no_usar_en_filtros: true,
+			full_cols: true,
+			v_if_function: 'mostrar_descripcion_por_canal',
+			description: 'Es la descripción del artículo. La tienda online y Mercado Libre la usan cuando no tienen la suya. En VENDER y en el Listado se busca por su texto.',
 		},
 
 
@@ -699,6 +727,19 @@ export default {
 			not_show: true,
 			if_has_extencion: 'online',
 			description: 'En la tienda se muestra el texto configurado en Configuración online en lugar del importe.',
+		},
+		{
+			text: 'Descripción para la tienda online',
+			key: 'online_store_description',
+			type: 'texteditor',
+			use_to_update: true,
+			not_show: true,
+			not_show_on_table: true,
+			no_usar_en_filtros: true,
+			full_cols: true,
+			if_has_extencion: 'online',
+			v_if_function: 'mostrar_descripcion_por_canal',
+			description: 'Si la dejás vacía, la tienda muestra la descripción de Categoría.',
 		},
 
 
@@ -852,6 +893,21 @@ export default {
 			type: 'textarea',
 			not_show: true,
 			if_has_extencion: 'usa_mercado_libre',
+			// Texto plano de compatibilidad: con la API nueva lo reemplaza `meli_description_html`.
+			v_if_function: 'mostrar_descripcion_legada',
+		},
+		{
+			text: 'Descripción para Mercado Libre',
+			key: 'meli_description_html',
+			type: 'texteditor',
+			use_to_update: true,
+			not_show: true,
+			not_show_on_table: true,
+			no_usar_en_filtros: true,
+			full_cols: true,
+			if_has_extencion: 'usa_mercado_libre',
+			v_if_function: 'mostrar_descripcion_por_canal',
+			description: 'Mercado Libre recibe el texto sin formato. Si la dejás vacía, se usa la descripción de Categoría.',
 		},
 
 		// Propiedades de distribuidora
@@ -972,6 +1028,9 @@ export default {
 		{
 			text: 'Descripciones',
 			key: 'descriptions',
+			// Con la API nueva la tabla sale del formulario (CA5): el texto vive en el editor de Categoría.
+			// Con la API anterior sigue como respaldo.
+			v_if_function: 'mostrar_descripcion_legada',
 			has_many: {
 				text: 'Descripcion',
 				model_name: 'description',

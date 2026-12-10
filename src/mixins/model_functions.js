@@ -4,9 +4,12 @@ import select_payment_methods from '@/mixins/vender/select_payment_methods'
 import db from '@/offline/db'
 import { normalizar_telefono } from '@/utils/whatsapp_phone'
 import { texto_de_calle } from '@/utils/texto_de_calle'
+import { initial_total_from_afip_tickets } from '@/utils/provider_order_total_from_afip_tickets_default'
 import { es_perfil_de_ticket } from '@/constants/vender_print_shortcut_options'
+import { payload_con_descripciones_editadas } from '@/utils/descripcion_por_canal'
 /* Formas de envío del pedido: Zipnova o forma propia, y el costo a convenir (misión formas-envio-direcciones-maps). */
 import { es_forma_propia_a_convenir, envio_va_por_zipnova, envio_va_por_andreani, precio_de_forma_propia_del_pedido } from '@/utils/formas_de_envio'
+import { texto_estado_sync_meli, clase_color_sync_meli } from '@/utils/estado_sync_meli'
 export default {
     mixins: [select_payment_methods],
     computed: {
@@ -216,54 +219,26 @@ export default {
         sync_from_meli_articleGetColor(model) {
             return this.syncs_meli_color(model)
         },
+        /**
+         * Color de la fila de una sincronización. La regla vive en src/utils/estado_sync_meli.js.
+         *
+         * @param {Object} model la sincronización.
+         * @returns {String|undefined}
+         */
         syncs_meli_color(model) {
-            if (model.status == 'pendiente' || model.status == 'en_progreso') {
-                return 'sync-meli-warning'
-            }
-
-            if (
-                model.status == 'exitosa'
-                || model.status == 'terminado'
-            ) {
-                return 'sync-meli-success'
-            }
-
-            if (model.status == 'error') {
-                return 'sync-meli-danger'
-            }
+            return clase_color_sync_meli(model)
         },
 
         /**
          * Columna "Estado" de Mercado Libre → Publicaciones (salientes) (prop `status` de
-         * src/models/sync_to_meli_article.js; misión mercado-libre-pruebas, 27/10/2026).
-         *
-         * La tabla mostraba el valor crudo de la base (`en_progreso`, `exitosa`...). Acá se traduce
-         * a lo que le pasa a la publicación. Una sincronización exitosa con un aviso en el detalle
-         * (por ejemplo, el stock se actualizó pero el precio no) se dice "Con aviso" para que no se
-         * lea como que salió todo bien. Las etiquetas son de una o dos palabras para que no se corten
-         * en la celda: el porqué está en "Detalle".
+         * src/models/sync_to_meli_article.js; misión mercado-libre-pruebas, 27/10/2026). La
+         * traducción del estado vive en src/utils/estado_sync_meli.js.
          *
          * @param {Object} model la sincronización.
          * @returns {String}
          */
         sync_meli_estado_texto(model) {
-            if (!model) {
-                return ''
-            }
-            if (model.status == 'pendiente') {
-                return 'En cola'
-            }
-            if (model.status == 'en_progreso') {
-                return 'Enviando'
-            }
-            if (model.status == 'exitosa') {
-                let con_aviso = typeof model.error_message == 'string' && model.error_message.indexOf('Aviso:') === 0
-                return con_aviso ? 'Con aviso' : 'Actualizada'
-            }
-            if (model.status == 'error') {
-                return 'Con error'
-            }
-            return model.status || ''
+            return texto_estado_sync_meli(model)
         },
 
         /**
@@ -1387,6 +1362,72 @@ export default {
         mostrar_si_la_api_manda_la_clave(prop, model) {
             return !!model && typeof model[prop.key] != 'undefined'
         },
+        /**
+         * ¿La API que respondió es la que guarda una descripción por canal? (misión
+         * descripcion-articulo-por-canal). El artículo que llega trae `general_description` (aunque
+         * sea null); la API anterior no manda la clave. En el alta el modelo está en blanco y no trae
+         * ninguna clave: se mira entonces un artículo ya cargado en el store, si lo hay.
+         *
+         * @param {object} model Artículo del formulario.
+         * @returns {boolean}
+         */
+        api_manda_descripcion_por_canal(model) {
+            if (!model) {
+                return false
+            }
+            if (typeof model.general_description != 'undefined') {
+                return true
+            }
+            if (model.id) {
+                return false
+            }
+            // Alta: la señal explícita del índice de artículos manda aunque el catálogo esté vacío.
+            if (this.$store && this.$store.state && this.$store.state.article && this.$store.state.article.description_channels_available === true) {
+                return true
+            }
+            const article_store = this.$store && this.$store.state ? this.$store.state.article : null
+            const loaded = article_store && Array.isArray(article_store.models) ? article_store.models : []
+            return loaded.some(article => article && typeof article.general_description != 'undefined')
+        },
+        /**
+         * Gate de extensión de la prop. showProperty evalúa `v_if_function` ANTES de
+         * `if_has_extencion` y devuelve sin seguir, así que quien declara las dos tiene que respetar
+         * la extensión acá.
+         *
+         * @param {object} prop Propiedad declarada en el modelo.
+         * @returns {boolean}
+         */
+        cumple_extension_de_la_prop(prop) {
+            return !prop.if_has_extencion || !!this.hasExtencion(prop.if_has_extencion)
+        },
+        /**
+         * Editores de descripción por canal y nada más que con la API nueva: con la API anterior
+         * no se podrían guardar.
+         */
+        mostrar_descripcion_por_canal(prop, model) {
+            return this.cumple_extension_de_la_prop(prop) && this.api_manda_descripcion_por_canal(model)
+        },
+        /**
+         * Campos del formulario viejo (`descripcion`, `meli_descripcion`, tabla «Descripciones»):
+         * respaldo mientras la API no manda las claves nuevas.
+         */
+        mostrar_descripcion_legada(prop, model) {
+            return this.cumple_extension_de_la_prop(prop) && !this.api_manda_descripcion_por_canal(model)
+        },
+        /**
+         * `props_to_send_on_save_function` del Listado de artículos. Con la API nueva manda sólo las
+         * descripciones HTML que la persona editó (ver utils/descripcion_por_canal.js); con la API
+         * anterior deja el payload como estaba.
+         *
+         * @param {object} model_to_send Modelo que arma ModelIndex.getModelToSend.
+         * @returns {object}
+         */
+        props_descripcion_por_canal_a_enviar(model_to_send) {
+            if (!this.api_manda_descripcion_por_canal(this.model)) {
+                return model_to_send
+            }
+            return payload_con_descripciones_editadas(model_to_send, this.model)
+        },
         mostrar_permitir_pedidos_sin_stock(prop, model) {
             return !!model && typeof model.permitir_pedidos_sin_stock != 'undefined'
         },
@@ -2506,6 +2547,17 @@ export default {
          */
         fecha_de_hoy_para_input() {
             return moment().format('YYYY-MM-DD')
+        },
+
+        /**
+         * value_function de «Total de las facturas» en una compra NUEVA: arranca como lo eligio el
+         * dueño del negocio en Configuración. `this.owner` es el propio usuario o, para un
+         * empleado, su dueño.
+         *
+         * @returns {Number} 1 activado, 0 desactivado.
+         */
+        initial_total_from_afip_tickets_value() {
+            return initial_total_from_afip_tickets(this.owner)
         },
 
         /**

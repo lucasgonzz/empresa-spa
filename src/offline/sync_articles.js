@@ -293,6 +293,15 @@ export default {
                         key: 'last_articles_sync',
                         value: marca_de_sincronizacion || this.marca_de_sincronizacion(null, inicio_ms)
                     })
+                    /*
+                        El momento REAL en que terminó la sincronización en ESTA máquina (ISO). La marca de
+                        arriba no sirve para mostrarlo: es el punto de partida de la descarga incremental
+                        (hora del servidor menos lo que tardó y un margen). Lo muestra el modal "Offline".
+                    */
+                    await db.meta.put({
+                        key: 'last_articles_sync_at',
+                        value: new Date().toISOString()
+                    })
                 }
 
                 console.log('✅ Artículos sincronizados con IndexedDB')

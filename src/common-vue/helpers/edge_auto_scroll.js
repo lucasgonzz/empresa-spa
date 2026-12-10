@@ -20,7 +20,7 @@
  * auto-scroll cuando el mouse esta sobre la barra de scroll vertical (para poder usarla).
  *
  * @param {HTMLElement} el Contenedor scrolleable (el que tiene la barra de scroll horizontal).
- * @returns {Object|null} Handle { el, move_handler, leave_handler } para pasarle despues a
+ * @returns {Object|null} Handle { el, move_handler, leave_handler, stop_handler } para pasarle despues a
  * unbind_edge_auto_scroll, o null si no se pudo enganchar (el no existe).
  */
 export function bind_edge_auto_scroll(el) {
@@ -36,6 +36,8 @@ export function bind_edge_auto_scroll(el) {
 	let scrollDirection = null
 	let scrollSpeed = 0
 	let isScrolling = false
+	// Id del cuadro de animacion pendiente (null si no hay): hace falta para poder cancelarlo.
+	let frame_id = null
 
 	const startScroll = () => {
 		if (isScrolling) return // Evita duplicar la animacion
@@ -47,7 +49,7 @@ export function bind_edge_auto_scroll(el) {
 				return // Detiene si no hay direccion o velocidad
 			}
 			el.scrollLeft += scrollDirection === 'right' ? scrollSpeed : -scrollSpeed
-			requestAnimationFrame(scroll)
+			frame_id = requestAnimationFrame(scroll)
 		}
 		scroll()
 	}
@@ -55,6 +57,19 @@ export function bind_edge_auto_scroll(el) {
 	const stopScroll = () => {
 		scrollDirection = null
 		scrollSpeed = 0
+	}
+
+	// Frena el bucle de verdad: ademas de apagar direccion y velocidad cancela el cuadro pendiente.
+	// Sin esto, desenganchar los listeners (por ejemplo al empezar a arrastrar una columna) dejaba
+	// corriendo el bucle ya iniciado, que seguia scrolleando solo hasta que el puntero pasara por el
+	// margen otra vez, cosa que ya no podia ocurrir porque el listener no estaba.
+	const destroyScroll = () => {
+		stopScroll()
+		if (frame_id !== null) {
+			cancelAnimationFrame(frame_id)
+			frame_id = null
+		}
+		isScrolling = false
 	}
 
 	const handleMouseMove = (e) => {
@@ -104,11 +119,12 @@ export function bind_edge_auto_scroll(el) {
 		el: el,
 		move_handler: handleMouseMove,
 		leave_handler: stopScroll,
+		stop_handler: destroyScroll,
 	}
 }
 
 /**
- * Saca los listeners enganchados por bind_edge_auto_scroll.
+ * Saca los listeners enganchados por bind_edge_auto_scroll y frena el bucle de scroll si estaba corriendo.
  *
  * @param {Object} handle Lo que devolvio bind_edge_auto_scroll.
  * @returns {void}
@@ -120,6 +136,9 @@ export function unbind_edge_auto_scroll(handle) {
 		}
 		if (handle.leave_handler) {
 			handle.el.removeEventListener('mouseleave', handle.leave_handler)
+		}
+		if (handle.stop_handler) {
+			handle.stop_handler()
 		}
 	}
 }

@@ -49,4 +49,21 @@ db.version(7).stores({
     clients: 'id, name, num, cuit, dni'
 })
 
+/*
+    Historial local de las ventas guardadas en el equipo (misión ventas-offline-ante-errores,
+    10/12/2026): una fila por venta (clave `offline_uuid`) con sus metadatos y su estado (pendiente,
+    con error, rechazada, sincronizada), para que el modal "Offline" muestre qué subió y cuándo. NO
+    guarda items, adjuntos ni log: lo que está pendiente de subir sigue siendo `sales`.
+
+    ⚠️ Misma situación que la 7 (ver el comentario de arriba): subir la versión es seguro con Dexie 4 y
+    las tablas que ya existían quedan igual, con sus datos.
+*/
+db.version(8).stores({
+    articles: 'id, name, provider_code, bar_code, plu',
+    sales: '++id, created_at',
+    meta: '&key',
+    clients: 'id, name, num, cuit, dni',
+    offline_sales_history: '&offline_uuid, capturada_at, estado, sincronizada_at'
+})
+
 export default db

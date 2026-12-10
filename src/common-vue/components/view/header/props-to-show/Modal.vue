@@ -14,6 +14,8 @@
 
 	title="Propiedades para mostrar"
 
+	@show="on_modal_show"
+
 	:id="modal_id">
 
 
@@ -71,6 +73,7 @@ import {
 	bootstrap_module_column_preferences_if_needed,
 
 	clear_module_filters_after_column_change,
+	get_default_rows_for_model,
 
 	flatten_column_preference_rows_for_save,
 
@@ -224,17 +227,52 @@ export default {
 
 		/**
 
+		 * Se abre el modal: re-sincroniza config_rows con lo guardado en el store, porque la tabla pudo haberse
+		 * editado en el lugar (o la preferencia haber llegado) despues de que el modal se creo, y su "Listo" no
+		 * tiene que pisar eso con valores viejos.
+		 *
+		 * @return {void}
+		 */
+
+		on_modal_show() {
+
+			this.sync_config_rows_only()
+
+		},
+
+		/**
+
 		 * Sincroniza filas del modal sin volver a commitear props_to_show.
 
 		 *
+
+		 * Sin argumento lee lo que haya en la cache de preferencias (abrir el modal). Con filas guardadas arma el modal
+
+		 * con ESAS filas: la cache recien se refresca despues del PUT y hasta entonces tiene las filas viejas.
+
+		 *
+
+		 * @param {Array} [saved_rows] Filas planas recien guardadas (formato del PUT); sin ellas se usa la cache.
 
 		 * @return {void}
 
 		 */
 
-		sync_config_rows_only() {
+		sync_config_rows_only(saved_rows) {
 
-			let rows = resolve_column_preference_rows(this.$store, this.model_name, this.preference_type)
+			let rows = null
+
+			if (saved_rows && saved_rows.length) {
+
+				// Las filas guardadas se normalizan igual que las que llegan de la API (bloques de relacion incluidos).
+
+				rows = normalize_column_preference_rows(saved_rows, get_default_rows_for_model(this.$store, this.model_name, this.preference_type))
+
+			} else {
+
+				rows = resolve_column_preference_rows(this.$store, this.model_name, this.preference_type)
+
+			}
 
 
 
@@ -487,13 +525,48 @@ export default {
 
 			let self = this
 
+			// El "Listo" del modal: mismo guardado de siempre (limpia filtros y recarga) y despues cierra el modal.
+
+			return this.save_rows(this.config_rows, { clear_filters: true })
+
+			.then(function () {
+
+				self.$bvModal.hide(self.modal_id)
+
+			})
+
+		},
+
+
+		/**
+
+		 * Guarda unas filas de columnas (las del modal o las de la edicion sobre la tabla): las aplica al store
+
+		 * del modulo y las persiste en la API. El porque de limpiar filtros y recargar esta explicado en `save()`.
+
+		 *
+
+		 * @param {Array} rows Filas de la interfaz (propias y bloques de relacion).
+
+		 * @param {Object} [options] `clear_filters` (default true): limpiar los filtros y volver a pedir lo que se veia.
+
+		 *        La edicion sobre la tabla lo manda en true SOLO si se saco alguna columna (si no, los filtros del
+
+		 *        usuario siguen valiendo).
+
+		 * @return {Promise<void>}
+
+		 */
+
+		save_rows(rows, options) {
+
+			let clear_filters = !options || options.clear_filters !== false
+
 			// Filas planas: un bloque de relacion no se guarda como fila, se guarda por sus hijas,
 
 			// todas con el order del bloque (ver flatten_column_preference_rows_for_save).
 
-			const rows_to_save = flatten_column_preference_rows_for_save(this.config_rows)
-
-
+			const rows_to_save = flatten_column_preference_rows_for_save(rows)
 
 			// Hay que mirar el estado ANTES de limpiarlo: si el modulo no estaba filtrado, la
 
@@ -505,25 +578,31 @@ export default {
 
 			let payload_de_busqueda = modulo ? modulo.global_search_payload : null
 
+			if (clear_filters) {
 
+				clear_module_filters_after_column_change(this.$store, this.model_name)
 
-			clear_module_filters_after_column_change(this.$store, this.model_name)
+			}
 
 			apply_column_preference_rows_to_module_store(this.$store, this.model_name, rows_to_save, this.ambito)
 
-			this.recargar_listado_despues_de_limpiar(estaba_filtrado, payload_de_busqueda)
+			if (clear_filters) {
 
+				this.recargar_listado_despues_de_limpiar(estaba_filtrado, payload_de_busqueda)
 
+			}
+
+			// Lo que muestra el modal queda al dia con lo guardado: se vuelve a leer del store, que acaba de recibir las filas
+			// (las filas pueden venir de una sesion de edicion sobre la tabla y el modal tenia valores viejos). Se arma con las
+
+			// filas guardadas y no con la cache de preferencias, que recien se refresca despues del PUT.
+
+			this.sync_config_rows_only(rows_to_save)
 
 			return this.save_preference_in_api(rows_to_save)
 
-			.then(function () {
-
-				self.$bvModal.hide(self.modal_id)
-
-			})
-
 		},
+
 
 		/**
 
@@ -806,6 +885,10 @@ export default {
 			})
 
 			.then(function () {
+
+				// La cache ya trae lo guardado: el modal se vuelve a leer de ahi (misma fuente que al abrirlo).
+
+				self.sync_config_rows_only()
 
 				self.$store.commit('auth/setLoading', false)
 

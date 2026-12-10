@@ -4,7 +4,7 @@ import syncClientsMixin from '@/offline/sync_clients'
 import db from './db'
 import { invalidar_indice_de_skus_en_cache } from '@/utils/sku_en_cache'
 import { borrar_sesion } from './sesion_sin_conexion'
-import { contar_ventas_del_equipo } from './sync_sales'
+import { contar_ventas_del_equipo, queue_sales_for_invoicing } from './sync_sales'
 import { esta_en_espera } from './reintentos_de_ventas'
 
 /**
@@ -96,6 +96,8 @@ export default {
             // El indice de SKU de «Cod barras» (utils/sku_en_cache.js) deja de valer con la tabla vacia.
             invalidar_indice_de_skus_en_cache()
             await db.meta.delete('last_articles_sync')
+            // La hora real de la última sincronización (la que muestra el modal "Offline") va con la marca.
+            await db.meta.delete('last_articles_sync_at')
             /*
                 Los clientes guardados para elegir en Vender sin conexion (mision
                 clientes-sin-internet) van con los articulos: mismo interruptor.
@@ -344,36 +346,10 @@ export default {
             return this.sync_pending_sales(opciones)
             .then(ventas_sincronizadas => {
                 /*
-                    Solo las que se guardaron con punto de venta: son las que, con internet,
-                    habrian salido a facturar solas. Las demas se sincronizaron y ahi termina su
-                    historia, igual que hoy.
+                    Las que se guardaron con punto de venta se dejan en el store para facturar, y el
+                    modal de facturación decide abrirse solo (ver queue_sales_for_invoicing()).
                 */
-                const ventas_para_facturar = ventas_sincronizadas.filter(venta => venta.afip.ventas_afip_information_id)
-
-                /*
-                    Aca NO se abre el modal. Los componentes de App.vue se importan con
-                    () => import(...), asi que el chunk del modal puede estar todavia bajando
-                    cuando esto termina, y en ese caso $bvModal.show() no hace nada Y NO AVISA.
-                    Se deja la lista en el store y el modal decide abrirse solo cuando exista,
-                    mirando el mismo estado desde su watch y desde su mounted().
-                */
-                /*
-                    Se SUMAN a las que ya esperaban (y no se reemplazan): con la subida periodica
-                    puede llegar una tanda nueva mientras el modal todavia tiene la anterior sin
-                    resolver, y reemplazar la lista sacaba del modal ventas ya subidas que nadie
-                    habia decidido si facturar. Sin repetir la misma venta.
-                */
-                if (ventas_para_facturar.length) {
-                    let actuales = this.$store.state.afip_ticket.ventas_offline_para_facturar || []
-                    let ids = []
-                    actuales.forEach(venta => {
-                        if (venta.sale) ids.push(venta.sale.id)
-                    })
-                    let nuevas = ventas_para_facturar.filter(venta => ids.indexOf(venta.sale.id) === -1)
-                    if (nuevas.length) {
-                        this.$store.commit('afip_ticket/set_ventas_offline_para_facturar', actuales.concat(nuevas))
-                    }
-                }
+                queue_sales_for_invoicing(this.$store, ventas_sincronizadas)
             })
         },
         /**

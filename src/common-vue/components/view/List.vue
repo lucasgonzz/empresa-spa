@@ -22,6 +22,8 @@
 		:show_models_if_empty="show_models_if_empty"
 		:properties="properties"
 		:set_table_height="set_table_height"
+		:preference_scope="table_preference_scope"
+		:column_editing_enabled="!papelera"
 		@clicked="clicked"
 		:slice_models="slice_models"
 		:model_name_spanish="model_name_spanish"
