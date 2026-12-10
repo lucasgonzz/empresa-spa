@@ -253,17 +253,18 @@ export default {
 
 	'btn-eliminar-sale': {
 		titulo: 'Eliminar esta venta',
-		que_hace: 'Borra la venta abierta, y solo esa. Antes pide confirmación.',
+		que_hace: 'Borra la venta abierta, y solo esa. Antes abre un modal que pide el motivo de la baja (uno de la lista, uno nuevo o escrito a mano) y confirma.',
 		repercute: [
 			'Devuelve al stock lo que la venta había descontado.',
 			'Si es de un cliente, saca la venta de su cuenta corriente y le recalcula el saldo. Lo que ya había pagado de esa venta, y las notas de crédito de sus devoluciones, le quedan en la cuenta.',
 			'Las comisiones de vendedor que generó se borran solo si la venta es de un cliente.',
+			'El motivo queda guardado con la venta, junto con quién y cuándo la eliminó, y aparece en Reportes → Estado de Resultados → Ventas eliminadas.',
 			'Si se cobró con caja, la confirmación trae tildado "Compensar caja": así sale de la caja la plata que había entrado. Sin tildar, la plata queda en la caja.',
 			'Si el cliente ganó o usó puntos con esta venta, se le sacan los que ganó y se le devuelven los que usó.',
 			'La venta va a la papelera, desde donde el dueño de la cuenta la puede restaurar. Si al borrarla se compensó la caja, al restaurarla esa plata no vuelve a entrar.',
 		],
 		requiere: 'Para compensar la caja, las cajas por las que entró la plata tienen que estar abiertas: con alguna cerrada, la venta no se borra.',
-		nota_interna: 'El boton es BtnDelete.vue (borrado individual). Hasta el 5/10/2026 caia en el comodin btn-eliminar-* con el texto del borrado masivo, que le decia al operador "NO compensa la caja": lo contrario de este camino. El stock y la caja (1 y 4) estan medidos por e2e/tests/circuito-venta-contado.spec.js ("borrar la venta devuelve el stock y saca la plata de la caja"); el resto esta LEIDO en el codigo, no medido por diferencia como el resto de este archivo: SaleController::destroy (422 con cajas cerradas) y DeleteSaleHelper::ejecutar_baja (cuenta corriente salvo nota de credito de ARCA, comisiones solo con cliente, PuntosCanjeHelper::deshacer y PuntosAcumulacionHelper::revertir_venta, soft delete), PapeleraController::restaurar, SaleModal.vue (el checkbox de caja sale solo si la venta tiene metodos de pago; el boton no aparece si la venta tiene factura) y Confirm.vue (tildado por defecto). La mision venta-facturada-no-se-borra (empresa-api, en curso al 5/10/2026, sin mergear) agregaria el rechazo del borrado de una venta facturada del lado de la API. SaleHelper::deleteCurrentAcountFromSale borra solo el debito (whereNull haber) y libera los pagos dirigidos (to_pay_id), que quedan en la cuenta; deleteSellerCommissionsFromSale esta dentro del if de client_id; RestoreSaleFromPapeleraHelper rehace stock, compras, cuenta corriente, comisiones y puntos pero NO la caja. El caso del articulo con stock global quedo cerrado el 5/9/2026 (ver la nota de confirm-compensar-caja).',
+		nota_interna: 'El boton es BtnDelete.vue (borrado individual). Desde la mision ventas-eliminadas-y-devoluciones (diciembre 2026) abre el modal eliminar-venta-con-motivo (SaleModal solo_emitir_delete) en vez del confirm generico. Hasta el 5/10/2026 caia en el comodin btn-eliminar-* con el texto del borrado masivo, que le decia al operador "NO compensa la caja": lo contrario de este camino. El stock y la caja (1 y 4) estan medidos por e2e/tests/circuito-venta-contado.spec.js ("borrar la venta devuelve el stock y saca la plata de la caja"); el resto esta LEIDO en el codigo, no medido por diferencia como el resto de este archivo: SaleController::destroy (422 con cajas cerradas) y DeleteSaleHelper::ejecutar_baja (cuenta corriente salvo nota de credito de ARCA, comisiones solo con cliente, PuntosCanjeHelper::deshacer y PuntosAcumulacionHelper::revertir_venta, soft delete), PapeleraController::restaurar, SaleModal.vue (el checkbox de caja sale solo si la venta tiene metodos de pago; el boton no aparece si la venta tiene factura) y Confirm.vue (tildado por defecto). La mision venta-facturada-no-se-borra (empresa-api, en curso al 5/10/2026, sin mergear) agregaria el rechazo del borrado de una venta facturada del lado de la API. SaleHelper::deleteCurrentAcountFromSale borra solo el debito (whereNull haber) y libera los pagos dirigidos (to_pay_id), que quedan en la cuenta; deleteSellerCommissionsFromSale esta dentro del if de client_id; RestoreSaleFromPapeleraHelper rehace stock, compras, cuenta corriente, comisiones y puntos pero NO la caja. El caso del articulo con stock global quedo cerrado el 5/9/2026 (ver la nota de confirm-compensar-caja).',
 	},
 
 	'confirm-compensar-caja': {
@@ -274,5 +275,47 @@ export default {
 			'Sin tildar, el stock vuelve igual pero la plata QUEDA en la caja. Es la opción correcta solo si esa plata ya se justificó por otro lado.',
 		],
 		nota_interna: 'El defecto del stock global (borrar la venta de un articulo sin depositos le pisaba el stock: de 19 podia quedar 1) se cerro en la auditoria de stock del 5/9/2026: DeleteSaleHelper::regresar_stock solo repone por deposito si el articulo tiene depositos. Lo fija tests/Feature/Sales/17_Actualizar_venta_stock_y_precio_congelado_Test.php::borrar_la_venta_de_un_articulo_con_stock_global_repone_el_stock.',
+	},
+
+	'motivo-eliminacion-otro': {
+		titulo: 'Otro motivo',
+		que_hace: 'Al eliminar una venta, te deja escribir con tus palabras por qué la eliminás, en vez de elegir uno de la lista.',
+		repercute: [
+			'El texto queda guardado con la venta y se ve en el historial de eliminaciones y en la lista de ventas eliminadas de Reportes.',
+		],
+		requiere: 'Si elegís "Otro motivo" tenés que escribir algo: con el cuadro vacío no se habilita Eliminar venta.',
+	},
+
+	'motivo-eliminacion-texto': {
+		titulo: 'Motivo escrito a mano',
+		que_hace: 'Cuadro de texto (hasta 255 caracteres) para explicar por qué se elimina la venta.',
+		repercute: [
+			'Es lo que después se lee en Reportes → Ventas eliminadas y en el historial de la venta.',
+		],
+	},
+
+	'motivo-eliminacion-nuevo': {
+		titulo: '+ Nuevo motivo',
+		que_hace: 'Crea un motivo nuevo para la lista, sin salir del modal de eliminar, y lo deja elegido.',
+		repercute: [
+			'El motivo queda disponible para las próximas bajas y se puede editar o borrar desde ABM → Ventas → Motivos de eliminación de ventas.',
+		],
+	},
+
+	'btn-confirmar-delete-sale': {
+		titulo: 'Eliminar venta (confirmar)',
+		que_hace: 'Confirma la eliminación de la venta con el motivo elegido.',
+		repercute: [
+			'Hace lo mismo que el botón Eliminar de la venta (stock, cuenta corriente, comisiones, puntos y, si está tildado, la caja) y guarda el motivo.',
+		],
+		requiere: 'Hay que elegir un motivo de la lista, o "Otro motivo" con un texto escrito.',
+	},
+
+	'badge-devoluciones': {
+		titulo: 'Devoluciones de la venta',
+		que_hace: 'Cartel amarillo en la fila de la venta: indica que tuvo devoluciones y cuántas.',
+		repercute: [
+			'Al abrir la venta, el grupo Devoluciones muestra cada nota de crédito con los artículos devueltos y permite imprimirla.',
+		],
 	},
 }

@@ -139,6 +139,20 @@ export default {
             return texto
         },
 
+        /**
+         * Indica si el grupo "Devoluciones" de la venta debe mostrarse.
+         *
+         * Sólo con la venta ya guardada (tiene id) y con al menos una devolución
+         * (`devoluciones_count` viene de la API en el listado y en el modal de la venta).
+         *
+         * @param {Object} prop Propiedad del modelo declarativo (no se usa).
+         * @param {Object|null} model Venta abierta.
+         * @returns {boolean}
+         */
+        show_sale_devoluciones(prop, model) {
+            return !!(model && model.id && Number(model.devoluciones_count) > 0)
+        },
+
         show_budget_sale_status_id(prop, model) {
             return this.$store.state.sale_status.models.length
         },
