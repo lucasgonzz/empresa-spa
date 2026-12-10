@@ -20,7 +20,7 @@
 
 			v-model="afip_information_id"
 
-			@change="change"
+			@change="cambiar_a_mano"
 
 			id="afip_information_id"
 
@@ -29,6 +29,14 @@
 			</b-form-select>
 
 		</b-input-group>
+
+		<!-- Aviso de la seleccion automatica por medio de pago (vacio cuando no corresponde). -->
+		<p
+		v-if="aviso_punto_fiscal"
+		class="punto-fiscal-aviso w-100 m-t-5"
+		data-testid="venta-punto-venta-aviso">
+			{{ aviso_punto_fiscal }}
+		</p>
 
 		<!--
 			Recuperacion del catalogo de puntos de venta AFIP (mision resiliencia-recursos-
@@ -67,11 +75,28 @@ import set_afip_tipo_comprobante from '@/mixins/vender/set_afip_tipo_comprobante
 /* Estado (y boton manual) de la recuperacion de este catalogo si su pedido del arranque fallo. */
 import afip_information_recovery from '@/mixins/vender/afip_information_recovery'
 
+/* Seleccion automatica del punto de venta segun el medio de pago (opcion por negocio, apagada por defecto). */
+import punto_fiscal_por_medio_de_pago from '@/mixins/vender/punto_fiscal_por_medio_de_pago'
+
 export default {
 
-	mixins: [vender, set_afip_tipo_comprobante, afip_information_recovery],
+	mixins: [vender, set_afip_tipo_comprobante, afip_information_recovery, punto_fiscal_por_medio_de_pago],
 
 	methods: {
+
+		/**
+
+		 * El cajero cambio el punto de venta a mano: marca el origen para que la seleccion automatica no lo pise y recalcula.
+
+		 */
+
+		cambiar_a_mano() {
+
+			this.$store.commit('vender/set_afip_information_origen', 'manual')
+
+			this.change()
+
+		},
 
 		/**
 
@@ -339,6 +364,12 @@ export default {
 	::v-deep select.select-afip-information__select:disabled
 
 		background-image: url("data:image/svg+xml,%3csvg xmlns='http://www.w3.org/2000/svg' width='4' height='5' viewBox='0 0 4 5'%3e%3cpath fill='%236c757d' d='M2 0L0 2h4zm0 5L0 3h4z'/%3e%3c/svg%3e") !important
+
+/* Aviso de la seleccion automatica por medio de pago: texto chico con el color de advertencia */
+.punto-fiscal-aviso
+	margin-bottom: 0
+	font-size: 0.8125rem
+	color: var(--color-warning, #856404)
 
 /* Recuperacion del catalogo de puntos de venta AFIP (mision resiliencia-recursos-iniciales, 25/9/2026) */
 .afip-information-recuperacion
