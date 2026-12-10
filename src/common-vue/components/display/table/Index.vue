@@ -58,6 +58,18 @@
 									</div>
 	
 								</div>	
+								<div
+								v-if="pivot && field.header_action && header_action_visible(field)"
+								class="cont-th-action">
+									<b-button
+									size="sm"
+									variant="link"
+									class="btn-header-action"
+									:data-testid="'header-action-' + model_name + '-' + field.key"
+									@click.stop="run_header_action(field)">
+										{{ field.header_action.text }}
+									</b-button>
+								</div>
 							</th>
 						</tr>
 					</thead>
@@ -820,6 +832,37 @@ export default {
 			return classes
 		},
 		/**
+		 * Indica si la acción del encabezado de una columna se muestra con el estado actual de la tabla.
+		 * Sin visible_when en la acción se muestra siempre.
+		 *
+		 * @param {Object} field - Campo del header que declara header_action.
+		 * @returns {boolean}
+		 */
+		header_action_visible(field) {
+			let action = field && field.header_action
+			if (!action) {
+				return false
+			}
+			if (typeof action.visible_when !== 'function') {
+				return true
+			}
+			return !!action.visible_when(this.models || [], this.pivot_parent_model)
+		},
+		/**
+		 * Ejecuta la acción del encabezado de una columna sobre los renglones de la tabla.
+		 * Le pasa los modelos, el modelo padre del pivote y this.$set para que asigne con reactividad.
+		 *
+		 * @param {Object} field - Campo del header que declara header_action.
+		 * @returns {void}
+		 */
+		run_header_action(field) {
+			let action = field && field.header_action
+			if (!action || typeof action.run !== 'function') {
+				return
+			}
+			action.run(this.models || [], this.pivot_parent_model, this.$set.bind(this))
+		},
+		/**
 		 * Recalcula en todos los th si los botones de filtro caben sin ensanchar la columna.
 		 */
 		update_all_header_filter_fit() {
@@ -1173,6 +1216,8 @@ export default {
 						// pisado por type_to_update) para saber si el skeleton de esta columna
 						// debe mostrar el recuadro cuadrado de imagen en vez de una barrita.
 						is_image: this.isImageProp(prop),
+						// Acción opcional del encabezado (opt-in): null si la prop no la declara.
+						header_action: prop.header_action || null,
 					})
 				}
 			})
@@ -1851,6 +1896,20 @@ export default {
 			&.th-filter-fits:hover
 				.cont-filter-buttons
 					max-width: fit-content
+
+			/* Acción opcional del encabezado (header_action): va sobre el th oscuro en claro y oscuro, de ahí el celeste literal. */
+			.cont-th-action
+				padding: 0 15px 8px
+				background: var(--bg-table-header, #2C2C2C)
+				white-space: nowrap
+				.btn-header-action
+					padding: 0
+					font-size: 13px
+					font-weight: normal
+					color: #8ec5ff
+					text-decoration: underline
+					&:hover, &:focus
+						color: #cfe6ff
 
 			.cont-th
 

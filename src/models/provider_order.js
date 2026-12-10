@@ -1,3 +1,9 @@
+import {
+	shows_overwrite_checkbox,
+	has_negative_candidates,
+	mark_all_negatives,
+} from '@/utils/negative_stock_in_purchase'
+
 export default {
 	properties: [
 		{
@@ -398,6 +404,25 @@ export default {
 						explicit_choice_key: 'update_cost_explicit',
 						implicit_parent_flag: 'update_prices',
 						table_width: 160,
+					},
+					/*
+						Misión stock-compras-y-reset-filtrados: si el artículo tiene stock negativo, al recibir esta
+						compra el stock queda en la cantidad recibida en vez de sumarse al negativo (-2 + 4 = 2 pasa a
+						ser 4). La casilla se ofrece sólo en artículos negativos (regla en utils/negative_stock_in_purchase)
+						y el encabezado trae «Todos los negativos» para tildarlos de una vez (header_action, de la tabla común).
+					*/
+					{
+						text: 'Sobrescribir stock de los negativos',
+						key: 'overwrite_negative_stock',
+						value: 0,
+						type: 'checkbox',
+						visible_when: shows_overwrite_checkbox,
+						header_action: {
+							text: 'Todos los negativos',
+							visible_when: (models, compra) => has_negative_candidates(models, compra),
+							run: mark_all_negatives,
+						},
+						table_width: 190,
 					},
 					{
 						text: 'Iva',

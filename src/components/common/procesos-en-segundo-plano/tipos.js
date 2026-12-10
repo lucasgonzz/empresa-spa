@@ -57,6 +57,12 @@ export const TIPOS = {
 		etiqueta: 'Eliminación masiva',
 		detalle: DETALLE_GENERICO,
 	},
+	reseteo_stock: {
+		icono: 'bi-arrow-counterclockwise',
+		acento: '180, 68, 63',
+		etiqueta: 'Poner stock en cero',
+		detalle: DETALLE_GENERICO,
+	},
 	exportacion: {
 		icono: 'bi-box-arrow-down',
 		acento: '40, 167, 69',
