@@ -9,6 +9,9 @@
 const componente_integraciones_tienda_online = () => import('@/components/abm/integraciones/TiendaOnline')
 // Solapa WhatsApp de Integraciones: estado de la conexion (sin credenciales). Ver src/models/whatsapp_bot_config.js.
 const componente_integraciones_whatsapp = () => import('@/components/abm/integraciones/WhatsApp')
+// Solapa Facebook e Instagram de Integraciones (misión meta-conexion-clientes): conexión con Meta, no es un
+// modelo con tabla. Ver src/models/integracion_meta.js.
+const componente_integraciones_meta = () => import('@/components/abm/integraciones/meta/Index')
 // Diseños de Vender (mision diseno-vender-configurable, 28/9/2026): editor de arrastrar y soltar,
 // no un formulario. Ver src/models/vender_layout.js.
 const componente_disenos_de_vender = () => import('@/components/abm/disenos-de-vender/Index')
@@ -204,6 +207,7 @@ export default {
 						'platform_connector',
 						'integracion_tienda_online',
 						'whatsapp_bot_config',
+						'integracion_meta',
 					],
 					// Etiqueta propia de la solapa, cuando el plural del modelo no es el nombre
 					// con el que el dueño del negocio piensa esa integracion ("Conectores de
@@ -216,12 +220,15 @@ export default {
 					nombres: {
 						platform_connector: 'Sistema',
 						whatsapp_bot_config: 'WhatsApp',
+						integracion_meta: 'Facebook e Instagram',
 					},
 					// La configuracion del bot de WhatsApp es parte de "Agentes de IA": sin esa
 					// extension la solapa no se ofrece (ni en las pestañas, ni por URL, ni en el
 					// buscador del ABM). Las otras dos solapas de Integraciones no cambian.
 					models_if_has_extencion: {
 						whatsapp_bot_config: 'agentes_ia',
+						// La conexión con Meta la usa el asistente de IA: misma extensión.
+						integracion_meta: 'agentes_ia',
 					},
 					// Solapas que montan un componente propio en vez del ABM generico.
 					// 'integracion_tienda_online' no es un modelo: no tiene tabla, ni store, ni
@@ -231,6 +238,8 @@ export default {
 						// 🔴 WhatsApp NO usa el ABM generico: ese listaba/editaba la clave de Kapso y el
 						// secreto del webhook. El componente solo muestra el estado de la conexion.
 						whatsapp_bot_config: componente_integraciones_whatsapp,
+						// Conexión de Facebook e Instagram (no es un modelo: ver integracion_meta.js).
+						integracion_meta: componente_integraciones_meta,
 					},
 				},
 				// Extension: Autopartes (slug compatibilidad_vehiculos)
