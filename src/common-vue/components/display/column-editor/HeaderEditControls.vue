@@ -55,19 +55,25 @@ export default {
 .header-edit-controls
 	display: contents
 
-	// Interruptor de salto de línea: aparece al pasar por el título, y se queda visible si está activo.
+	// Interruptor de salto de línea: va SUPERPUESTO al título (no ocupa lugar en la fila), así en una columna angosta
+	// el nombre se sigue reconociendo (cortado con "…"). Aparece al pasar por el título y se queda visible si está activo.
+	// Se posiciona contra .cont-th (position: relative), a la izquierda de la manija del borde derecho.
 	.header-edit-controls__wrap
-		flex: 0 0 auto
+		position: absolute
+		top: 50%
+		right: 12px
+		transform: translateY(-50%)
+		z-index: 2
 		display: inline-flex
 		align-items: center
 		justify-content: center
 		width: 26px
 		height: 26px
-		margin-left: 6px
 		padding: 0
 		border: 1px solid currentColor
 		border-radius: 8px
-		background: transparent
+		// Fondo del encabezado (sólido): superpuesto al título, el texto de abajo no tiene que pisar el ícono.
+		background: var(--bg-table-header, #2C2C2C)
 		// Hereda el color del título (claro sobre el encabezado oscuro de las dos tablas).
 		color: inherit
 		font-size: 15px
@@ -77,10 +83,14 @@ export default {
 		transition: opacity .15s ease, background-color .15s ease, border-color .15s ease
 
 		&:hover, &:focus-visible
-			background: rgba(128, 128, 128, .3)
+			background: #4a4a4a
 
+	// Activo y sin el mouse encima: una insignia compacta, para tapar lo menos posible del título.
 	.header-edit-controls__wrap--active
 		opacity: 1
+		width: 20px
+		height: 20px
+		font-size: 12px
 		background: var(--color-primary)
 		border-color: var(--color-primary)
 		color: #fff
@@ -122,6 +132,12 @@ export default {
 // El interruptor se ve al pasar el mouse por el encabezado.
 th:hover .header-edit-controls__wrap
 	opacity: 1
+
+// Con el mouse en el encabezado el interruptor vuelve a su tamaño normal (más fácil de tocar) y se lee sobre el título.
+th:hover .header-edit-controls__wrap--active
+	width: 26px
+	height: 26px
+	font-size: 15px
 
 @media (prefers-reduced-motion: reduce)
 	.header-edit-controls .header-edit-controls__wrap, .header-edit-controls .header-edit-controls__resize::after

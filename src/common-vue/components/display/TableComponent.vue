@@ -1147,6 +1147,8 @@ mixins: [column_editing_table],
 		box-shadow: inset 0 -3px 0 0 var(--color-primary)
 
 .table-component-th
+	// Los controles del título (interruptor de salto) se posicionan superpuestos contra este contenedor.
+	position: relative
 	display: flex
 	flex-direction: row
 	align-items: center
