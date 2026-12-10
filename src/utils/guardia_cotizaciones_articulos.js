@@ -11,7 +11,19 @@ export function instalar_guardia_cotizaciones(instancia, prefijo = '/api/') {
 		let datos = config.data
 		let contrato = datos && typeof datos === 'object' && JSON.stringify(datos).indexOf('cotizacion_origen') >= 0
 		if (!escritura || !contrato || !/(^|\/)(sale|budget)(\/|$)/.test(ruta)) return config
-		return instancia.get(prefijo + 'vender/cotizaciones-articulos').then(function (res) {
+		/*
+			Banderas del interceptor global de main.js para este GET de verificación. Los toasts rojos genéricos
+			("No pudimos conectarnos...", "Volvé a intentar...") se callan SIEMPRE: quien llama (guardar la venta, la
+			subida desde el equipo) ya avisa, y un "volvé a intentar" empuja al cajero a cargar la venta de nuevo
+			cuando en realidad cayó al equipo (venta duplicada con otro uuid). `skip_navigation_cancel` se hereda
+			del pedido original: la subida en segundo plano no se corta por cambiar de pantalla.
+		*/
+		let opciones = {
+			skip_global_error_event: true,
+			skip_global_validation_toast: true,
+			skip_navigation_cancel: Boolean(config.skip_navigation_cancel),
+		}
+		return instancia.get(prefijo + 'vender/cotizaciones-articulos', opciones).then(function (res) {
 			/*
 				El servidor contestó OK pero no conserva cotizaciones por artículo: no es una falla de red (sin
 				`causa_de_red`), la venta NO cae al equipo. El mensaje es el mismo de siempre.

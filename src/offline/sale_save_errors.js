@@ -33,8 +33,10 @@ export function is_session_problem(status, data) {
  * - `error_del_servidor`: 5xx, y 408/425/429 (el servidor no la procesó por carga o tiempo).
  * - `sesion`: ver is_session_problem().
  * - `cancelada`: el POST se canceló por cambio de pantalla (no se sabe si llegó; no duplica).
- * - null: no es un error de axios (un TypeError posterior al guardado, un request cancelado, el 422 de
- *   fecha armado en el cliente: la venta pudo haberse guardado y no hay forma de saberlo) o es un 4xx de
+ * - `cancelada`: ver más arriba (el POST se canceló por cambio de pantalla; también la guardia de
+ *   cotizaciones puede traer esta causa).
+ * - null: no es un error de axios (un TypeError posterior al guardado, el 422 de fecha armado en el
+ *   cliente: la venta pudo haberse guardado y no hay forma de saberlo) o es un 4xx de
  *   negocio (400, 403 de bloqueo/prueba vencida, 404, 409, 422): guardarlo en el equipo sólo haría que
  *   se rechace después, y el bloqueo por cobranza no se puede saltear vendiendo "offline".
  *

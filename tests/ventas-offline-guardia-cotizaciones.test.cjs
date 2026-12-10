@@ -20,7 +20,7 @@ function instancia_falsa(respuesta_del_get) {
 	const instancia = {
 		interceptor: null,
 		interceptors: { request: { use(fn) { instancia.interceptor = fn } } },
-		get: () => respuesta_del_get(),
+		get: (url, opciones) => { instancia.ultimo_get = { url, opciones }; return respuesta_del_get() },
 	}
 	return instancia
 }
@@ -114,4 +114,26 @@ test('subida desde el equipo con la guardia fallando: queda como fallo reintenta
 	assert.equal(filas[0].rechazada_at, undefined, 'no es un rechazo')
 	assert.equal(filas[0].fallos_de_servidor, 1)
 	assert.ok(filas[0].reintentar_despues_de, 'queda con su pausa de reintento')
+})
+
+test('guardia: su GET calla los toasts globales y hereda skip_navigation_cancel del pedido original', async () => {
+	const { instalar_guardia_cotizaciones } = cargar('utils/guardia_cotizaciones_articulos.js')
+	const instancia = instancia_falsa(() => Promise.resolve({ data: { supported: true } }))
+	instalar_guardia_cotizaciones(instancia)
+
+	await instancia.interceptor({ url: '/api/sale', method: 'post', data: { cotizacion_origen: 1 } })
+	assert.equal(instancia.ultimo_get.opciones.skip_global_error_event, true)
+	assert.equal(instancia.ultimo_get.opciones.skip_global_validation_toast, true)
+	assert.equal(instancia.ultimo_get.opciones.skip_navigation_cancel, false)
+
+	await instancia.interceptor({ url: '/api/sale', method: 'post', data: { cotizacion_origen: 1 }, skip_navigation_cancel: true })
+	assert.equal(instancia.ultimo_get.opciones.skip_navigation_cancel, true, 'la subida en segundo plano no se corta')
+})
+
+test('guardar en el equipo con motivo cancelada limpia Vender sin redirigir', () => {
+	const fs = require('node:fs')
+	const fuente = fs.readFileSync(require('node:path').join(__dirname, '..', 'src/mixins/vender/guardar_venta/index.js'), 'utf8')
+	assert.match(fuente, /resetear_vender\(online = true, redirigir = true\)/)
+	assert.match(fuente, /if \(redirigir\) \{\s*this\.redirect_a_remito\(\)/)
+	assert.match(fuente, /resetear_vender\(false, !\(datos_del_historial && datos_del_historial\.motivo === 'cancelada'\)\)/)
 })

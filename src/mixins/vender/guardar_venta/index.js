@@ -155,7 +155,14 @@ export default {
 			}
 		},
 
-		resetear_vender(online = true) {
+		/**
+		 * Limpia Vender después de guardar una venta.
+		 *
+		 * @param {boolean} online true si la venta la confirmó el servidor (actualiza cliente y factura).
+		 * @param {boolean} redirigir false para NO volver a la vista de remito (cuando el guardado se
+		 *                            cortó porque el usuario cambió de pantalla: no hay que traerlo de vuelta).
+		 */
+		resetear_vender(online = true, redirigir = true) {
 
 			console.log('resetear_vender')
 
@@ -185,7 +192,9 @@ export default {
 
 			this.set_default_articles()
 
-			this.redirect_a_remito()
+			if (redirigir) {
+				this.redirect_a_remito()
+			}
 
 			this.setTotal()
 
@@ -631,7 +640,8 @@ export default {
 					vendedor que no se guardo y lo llevaria a cargarla de nuevo: dos ventas.
 				*/
 				try {
-					this.resetear_vender(false)
+					// Con `cancelada` el usuario ya se fue a otra pantalla: se limpia sin redirigirlo a Vender.
+					this.resetear_vender(false, !(datos_del_historial && datos_del_historial.motivo === 'cancelada'))
 				} catch (err) {
 					console.log('La venta quedo guardada en el equipo pero no se pudo limpiar Vender', err)
 					this.$toast.warning('La venta quedó guardada en este equipo, pero la pantalla no se pudo limpiar: tocá "Limpiar" antes de cargar la siguiente. No la vuelvas a guardar.', {
