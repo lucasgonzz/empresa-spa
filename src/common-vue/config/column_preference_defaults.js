@@ -16,7 +16,7 @@ export const column_preference_defaults = {
  * @param {Object} prop property del modelo (key, table_width, …)
  */
 export function default_column_width_for_property(prop) {
-	if (prop && prop.key === 'table_left_options' && !prop.table_width) {
+	if (prop && (prop.key === 'table_left_options' || prop.key === 'table_right_options') && !prop.table_width) {
 		return null
 	}
 	if (!prop) {
@@ -49,7 +49,7 @@ export function default_column_width_for_property(prop) {
  */
 export function fallback_column_width_px(key) {
 	// Sin una elección explícita, las acciones conservan su ancho automático histórico.
-	if (key === 'table_left_options') {
+	if (key === 'table_left_options' || key === 'table_right_options') {
 		return null
 	}
 	if (key && column_preference_defaults.narrow_property_keys.includes(key)) {
