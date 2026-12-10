@@ -55,3 +55,19 @@ export function build_reset_request(use_filtered_source, active_filters, ids) {
 		body: { articles_id: ids },
 	}
 }
+
+/**
+ * Decide si el reseteo manda los FILTROS al back (camino nuevo) o los IDS de lo que ve el usuario (camino de siempre).
+ *
+ * Con «filtrados» sólo se mandan filtros cuando la tabla está recortada ÚNICAMENTE por filtros de columna. Si el
+ * store marcó `filtered_without_filter_form` (texto del buscador, sucursal de la barra o ningún filtro con valor),
+ * el back reaplicaría un filtro más amplio que la tabla y pondría en cero artículos que el usuario no ve: ahí se
+ * usan los ids de lo descargado, como antes.
+ *
+ * @param {boolean} use_filtered_source true = menú de «todos los filtrados»; false = selección manual.
+ * @param {boolean} filtered_without_filter_form Flag del store del módulo article.
+ * @returns {boolean} true = mandar filtros (contar + POST); false = mandar ids (PUT).
+ */
+export function should_send_filters(use_filtered_source, filtered_without_filter_form) {
+	return !!use_filtered_source && !filtered_without_filter_form
+}

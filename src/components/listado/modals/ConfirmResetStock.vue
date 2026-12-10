@@ -14,6 +14,7 @@ import {
 	counting_text,
 	filtered_confirm_text,
 	selection_confirm_text,
+	should_send_filters,
 } from '@/utils/stock_reset_request'
 
 /** Id del modal de confirmación que abre el menú de «Resetear Stock a 0». */
@@ -44,12 +45,22 @@ export default {
 			return this.remembered_options_from_filter()
 		},
 		/**
-		 * Texto que muestra el modal: el de siempre en selección; en filtrados, "Contando…" y después el total real.
+		 * true si hay que mandar los filtros al back (filtrados y la tabla recortada sólo por filtros de columna).
+		 * Con el flag `filtered_without_filter_form` del store se usa el camino de siempre (ids de lo descargado).
+		 *
+		 * @return {boolean}
+		 */
+		send_filters() {
+			let module_state = this.$store.state.article || {}
+			return should_send_filters(this.use_filtered_source, module_state.filtered_without_filter_form)
+		},
+		/**
+		 * Texto que muestra el modal: el de siempre sin filtros; en filtrados, "Contando…" y después el total real.
 		 *
 		 * @return {string}
 		 */
 		confirm_text() {
-			if (!this.use_filtered_source) {
+			if (!this.send_filters) {
 				return selection_confirm_text
 			}
 			if (this.counting || this.filtered_total === null) {
@@ -67,15 +78,16 @@ export default {
 	},
 	methods: {
 		/**
-		 * Al abrirse este modal en modo «todos los filtrados», pide al back cuántos artículos coinciden con el
-		 * filtro. Sin filtros activos avisa y cierra. En modo selección no hace nada.
+		 * Al abrirse este modal con filtros de columna como único recorte, pide al back cuántos artículos coinciden
+		 * con el filtro. Sin filtros activos avisa y cancela la apertura. Con selección o con la tabla recortada por
+		 * algo que no viaja en los filtros no hace nada (se usan los ids de lo descargado).
 		 *
 		 * @param {Object} bv_event Evento de bootstrap-vue.
 		 * @param {string} modal_id Id del modal que se abre.
 		 * @return {void}
 		 */
 		on_modal_show(bv_event, modal_id) {
-			if (modal_id !== MODAL_ID || !this.use_filtered_source) {
+			if (modal_id !== MODAL_ID || !this.send_filters) {
 				return
 			}
 			let self = this
@@ -83,6 +95,10 @@ export default {
 			this.active_filters = this.resolve_active_filters_for_export() || []
 			if (!this.active_filters.length) {
 				this.$toast.error('No hay filtros activos: aplicá un filtro para poner el stock en cero.')
+				// Cancela la apertura del modal (y por las dudas lo cierra si ya estuviera visible).
+				if (bv_event && typeof bv_event.preventDefault === 'function') {
+					bv_event.preventDefault()
+				}
 				this.$bvModal.hide(MODAL_ID)
 				return
 			}
@@ -108,13 +124,14 @@ export default {
 			})
 		},
 		/**
-		 * Resetea stock a 0 según el dropdown que abrió la confirmación: con «todos los filtrados» manda los
-		 * filtros y el back trabaja en segundo plano; con selección manual manda los ids como siempre.
+		 * Resetea stock a 0: con filtros de columna como único recorte manda los filtros y el back trabaja en segundo
+		 * plano; en cualquier otro caso (selección manual o tabla recortada por buscador/sucursal) manda los ids de
+		 * lo que resuelve resolve_articles(), como siempre.
 		 *
 		 * @return {void}
 		 */
 		resetStock() {
-			if (this.use_filtered_source) {
+			if (this.send_filters) {
 				this.reset_filtered()
 				return
 			}
@@ -147,7 +164,8 @@ export default {
 			})
 		},
 		/**
-		 * Resetea el stock de los artículos seleccionados a mano (ids, PUT) y recarga cada uno.
+		 * Resetea el stock de los artículos seleccionados o descargados (ids, PUT, con el aviso de «sólo los descargados»
+		 * de resolve_articles) y recarga cada uno.
 		 *
 		 * @return {void}
 		 */
