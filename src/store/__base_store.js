@@ -908,6 +908,10 @@ export default function __base_store(options = {}) {
 				if (state.descarga_de_models_token !== token) {
 					return
 				}
+				// Señal de la API nueva de artículos (descripción por canal): sólo el store de article la usa.
+				if (state.model_name == 'article' && res.data && res.data.description_channels_available === true) {
+					commit('setDescriptionChannelsAvailable', true)
+				}
 				if (state.use_per_page) {
 					let loaded_models = res.data.models.data
 					if (res.data.models.current_page == 1) {

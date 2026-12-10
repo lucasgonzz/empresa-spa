@@ -24,6 +24,11 @@ function cargar(ruta, axios) {
 			mocks[nodo.source.value] = cargar('utils/fecha_automatica_de_venta.js')
 			continue
 		}
+		// Regla pura de qué error del guardado cae al equipo (misión ventas-offline-ante-errores): se carga real, no simulada.
+		if (nodo.source.value === '@/offline/sale_save_errors') {
+			mocks[nodo.source.value] = cargar('offline/sale_save_errors.js')
+			continue
+		}
 		mocks[nodo.source.value] = {}
 		for (const spec of nodo.specifiers) {
 			if (spec.imported) mocks[nodo.source.value][spec.imported.name] = () => ({})

@@ -1,3 +1,4 @@
+import { cuerpo_con_tercero } from '@/utils/billing_third_party'
 import { incoterms_opcional, mensaje_error_facturacion, aviso_resultado_fiscal, aviso_revision_fiscal } from '@/utils/facturacion'
 
 export default {
@@ -39,6 +40,17 @@ export default {
             },
             set(value) {
                 this.$store.commit('afip_ticket/set_incoterms', value)
+            }
+        },
+        /*
+            Tercero elegido en "Facturar a terceros" (objeto) o null: se factura al cliente de la venta.
+        */
+        billing_third_party: {
+            get() {
+                return this.$store.state.afip_ticket.billing_third_party
+            },
+            set(value) {
+                this.$store.commit('afip_ticket/set_billing_third_party', value)
             }
         },
         afip_tipo_comprobante_id: {
@@ -126,6 +138,13 @@ export default {
                         forma_de_pago: this.forma_de_pago,
                         permiso_existente: this.permiso_existente,
                         incoterms: this.incoterms,
+                        /*
+                            Id del tercero elegido (o null). Se copia aca, como el resto, porque
+                            send_request() sólo lee item.datos_afip y el store se limpia mientras
+                            corre la cadena. Con una sola venta seleccionada: el modal sólo
+                            ofrece el tercero en ese caso.
+                        */
+                        billing_third_party_id: this.billing_third_party ? this.billing_third_party.id : null,
                     },
                 }
             })
@@ -365,12 +384,18 @@ export default {
             this.$store.commit('afip_ticket/set_incoterms', 'FOB')
             this.$store.commit('afip_ticket/set_monto_a_facturar', '')
             this.$store.commit('afip_ticket/set_importe_personalizado_ivas', [])
+            // El tercero de una venta no puede quedar puesto para la siguiente (de otro cliente).
+            this.$store.commit('afip_ticket/set_billing_third_party', null)
         },
         send_request(index) {
             let self = this
             let item = this.afip_tickets_for_make[index]
 
-            return this.$api.post('afip-ticket', {
+            /*
+                cuerpo_con_tercero() devuelve ESTE mismo objeto si no hay tercero (cuerpo idéntico
+                al de siempre) y una copia con billing_third_party_id si lo hay.
+            */
+            let cuerpo = {
                 sale_id: item.sale.id,
                 ventas_afip_information_id: item.datos_afip.ventas_afip_information_id,
                 afip_tipo_comprobante_id: item.datos_afip.afip_tipo_comprobante_id,
@@ -384,7 +409,9 @@ export default {
                 forma_de_pago: item.datos_afip.forma_de_pago,
                 permiso_existente: item.datos_afip.permiso_existente,
                 incoterms: incoterms_opcional(item.datos_afip.incoterms),
-            })
+            }
+
+            return this.$api.post('afip-ticket', cuerpo_con_tercero(cuerpo, item.datos_afip.billing_third_party_id))
             .catch(err => {
                 /*
                     El backend rechaza con 422 y un message explicando por que (importe mayor al
