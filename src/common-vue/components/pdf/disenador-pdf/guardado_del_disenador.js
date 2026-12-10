@@ -41,6 +41,13 @@ import { env } from '@/runtime_config'
 */
 const CLAVES_DEL_DISENO = ['page_layout', 'paper_width_mm', 'printable_width_mm', 'margin_mm', 'paper_height_mm', 'header_layout', 'logo_size_mm', 'bold_columns']
 
+/*
+	Lo que el diseñador guarda de un diseño de "Lista de artículos" (modo catálogo, misión
+	pdf-articulos-listas-cc): solo la negrita de las columnas y la lista del diseño. Nada de la hoja ni
+	del encabezado (el del catálogo se diseña aparte con «Diseñar encabezado»).
+*/
+const CLAVES_DEL_CATALOGO = ['bold_columns', 'price_type_id']
+
 /* Comienzo del mensaje del 422 de columnas (PdfColumnProfileController::assert_sum_of_column_widths_not_exceeds_paper) */
 const MENSAJE_DEL_422_DE_COLUMNAS = 'La suma de los anchos visibles'
 
@@ -176,6 +183,10 @@ export default {
 		 * @returns {Object|null}
 		 */
 		datos_para_guardar() {
+			if (this.es_catalogo) {
+				return this.datos_para_guardar_del_catalogo()
+			}
+
 			if (this.es_ticket) {
 				return this.datos_para_guardar_del_ticket()
 			}
@@ -249,6 +260,30 @@ export default {
 
 			if (this.logo_tocado) {
 				datos.logo_size_mm = Number(this.logo_size_mm)
+			}
+
+			return datos
+		},
+		/**
+		 * Lo que viaja al guardar un diseño de "Lista de artículos" en modo catálogo (misión
+		 * pdf-articulos-listas-cc).
+		 *
+		 * - `pdf_column_options` COMPLETO (todas las columnas, visibles y ocultas, en milímetros contra
+		 *   el ancho útil del diseño) y `bold_columns`, siempre que la tabla cambió.
+		 * - `price_type_id`: la lista del diseño tal como está en el formulario (0 / vacío = sin lista →
+		 *   null). Viaja junto con la tabla para que el diseño reabierto conserve ambas cosas.
+		 * - NUNCA `page_layout`, la hoja (`paper_width_mm`, `margin_mm`...), `header_layout` ni
+		 *   `logo_size_mm`: un artículo no se imprime con cajas y el encabezado va por otro lado.
+		 *
+		 * @returns {Object}
+		 */
+		datos_para_guardar_del_catalogo() {
+			let datos = {}
+
+			if (this.tabla.columnas.length && this.tabla_cambiada) {
+				datos.pdf_column_options = opciones_para_guardar(this.tabla.columnas, this.tabla.visibles, this.ancho_util_de_la_tabla_mm, this.total_de_la_tabla)
+				datos.bold_columns = bold_columns_para_guardar(this.tabla.visibles)
+				datos.price_type_id = Number(this.model.price_type_id) > 0 ? Number(this.model.price_type_id) : null
 			}
 
 			return datos
@@ -460,8 +495,10 @@ export default {
 		aplicar_lo_guardado(datos, guardado) {
 			let self = this
 			let fuente = guardado || datos
+			/* En modo catálogo solo se copian la negrita y la lista: la hoja y el diseño de página no se tocan */
+			let claves = this.es_catalogo ? CLAVES_DEL_CATALOGO : CLAVES_DEL_DISENO
 
-			CLAVES_DEL_DISENO.forEach(function (clave) {
+			claves.forEach(function (clave) {
 				if (Object.prototype.hasOwnProperty.call(fuente, clave)) {
 					self.$set(self.model, clave, fuente[clave])
 				}
@@ -497,6 +534,7 @@ export default {
 				let opciones = guardado && Array.isArray(guardado.pdf_column_options) ? guardado.pdf_column_options : datos.pdf_column_options
 				this.$set(this.model, 'pdf_column_options', opciones)
 				this.armar_la_tabla(this.opciones_de_columnas)
+				this.poner_rotulos_de_la_lista()
 				if (this.seleccion && this.seleccion.tipo === 'columna') {
 					this.seleccion = null
 				}

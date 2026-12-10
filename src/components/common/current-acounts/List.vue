@@ -67,9 +67,32 @@ class="cc-lista">
                 </div>
             </template>
 
+            <!--
+                Misión whatsapp-numeros-del-cliente: en la cuenta corriente de un CLIENTE la columna «Detalle» se dibuja
+                por este slot (TableComponent sólo ofrece uno por celda): el botón de siempre y, al lado, el de WhatsApp
+                de los comprobantes pedidos (venta, nota de crédito, nota de débito y pago). El badge «Acopio» pasa a
+                esta misma celda. Proveedores y «Detalle» oculta: sólo el badge, como antes.
+            -->
             <template #table_left_options="{ model }">
+                <div
+                v-if="tiene_celda_de_detalle"
+                class="cc-celda-detalle"
+                :data-testid="'celda-current_acount-detalle-' + model.id">
+                    <b-badge
+                    v-if="model.sale && model.sale.en_acopio"
+                    variant="danger">Acopio</b-badge>
+                    <b-button
+                    variant="info"
+                    @click="showDetails(model)">{{ model.detalle }}</b-button>
+                    <whatsapp-btn
+                    v-if="envio_de_whatsapp(model)"
+                    :sale="envio_de_whatsapp(model).tipo === 'sale' ? model.sale : null"
+                    :current_acount="envio_de_whatsapp(model).tipo === 'sale' ? null : model"
+                    :account_client="from_model"
+                    :with_numbers_panel="true"></whatsapp-btn>
+                </div>
                 <b-badge
-                v-if="model.sale && model.sale.en_acopio"
+                v-else-if="model.sale && model.sale.en_acopio"
                 variant="danger">Acopio</b-badge>
             </template>
 
@@ -161,12 +184,33 @@ import print from '@/mixins/current_acounts/print'
 import { consolidada_en } from '@/utils/consolidar_desde_cuenta_corriente'
 import { abre_detalle_propio, detalle_de_movimiento_manual } from '@/utils/detalle_movimiento_manual'
 import { filtrar_movimientos_por_unidad } from '@/utils/cuentas_por_unidad'
+import { envio_pedido_del_movimiento } from '@/utils/whatsapp_numeros_del_cliente'
+// El formatter global propText devuelve '&nbsp' para table_left_options y la columna «Detalle» (que en la cuenta de
+// un cliente se dibuja por ese slot) quedaba con el encabezado en blanco. Sólo en esta vista, el encabezado de esa
+// celda conserva su título; el resto de los fields los arma TableComponent.
+const TableComponentConDetalle = {
+    extends: TableComponent,
+    computed: {
+        fields() {
+            const fields = TableComponent.computed.fields.call(this)
+            const detalle = this.visible_properties_for_table.find(prop => prop.celda_de_detalle)
+            if (!detalle) {
+                return fields
+            }
+            return fields.map(field => field.key === 'table_left_options'
+                ? Object.assign({}, field, { label: detalle.table_text || detalle.text })
+                : field)
+        },
+    },
+}
+
 export default {
     mixins: [current_acounts, print],
     components: {
-        TableComponent,
+        TableComponent: TableComponentConDetalle,
         BtnPaymentMethodsInfo: () => import('@/components/common/current-acounts/BtnPaymentMethodsInfo'),
         CerrarVenta: () => import('@/components/ventas/components/table-buttons/CerrarVenta'),
+        WhatsappBtn: () => import('@/common-vue/sale-print-buttons/WhatsappBtn'),
     },
     watch: {
         /**
@@ -276,14 +320,40 @@ export default {
             if (this.unidad_elegida !== null) {
                 props = props.filter(prop => prop.key !== 'saldo')
             }
+            // Misión whatsapp-numeros-del-cliente: en la cuenta de un cliente, «Detalle» se reemplaza en su lugar
+            // (conserva orden, título y ancho elegidos) por la celda con slot que lleva el botón de WhatsApp. Esa
+            // celda ya muestra el badge «Acopio», así que no se antepone la columna aparte.
+            if (this.from_model_name === 'client' && props.some(prop => prop.key === 'detalle')) {
+                return props.map(prop => prop.key === 'detalle'
+                    ? Object.assign({}, prop, { key: 'table_left_options', text: prop.text, celda_de_detalle: true })
+                    : prop)
+            }
             if (this.models.some(model => model.sale && model.sale.en_acopio)) {
                 return [{ key: 'table_left_options', text: 'Acopio' }, ...props]
             }
             return props
         },
+        /**
+         * La columna «Detalle» se dibuja por el slot table_left_options (cuenta corriente de un cliente).
+         *
+         * @returns {Boolean}
+         */
+        tiene_celda_de_detalle() {
+            return this.properties.some(prop => prop.celda_de_detalle)
+        },
     },
     methods: {
         consolidada_en,
+        /**
+         * Qué comprobante se manda por WhatsApp desde un movimiento (null = sin botón: saldo inicial, ajustes).
+         * Sólo decide el tipo: la URL del PDF la arma WhatsappBtn con la API del comercio.
+         *
+         * @param {Object} movimiento
+         * @returns {Object|null}
+         */
+        envio_de_whatsapp(movimiento) {
+            return envio_pedido_del_movimiento(movimiento, '')
+        },
         olvidar_ultima_seleccion_de_la_tabla() {
             if (this.$refs.tabla) {
                 this.$refs.tabla.last_selection = []
@@ -517,6 +587,11 @@ export default {
 		color: var(--color-text-secondary)
 
 // ─── Modal del detalle de un movimiento manual (ticket #182) ───
+.cc-celda-detalle
+	display: flex
+	align-items: center
+	gap: 6px
+
 // El b-modal se renderiza fuera de este componente (portal), por eso el <style> es global.
 .cc-detalle-manual
 	.cc-detalle-manual__datos

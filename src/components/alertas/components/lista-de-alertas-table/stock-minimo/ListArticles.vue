@@ -151,7 +151,7 @@
 			misma fila.
 		-->
 		<div
-		v-if="inventory_performance"
+		v-if="inventory_performance || !solo_lectura"
 		class="stock-minimo-barra m-b-10">
 
 			<div class="stock-minimo-search">
@@ -163,9 +163,26 @@
 				placeholder="Buscar por nombre, codigo de barras o codigo de proveedor"></b-form-input>
 			</div>
 
-			<b-button size="sm" :disabled="loading_articles" @click="excel_stock_minimo">Excel</b-button>
+			<!-- Sólo en la solapa Alertas: el aviso al iniciar (solo_lectura) nunca ofrece el filtro. -->
+			<b-form-checkbox
+			v-if="!solo_lectura"
+			switch
+			class="stock-minimo-filtro"
+			data-testid="stock-minimo-filtro-apagados"
+			v-model="solo_apagados">
+				Ver los que no avisan
+			</b-form-checkbox>
+
+			<!-- El Excel es siempre de los que avisan: con el filtro de apagados prendido no se ofrece. -->
+			<b-button v-if="inventory_performance && !solo_apagados" size="sm" :disabled="loading_articles" @click="excel_stock_minimo">Excel</b-button>
 			<props-to-show
+			v-if="inventory_performance"
 			model_name="inventory_performance"></props-to-show>
+		</div>
+
+		<div v-if="mensaje_guardado" role="alert" class="stock-minimo-mensaje m-b-10" data-testid="stock-minimo-mensaje">
+			<span>{{ mensaje_guardado }}</span>
+			<b-button size="sm" variant="link" aria-label="Cerrar aviso" @click="mensaje_guardado = ''">Cerrar</b-button>
 		</div>
 
 		<div v-if="$store.state.inventory_performance.articles_error" role="alert" class="m-b-10">
@@ -213,11 +230,11 @@
 		v-else-if="sin_resultados"
 		data-testid="stock-minimo-vacio-sin-resultados"
 		:icon_class="hay_busqueda_activa ? 'bi bi-search' : 'bi bi-check2-circle'"
-		:title="hay_busqueda_activa ? 'Ningún artículo coincide con la búsqueda' : 'No hay artículos con stock mínimo'"
-		:hint="hay_busqueda_activa ? 'Probá con otro nombre, código de barras o código de proveedor.' : 'Ningún artículo está por debajo del mínimo que tenés configurado.'"></empty-state>
+		:title="hay_busqueda_activa ? 'Ningún artículo coincide con la búsqueda' : (solo_apagados ? 'No hay artículos con el aviso apagado' : 'No hay artículos con stock mínimo')"
+		:hint="hay_busqueda_activa ? 'Probá con otro nombre, código de barras o código de proveedor.' : (solo_apagados ? 'Todos tus artículos avisan cuando bajan del mínimo.' : 'Ningún artículo está por debajo del mínimo que tenés configurado.')"></empty-state>
 
 		<!-- Caso 3: hay reporte y filas para mostrar -->
-		<template v-else-if="inventory_performance">
+		<template v-else-if="inventory_performance || solo_apagados">
 
 			<!-- Spinner de carga: se muestra arriba de la tabla sin ocultar las filas de la pagina anterior -->
 			<div
@@ -231,8 +248,34 @@
 			:key="fields_signature"
 			head-variant="dark"
 			responsive
+			primary-key="row_key"
 			:fields="fields"
 			:items="table_items">
+				<!-- «Avisar»: interruptor por artículo (todas sus sucursales). Al cambiarlo la fila sale de esta lista. -->
+				<template v-slot:cell(alertar_stock_minimo)="data">
+					<b-form-checkbox
+					v-if="puede_cambiar_avisar"
+					switch
+					data-testid="stock-minimo-avisar"
+					:checked="avisa(articles_stock_minimo[data.index])"
+					:aria-label="'Avisar stock mínimo de ' + articles_stock_minimo[data.index].name"
+					@change="cambiar_avisar(articles_stock_minimo[data.index], $event)"></b-form-checkbox>
+					<span v-else>{{ avisa(articles_stock_minimo[data.index]) ? 'Sí' : 'No' }}</span>
+				</template>
+
+				<!--
+					Un solo mínimo editable: el efectivo de la fila (`stock_min`, que la API deja con el de la
+					sucursal en una fila de sucursal). Se guarda contra el origen de esa fila. La columna
+					opcional «Stock mínimo del depósito» queda como texto histórico.
+				-->
+				<template v-slot:cell(stock_min)="data">
+					<stock-minimo-editable
+					:key="'min-'+row_key(articles_stock_minimo[data.index])"
+					:row="articles_stock_minimo[data.index]"
+					:nombre_sucursal="nombre_sucursal(origen_del_minimo(articles_stock_minimo[data.index]))"
+					:puede_editar="puede_editar_origen(articles_stock_minimo[data.index])"></stock-minimo-editable>
+				</template>
+
 				<!-- Columnas de tipo imagen: slot dinamico por cada una elegida por el usuario -->
 				<template
 				v-for="prop in image_fields"
@@ -259,16 +302,31 @@
 </template>
 <script>
 import inventory_performance from '@/mixins/inventory_performance'
+import inventory_performance_model from '@/models/inventory_performance'
 import { env } from '@/runtime_config'
+// Columnas con control que la solapa Alertas muestra siempre (aunque las preferencias guardadas no las traigan).
+const COLUMNAS_DE_LA_ALERTA = ['alertar_stock_minimo', 'stock_min']
+// Grupo contextual fijo a la izquierda en la solapa editable (anchos compactos; el nombre envuelve).
+const GRUPO_CONTEXTUAL = [{ key: 'name', ancho: 124 }, { key: 'stock_min', ancho: 112 }, { key: 'alertar_stock_minimo', ancho: 78 }]
 export default {
 	mixins: [inventory_performance],
 	components: {
 		EmptyState: () => import('@/common-vue/components/display/EmptyState'),
 		PropsToShow: () => import('@/common-vue/components/view/header/props-to-show/Index'),
 		TableThumbnailImages: () => import('@/common-vue/components/display/table/TableThumbnailImages'),
+		StockMinimoEditable: () => import('@/components/alertas/components/lista-de-alertas-table/stock-minimo/StockMinimoEditable'),
+	},
+	props: {
+		// true en el aviso al iniciar: sin filtro de apagados, sin «Avisar» ni mínimos editables.
+		solo_lectura: {
+			type: Boolean,
+			default: false,
+		},
 	},
 	data() {
 		return {
+			// Aviso de un guardado que falló (se muestra arriba de la tabla, role=alert).
+			mensaje_guardado: '',
 			// Texto tipeado en el buscador. Vive local hasta que el debounce lo confirma contra
 			// el store: evita disparar una request al backend por cada tecla presionada.
 			search_input: this.$store.state.inventory_performance.search,
@@ -299,6 +357,47 @@ export default {
 			let address = scope && scope.addresses.find(function (item) { return item.id == scope.address_id })
 			return address ? address.street : 'Sin sucursal asignada'
 		},
+		/**
+		 * Filtro «Ver los que no avisan». Al cambiarlo el store vuelve a la página 1 y se pide la lista de nuevo.
+		 */
+		solo_apagados: {
+			get() { return this.$store.state.inventory_performance.solo_apagados },
+			set(value) {
+				this.$store.commit('inventory_performance/set_solo_apagados', value)
+				this.fetch_articles()
+			},
+		},
+		/**
+		 * Quien está restringido a una sucursal (el scope no le deja elegir): sólo edita el mínimo de la suya.
+		 *
+		 * @returns {Boolean}
+		 */
+		restringido_a_sucursal() {
+			if (!!this.stock_minimo_scope && this.stock_minimo_scope.can_select === false) {
+				return true
+			}
+			// `article.edit_stock_only_sucursal` (la misma regla que la edición de stock por sucursal).
+			return !this.is_admin && this.can('article.edit_stock_only_sucursal')
+		},
+		/**
+		 * Id de la única sucursal que puede editar quien está restringido (null si no tiene una asignada).
+		 *
+		 * @returns {Number|null}
+		 */
+		sucursal_propia() {
+			let scope = this.stock_minimo_scope
+			let id = scope && scope.can_select === false ? scope.address_id : (this.user && this.user.address_id)
+			return id ? Number(id) : null
+		},
+		/**
+		 * «Avisar» y el mínimo general afectan a todas las sucursales: los edita quien tiene el permiso
+		 * del mínimo/máximo y no está restringido a una sucursal (el backend lo vuelve a verificar).
+		 *
+		 * @returns {Boolean}
+		 */
+		puede_cambiar_avisar() {
+			return !this.solo_lectura && this.can('article.stock_min_max') && !this.restringido_a_sucursal
+		},
 		selected_address: {
 			get() { return this.$store.state.inventory_performance.address_id },
 			set(value) {
@@ -313,7 +412,15 @@ export default {
 		 * @returns {Array}
 		 */
 		articles_stock_minimo() {
-			return this.$store.state.inventory_performance.articles_stock_minimo
+			let articles = this.$store.state.inventory_performance.articles_stock_minimo
+			if (!this.solo_lectura) {
+				return articles
+			}
+			// El aviso al iniciar nunca muestra los que no avisan, ni un instante con la lista compartida
+			// todavía cargada con apagados (un payload sin la propiedad conserva la fila).
+			return articles.filter(function (article) {
+				return article.alertar_stock_minimo !== false && article.alertar_stock_minimo !== 0
+			})
 		},
 		/**
 		 * true mientras se esta pidiendo la pagina actual al backend.
@@ -366,7 +473,7 @@ export default {
 		 * @returns {Boolean}
 		 */
 		sin_reporte_generando() {
-			return this.inventory_performance_generating && !this.inventory_performance
+			return this.inventory_performance_generating && !this.inventory_performance && !this.solo_apagados
 		},
 		/**
 		 * Caso "todavia no hay ningun reporte, y tampoco hay ninguno generandose": desde que
@@ -377,7 +484,7 @@ export default {
 		 * @returns {Boolean}
 		 */
 		sin_reporte_y_sin_generar() {
-			return !this.inventory_performance && !this.inventory_performance_generating
+			return !this.inventory_performance && !this.inventory_performance_generating && !this.solo_apagados
 		},
 		/**
 		 * Caso "hay reporte pero la pagina actual vino vacia": ya sea porque no hay articulos
@@ -386,29 +493,65 @@ export default {
 		 * @returns {Boolean}
 		 */
 		sin_resultados() {
-			return !!this.inventory_performance && !this.loading_articles && !this.$store.state.inventory_performance.articles_error && !this.articles_stock_minimo.length
+			// Con el filtro de apagados la lista se muestra aunque todavía no haya reporte.
+			return (!!this.inventory_performance || this.solo_apagados) && !this.loading_articles && !this.$store.state.inventory_performance.articles_error && !this.articles_stock_minimo.length
 		},
 		/**
 		 * Columnas configurables (props_to_show del store), ya resueltas por el usuario
 		 * (orden, visibilidad, ancho, salto de linea). No hay columnas fijas en este modulo
-		 * — es una tabla de solo lectura, sin edicion ni acciones por fila.
+		 * — salvo «Avisar» y «Stock mínimo»: en la solapa Alertas no pueden faltar, así que si las
+		 * columnas guardadas antes de esta función no las incluyen se agregan al final (el resto y su
+		 * orden no se tocan). El aviso al iniciar (solo_lectura) muestra las columnas tal cual.
 		 *
 		 * @returns {Array}
 		 */
 		dynamic_fields() {
-			return this.$store.state.inventory_performance.props_to_show || []
+			let props = this.$store.state.inventory_performance.props_to_show || []
+			if (this.solo_lectura || !props.length) {
+				return props
+			}
+			let faltantes = COLUMNAS_DE_LA_ALERTA.filter(function (key) {
+				return !props.some(function (prop) { return prop.key === key })
+			}).map(function (key) {
+				return Object.assign({}, inventory_performance_model.properties.find(function (prop) { return prop.key === key }), { not_show: false })
+			})
+			return props.concat(faltantes)
 		},
 		fields() {
 			let self = this
 			let fields = []
+			// Ancho mínimo de las columnas con control (el interruptor y el campo no se cortan).
+			let anchos_minimos = { alertar_stock_minimo: 90, stock_min: 120, stock_min_address: 130 }
 
-			this.dynamic_fields.forEach(function (prop) {
-				fields.push({
+			let props = this.dynamic_fields
+			// Grupo fijo de la solapa editable: nombre, mínimo y «Avisar» van primero y a la vista sin desplazar.
+			// Sólo si existen las tres; el resto de las columnas conserva su orden y su ancho guardado.
+			let grupo = this.solo_lectura ? [] : GRUPO_CONTEXTUAL.map(function (g) {
+				return props.find(function (prop) { return prop.key === g.key })
+			})
+			let con_grupo = grupo.length === GRUPO_CONTEXTUAL.length && grupo.every(function (prop) { return !!prop })
+			if (con_grupo) {
+				props = grupo.concat(props.filter(function (prop) { return grupo.indexOf(prop) === -1 }))
+			}
+			let izquierda = 0
+
+			props.forEach(function (prop) {
+				let fijo = con_grupo ? GRUPO_CONTEXTUAL.find(function (g) { return g.key === prop.key }) : null
+				let ancho = fijo ? fijo.ancho : (prop.table_width || anchos_minimos[prop.key])
+				let field = {
 					key: prop.key,
-					label: self.propText(prop, true, true),
+					label: prop.key === 'alertar_stock_minimo' ? 'Avisar' : self.propText(prop, true, true),
 					tdClass: prop.table_wrap_content ? '' : 'text-nowrap',
-					thStyle: prop.table_width ? { minWidth: prop.table_width + 'px' } : {},
-				})
+					thStyle: ancho ? { minWidth: ancho + 'px' } : {},
+				}
+				if (fijo) {
+					field.thStyle = { width: ancho + 'px', minWidth: ancho + 'px', maxWidth: ancho + 'px', left: izquierda + 'px' }
+					field.thClass = 'stock-minimo-fija'
+					field.tdClass = 'stock-minimo-fija' + (fijo.key === 'name' ? ' stock-minimo-fija--nombre' : '')
+					field.tdStyle = { left: izquierda + 'px', maxWidth: ancho + 'px' }
+					izquierda += ancho
+				}
+				fields.push(field)
 			})
 
 			return fields
@@ -426,7 +569,7 @@ export default {
 			return this.fields
 				.map(function (field) {
 					let width = field.thStyle && field.thStyle.minWidth ? field.thStyle.minWidth : ''
-					return field.key + ':' + width + ':' + (field.tdClass || '')
+					return field.key + ':' + width + ':' + (field.tdClass || '') + ':' + (field.thStyle && field.thStyle.left || '')
 				})
 				.join('|')
 		},
@@ -451,13 +594,19 @@ export default {
 			let items = []
 
 			this.articles_stock_minimo.forEach(function (article) {
-				let computed_item = {}
+				// Clave estable de la fila (artículo + sucursal de origen): sin ella la tabla reutiliza filas por
+				// posición y un campo con algo escrito saltaría a otro artículo al quitar una fila de arriba.
+				let computed_item = { row_key: self.row_key(article) }
 
 				self.dynamic_fields.forEach(function (prop) {
 					if (self.isImageProp(prop)) {
 						return
 					}
 					let model = self.resolve_pivot_model(article, prop)
+					// «Stock mínimo del depósito» (texto histórico): si una fila global antigua no lo trae, el efectivo.
+					if (prop.key === 'stock_min_address' && model.stock_min_address == null) {
+						model = Object.assign({}, model, { stock_min_address: article.stock_min })
+					}
 					computed_item[prop.key] = self.propertyText(model, prop)
 				})
 
@@ -468,6 +617,105 @@ export default {
 		},
 	},
 	methods: {
+		/**
+		 * Clave de una fila de la alerta: el mismo artículo puede aparecer una vez por sucursal.
+		 *
+		 * @param {Object} article
+		 * @returns {String}
+		 */
+		row_key(article) {
+			return article.id + '-' + ((article.pivot && article.pivot.address_id) || 'g')
+		},
+		/**
+		 * Origen del mínimo de la fila: lo que informe la API (`pivot.stock_min_address_id`, opcional)
+		 * y si falta el `address_id` del pivot. null = mínimo general.
+		 *
+		 * @param {Object} article
+		 * @returns {Number|null}
+		 */
+		origen_del_minimo(article) {
+			let pivot = article.pivot || {}
+			if (typeof pivot.stock_min_address_id != 'undefined') {
+				return pivot.stock_min_address_id || null
+			}
+			return pivot.address_id || null
+		},
+		/**
+		 * Nombre de una sucursal del scope (para el rótulo del campo).
+		 *
+		 * @param {Number|null} address_id
+		 * @returns {String}
+		 */
+		nombre_sucursal(address_id) {
+			let addresses = this.stock_minimo_scope && this.stock_minimo_scope.addresses ? this.stock_minimo_scope.addresses : []
+			let address = addresses.find(function (item) { return item.id == address_id })
+			return address ? address.street : ''
+		},
+		/**
+		 * El mínimo de la fila lo edita quien tiene el permiso; el general sólo si no está restringido,
+		 * el de una sucursal también quien está restringido a esa misma sucursal.
+		 *
+		 * @param {Object} article
+		 * @returns {Boolean}
+		 */
+		puede_editar_origen(article) {
+			if (this.solo_lectura || !this.can('article.stock_min_max')) {
+				return false
+			}
+			if (!this.restringido_a_sucursal) {
+				return true
+			}
+			// Restringido: sólo el mínimo de su sucursal (nunca el general ni el de otra, que la API rechazaría).
+			let origen = this.origen_del_minimo(article)
+			return !!origen && !!this.sucursal_propia && Number(origen) === this.sucursal_propia
+		},
+		/**
+		 * true si el artículo avisa: en la lista de los que no avisan es siempre false; en la normal,
+		 * lo que diga la API (una API anterior no manda el campo: avisa).
+		 *
+		 * @param {Object} article
+		 * @returns {Boolean}
+		 */
+		avisa(article) {
+			if (this.solo_apagados) {
+				return false
+			}
+			return article.alertar_stock_minimo !== false && article.alertar_stock_minimo !== 0
+		},
+		/**
+		 * Prende o apaga «Avisar» de un artículo: la fila sale de esta lista al instante (en la normal
+		 * porque dejó de avisar, en la de apagados porque empezó) y se guarda. Si falla, las filas vuelven
+		 * a su lugar (mientras la lista siga siendo la misma) y se avisa. Al terminar el último guardado
+		 * en curso se vuelve a pedir la página y el reporte (chips y contador del menú).
+		 *
+		 * @param {Object} article
+		 * @param {Boolean} valor Nuevo valor del interruptor
+		 */
+		cambiar_avisar(article, valor) {
+			let self = this
+			let state = this.$store.state.inventory_performance
+			let contexto = [state.solo_apagados, state.address_id, state.page, state.search].join('|')
+			let quitadas = []
+			this.mensaje_guardado = ''
+			this.$store.commit('inventory_performance/quitar_filas_de_articulo', { article_id: article.id, quitadas: quitadas })
+			this.$store.dispatch('inventory_performance/guardar_stock_minimo_alerta', {
+				article_id: article.id,
+				alertar_stock_minimo: !!valor,
+			})
+			.catch(function (err) {
+				let actual = self.$store.state.inventory_performance
+				if (contexto === [actual.solo_apagados, actual.address_id, actual.page, actual.search].join('|')) {
+					self.$store.commit('inventory_performance/restituir_filas_quitadas', quitadas)
+				}
+				let status = err && err.response ? err.response.status : null
+				self.mensaje_guardado = (status === 404 || status === 405)
+					? 'Esta función todavía no está disponible en tu versión. No se cambió nada.'
+					: 'No se pudo guardar el cambio de «Avisar» de «' + article.name + '». Quedó como estaba.'
+			})
+			.then(function () {
+				return self.$store.dispatch('inventory_performance/refrescar_tras_guardar')
+			})
+		},
 		excel_stock_minimo() {
 			let state = this.$store.state.inventory_performance
 			let params = new URLSearchParams()
@@ -683,6 +931,27 @@ export default {
 		line-height: 1.35
 		animation: stock-minimo-aviso-girar 1.6s linear infinite
 
+// Aviso de un guardado que falló: nota discreta con el mismo lenguaje de tokens que el aviso de regeneración.
+.stock-minimo-mensaje
+	display: flex
+	flex-direction: row
+	align-items: center
+	flex-wrap: wrap
+	gap: 8px
+	padding: 8px 12px
+	border-radius: var(--toolbar-btn-radius)
+	border: 1px solid var(--color-border)
+	background: var(--bg-section)
+	color: var(--color-text-primary)
+	text-align: left
+
+// Interruptor del filtro «Ver los que no avisan»: área táctil cómoda y sin cortar el texto en teléfono.
+.stock-minimo-filtro
+	min-height: 36px
+	display: flex
+	align-items: center
+	text-align: left
+
 // --- Barra: buscador + boton de columnas ------------------------------------------------------
 .stock-minimo-barra
 	display: flex
@@ -718,6 +987,25 @@ export default {
 		padding-right: 12px
 		font-size: 0.875rem
 		box-shadow: var(--toolbar-btn-shadow)
+
+// Grupo contextual fijo (nombre, mínimo, Avisar): queda pegado a la izquierda al desplazar la tabla.
+// Las celdas las dibuja b-table, de ahí el ::v-deep. El fondo evita que se vea lo que pasa por debajo.
+::v-deep th.stock-minimo-fija,
+::v-deep td.stock-minimo-fija
+	position: sticky
+	z-index: 2
+	box-sizing: border-box
+	padding-left: 6px
+	padding-right: 6px
+
+::v-deep td.stock-minimo-fija
+	background: var(--bg-card)
+
+::v-deep td.stock-minimo-fija--nombre
+	white-space: normal
+	overflow-wrap: anywhere
+	line-height: 1.25
+	font-size: 0.8125rem
 
 @keyframes stock-minimo-aviso-girar
 	from

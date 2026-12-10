@@ -27,8 +27,16 @@
 			</span>
 		</b-button>
 
+		<!--
+			Misión whatsapp-numeros-del-cliente: `with_numbers_panel` activa el panel de números (Ventas, Por
+			entregar y Acopios). En Presupuestos (`from_budget`) WhatsappBtn lo ignora y manda el PDF del
+			presupuesto, no el de una venta con el mismo id.
+		-->
 		<whatsapp-btn
-		:sale="sale"></whatsapp-btn>
+		class="cliente-btn-whatsapp"
+		:sale="sale"
+		:from_budget="from_budget"
+		:with_numbers_panel="true"></whatsapp-btn>
 	</div>
 </template>
 <script>
@@ -58,7 +66,17 @@ export default {
 	align-items: center
 	gap: 4px
 
+// Solo el nombre se achica: el boton de WhatsApp queda entero dentro de la celda.
+.cliente-btn-cont
+	min-width: 0
+	max-width: 100%
+
+.cliente-btn-cont > .cliente-btn-whatsapp
+	flex: 0 0 auto
+
 .cliente-btn
+	flex: 0 1 auto
+	min-width: 0
 	display: inline-flex
 	align-items: center
 	gap: 6px
@@ -107,4 +125,13 @@ export default {
 	overflow: hidden
 	text-overflow: ellipsis
 	white-space: nowrap
+</style>
+
+<style lang="sass">
+// Sin scoped: la celda es ancestro de esta plantilla. La mascara de `.cell-nowrap` (table/Tr.vue)
+// difumina los ultimos 26px y le come el boton de WhatsApp: se apaga solo en la celda que contiene
+// este control (`:has`), sin tocar las tablas compartidas.
+.cont-tr.cell-nowrap:has(.cliente-btn-cont)
+	-webkit-mask-image: none !important
+	mask-image: none !important
 </style>
