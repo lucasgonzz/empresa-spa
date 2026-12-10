@@ -389,6 +389,21 @@ export default {
 			description: 'Requiere tener Zipnova conectado en ABM → Integraciones. Destildalo para ofrecer solo tus formas de envío propias.',
 		},
 		{
+			/*
+				Misión soporte-t190-m66 (ticket #190): para negocios que entregan los retiros en un
+				depósito y no tienen local. Prendida, la ficha de cada producto de la tienda dice
+				«Retirá gratis por nuestro depósito» en lugar de «Retirá gratis por el local». Viene
+				apagada. Solo se ve si la API manda la clave (`mostrar_si_la_api_manda_la_clave`,
+				src/mixins/model_functions.js): si el sistema se publica antes de correr la migración,
+				la casilla se dibujaría apagada sin poder guardarse (la API ignora la clave sin columna).
+			*/
+			text: 'Mostrar «Retirá gratis por nuestro depósito» en la ficha del producto',
+			key: 'leyenda_retiro_deposito',
+			type: 'checkbox',
+			v_if_function: 'mostrar_si_la_api_manda_la_clave',
+			description: 'Para negocios que entregan los retiros en un depósito y no tienen local. Si se activa, la ficha de cada producto de la tienda dice «Retirá gratis por nuestro depósito» en lugar de «Retirá gratis por el local». Solo cambia ese texto de la ficha: el carrito y la pantalla de terminar la compra quedan igual. Si tu tienda no ofrece retiro, la ficha no muestra ninguna de las dos leyendas.',
+		},
+		{
 			text: 'Mostrar boton "Comprar ahora" en la ficha del articulo',
 			key: 'mostrar_comprar_ahora',
 			type: 'checkbox',
