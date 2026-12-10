@@ -107,14 +107,14 @@ export default {
 	},
 	methods: {
 		/**
-		 * Lleva a la solapa de la cola de publicaciones y carga su listado, igual que tocar la
-		 * solapa en la barra (la barra dispara la misma acción del store).
+		 * Lleva a la solapa de publicaciones salientes mostrando las que tienen error sin corregir,
+		 * de cualquier fecha (lo mismo que tocar la tarjeta de errores de esa solapa).
 		 *
 		 * @returns {void}
 		 */
 		ver_errores() {
 			this.$router.push({ params: { view: 'sinc-articulo-salientes' } })
-			this.$store.dispatch('sync_to_meli_article/getModels')
+			this.$store.dispatch('sync_to_meli_article/ver_errores_vigentes')
 		},
 		/**
 		 * Un contador con separador de miles, o 0 si no vino.
