@@ -2,7 +2,7 @@
 	<b-modal
 	id="scan-invoice-review"
 	size="xl"
-	title="Revisar el escaneo"
+	:title="titulo_modal"
 	hide-footer
 	no-close-on-backdrop
 	@hidden="limpiar_avisos_del_escaneo"
@@ -24,6 +24,20 @@
 			</div>
 
 			<div v-else>
+
+				<!--
+					Misión escaneo-proveedor-historial: un escaneo ya confirmado se abre en
+					sólo lectura (se deriva de `gestionado_at`, no de quién lo abrió). Se ve
+					el comprobante tal como se cargó, sin nada para modificar.
+				-->
+				<b-alert
+				v-if="solo_lectura"
+				show
+				variant="info"
+				class="scan-review__aviso"
+				data-testid="scan-solo-lectura">
+					{{ texto_aviso_solo_lectura }}
+				</b-alert>
 
 				<!-- ─── 1. Qué columnas detectó la IA y con cuánta certeza ─────────── -->
 				<div class="scan-review__bloque">
@@ -61,7 +75,7 @@
 				</div>
 
 				<b-alert
-				v-if="!es_factura_afip"
+				v-if="!es_factura_afip && !solo_lectura"
 				show
 				variant="secondary"
 				class="scan-review__aviso">
@@ -84,7 +98,7 @@
 					ahí le reconfiguraba la compra sin guardar nada a cambio.
 				-->
 				<b-alert
-				v-if="factura_bloqueada_por_modo && guardar_factura"
+				v-if="!solo_lectura && factura_bloqueada_por_modo && guardar_factura"
 				show
 				variant="warning"
 				class="scan-review__aviso">
@@ -113,13 +127,19 @@
 				-->
 				<div
 				class="scan-review__comprobante"
-				:class="{ 'scan-review__comprobante--sin-guardar': !va_a_guardar_factura }">
+				:class="{ 'scan-review__comprobante--sin-guardar': !solo_lectura && !va_a_guardar_factura }">
 
 					<!-- Franja superior: título y casilla de guardar -->
 					<div class="scan-review__franja-titulo">
 						<span class="scan-review__franja-texto">Comprobante escaneado</span>
 
 						<div class="scan-review__guardar">
+							<span
+							v-if="solo_lectura"
+							class="scan-review__nota"
+							data-testid="scan-factura-guardada">
+								{{ texto_factura_guardada }}
+							</span>
 							<!--
 								🔴 La casilla va PRIMERO, y de ella cuelga todo lo demás del panel.
 								Antes estaba abajo del aviso del modo de facturación y, peor, el
@@ -132,13 +152,14 @@
 								en vez de quedar prendida sin hacer nada.
 							-->
 							<b-form-checkbox
+							v-if="!solo_lectura"
 							v-model="guardar_factura"
 							:disabled="!hay_datos_de_comprobante">
 								Guardar los datos del comprobante en la compra
 							</b-form-checkbox>
 
 							<p
-							v-if="!hay_datos_de_comprobante"
+							v-if="!solo_lectura && !hay_datos_de_comprobante"
 							class="scan-review__nota m-b-0">
 								Cargá al menos el número, la fecha o el total del comprobante para poder guardarlo.
 							</p>
@@ -157,6 +178,7 @@
 							<div class="scan-review__dato">
 								<span class="scan-review__dato-label">Razón Social:</span>
 								<editable-cell
+								:solo_lectura="solo_lectura"
 								:value="factura.emisor_razon_social"
 								:dudoso="campo_dudoso(factura, 'emisor_razon_social')"
 								@input="set_campo_factura('emisor_razon_social', $event)"></editable-cell>
@@ -191,6 +213,7 @@
 								<div class="scan-review__dato">
 									<span class="scan-review__dato-label">Punto de Venta:</span>
 									<editable-cell
+									:solo_lectura="solo_lectura"
 									:value="factura.punto_venta"
 									:dudoso="campo_dudoso(factura, 'punto_venta') || campo_dudoso(factura, 'code')"
 									@input="set_numeracion('punto_venta', $event)"></editable-cell>
@@ -198,6 +221,7 @@
 								<div class="scan-review__dato">
 									<span class="scan-review__dato-label">Comp. Nro:</span>
 									<editable-cell
+									:solo_lectura="solo_lectura"
 									:value="factura.numero"
 									:dudoso="campo_dudoso(factura, 'numero') || campo_dudoso(factura, 'code')"
 									@input="set_numeracion('numero', $event)"></editable-cell>
@@ -207,6 +231,7 @@
 							<div class="scan-review__dato">
 								<span class="scan-review__dato-label">Fecha de Emisión:</span>
 								<editable-cell
+								:solo_lectura="solo_lectura"
 								:value="factura.issued_at"
 								tipo="fecha"
 								:dudoso="campo_dudoso(factura, 'issued_at')"
@@ -216,6 +241,7 @@
 							<div class="scan-review__dato">
 								<span class="scan-review__dato-label">CUIT:</span>
 								<editable-cell
+								:solo_lectura="solo_lectura"
 								:value="factura.emisor_cuit"
 								:dudoso="campo_dudoso(factura, 'emisor_cuit')"
 								@input="set_campo_factura('emisor_cuit', $event)"></editable-cell>
@@ -246,7 +272,7 @@
 						{{ contadores.nuevos }} nuevos ·
 						{{ contadores.excluidos }} excluidos
 						<span
-						v-if="contadores.se_descartan"
+						v-if="contadores.se_descartan && !solo_lectura"
 						class="scan-review__contadores-alerta">
 							· {{ contadores.se_descartan }} se descartan
 						</span>
@@ -263,16 +289,20 @@
 					class="scan-review__tabla"
 					data-tour="compras.tabla_escaneo">
 
-						<div v-if="articulos_de_otro_proveedor.length" class="scan-review__proveedor-todos">
+						<!--
+							Control general: prende o apaga de un clic la opción de todos los
+							artículos que hoy son de otro proveedor. Arranca apagado.
+						-->
+						<div v-if="articulos_de_otro_proveedor.length && !solo_lectura" class="scan-review__proveedor-todos">
 							<b-form-checkbox
 							switch
 							data-testid="scan-proveedor-todos"
 							:checked="todos_actualizan_proveedor"
 							:indeterminate="algunos_actualizan_proveedor && !todos_actualizan_proveedor"
 							@change="actualizar_proveedor_en_todos">
-								Cambiar proveedor principal en todos
+								Pasar todos a {{ nombre_proveedor_compra }} ({{ articulos_de_otro_proveedor.length }})
 							</b-form-checkbox>
-							<small>El código de esta factura se guarda para su proveedor en ambos casos.</small>
+							<small>Apagado, cada artículo sigue con su proveedor y su código. El código de esta factura queda guardado para {{ nombre_proveedor_compra }} en los dos casos.</small>
 						</div>
 
 						<div class="scan-review__fila scan-review__cabecera">
@@ -300,13 +330,16 @@
 							<div
 							class="scan-review__celda scan-review__celda--check"
 							data-label="Incluir">
-								<b-form-checkbox v-model="articulo.incluir"></b-form-checkbox>
+								<b-form-checkbox
+								v-model="articulo.incluir"
+								:disabled="solo_lectura"></b-form-checkbox>
 							</div>
 
 							<div
 							class="scan-review__celda"
 							data-label="Código">
 								<editable-cell
+								:solo_lectura="solo_lectura"
 								:value="articulo.codigo_proveedor"
 								:dudoso="campo_dudoso(articulo, 'codigo_proveedor')"
 								@input="$set(articulo, 'codigo_proveedor', $event)"></editable-cell>
@@ -316,6 +349,7 @@
 							class="scan-review__celda"
 							data-label="Producto / Servicio">
 								<editable-cell
+								:solo_lectura="solo_lectura"
 								:value="articulo.nombre"
 								:dudoso="campo_dudoso(articulo, 'nombre')"
 								@input="$set(articulo, 'nombre', $event)"></editable-cell>
@@ -325,6 +359,7 @@
 							class="scan-review__celda scan-review__celda--numero"
 							data-label="Cantidad">
 								<editable-cell
+								:solo_lectura="solo_lectura"
 								:value="articulo.cantidad"
 								tipo="numero"
 								:dudoso="campo_dudoso(articulo, 'cantidad')"
@@ -335,13 +370,14 @@
 							class="scan-review__celda scan-review__celda--numero"
 							data-label="Precio Unit.">
 								<editable-cell
+								:solo_lectura="solo_lectura"
 								:value="articulo.costo_unitario"
 								tipo="numero"
 								:dudoso="campo_dudoso(articulo, 'costo_unitario')"
 								@input="$set(articulo, 'costo_unitario', $event)"></editable-cell>
 								<!-- Misión aviso-precio-compras: costo anterior y variación de este renglón (sólo con la extensión). -->
 								<renglon-aviso
-								v-if="con_aviso && articulo.article_id"
+								v-if="con_aviso && !solo_lectura && articulo.article_id"
 								:aviso="aviso_de(articulo)"></renglon-aviso>
 							</div>
 
@@ -349,6 +385,7 @@
 							class="scan-review__celda scan-review__celda--numero"
 							data-label="% Bonif">
 								<editable-cell
+								:solo_lectura="solo_lectura"
 								:value="articulo.descuento_porcentaje"
 								tipo="numero"
 								placeholder="0"
@@ -388,6 +425,7 @@
 							class="scan-review__celda scan-review__celda--alicuota"
 							data-label="Alícuota IVA">
 								<b-form-select
+								:disabled="solo_lectura"
 								size="sm"
 								:value="articulo.iva_id"
 								:options="opciones_ivas_articulo"
@@ -424,11 +462,12 @@
 										{{ articulo.crear_en_catalogo ? 'Artículo nuevo' : 'Sin coincidencia segura' }}
 									</b-badge>
 									<b-form-checkbox
+									v-if="!solo_lectura"
 									v-model="articulo.crear_en_catalogo"
 									class="scan-review__crear">
 										Crear en el catálogo
 									</b-form-checkbox>
-									<span v-if="articulo.crear_en_catalogo && articulo.desvinculado" class="scan-review__criterio">
+									<span v-if="articulo.crear_en_catalogo && articulo.desvinculado && !solo_lectura" class="scan-review__criterio">
 										Revisá los códigos antes de crear el artículo.
 									</span>
 
@@ -440,12 +479,13 @@
 										decir cuáles. Ahora se ve antes, en la fila que lo sufre.
 									-->
 									<span
-									v-if="se_descarta(articulo)"
+									v-if="se_descarta(articulo) && !solo_lectura"
 									class="scan-review__descarte">
 										No se va a cargar
 									</span>
 									<b-form-select
-									v-if="tiene_candidatos(articulo)"
+									:disabled="solo_lectura"
+									v-if="tiene_candidatos(articulo) && !solo_lectura"
 									size="sm"
 									class="scan-review__candidatos"
 									:value="null"
@@ -453,6 +493,7 @@
 									@change="vincular(articulo, $event)"></b-form-select>
 								</template>
 								<b-button
+								v-if="!solo_lectura"
 								size="sm"
 								variant="outline-secondary"
 								:data-testid="'scan-vincular-' + articulo.fila"
@@ -460,30 +501,48 @@
 									{{ es_nuevo(articulo) ? 'Buscar artículo existente' : 'Cambiar artículo vinculado' }}
 								</b-button>
 								<b-button
-								v-if="!es_nuevo(articulo)"
+								v-if="!es_nuevo(articulo) && !solo_lectura"
 								size="sm"
 								variant="outline-secondary"
 								@click="marcar_como_nuevo(articulo)">
 									Crear como artículo nuevo
 								</b-button>
-								<b-form-checkbox
-								v-if="es_de_otro_proveedor(articulo)"
-								:checked="articulo.update_provider"
-								@change="actualizar_proveedor_en_filas([articulo], $event)"
-								switch
-								:data-testid="'scan-proveedor-' + articulo.fila">
-									Cambiar proveedor principal
-								</b-form-checkbox>
+								<!--
+									Artículo que hoy es de OTRO proveedor: se elige si pasa al proveedor de la
+									compra (arranca apagado). Muestra lo de hoy y, prendido, lo que quedaría.
+								-->
+								<div
+								v-if="es_de_otro_proveedor(articulo) && !solo_lectura"
+								class="scan-review__proveedor-fila">
+									<b-form-checkbox
+									:checked="articulo.update_provider"
+									@change="actualizar_proveedor_en_filas([articulo], $event)"
+									switch
+									:data-testid="'scan-proveedor-' + articulo.fila">
+										Pasar a {{ nombre_proveedor_compra }}
+									</b-form-checkbox>
+									<small class="scan-review__proveedor-linea">{{ texto_proveedor_hoy(articulo) }}</small>
+									<small
+									v-if="articulo.update_provider"
+									class="scan-review__proveedor-linea">{{ texto_proveedor_queda(articulo) }}</small>
+								</div>
+								<!-- En sólo lectura: lo que se decidió con el proveedor de este artículo. -->
+								<span
+								v-if="solo_lectura && texto_decision_proveedor(articulo)"
+								class="scan-review__decision"
+								:data-testid="'scan-decision-' + articulo.fila">
+									{{ texto_decision_proveedor(articulo) }}
+								</span>
 								<!-- Misión aviso-precio-compras: decidir renglón por renglón si el costo nuevo actualiza el artículo. -->
 								<b-form-checkbox
-								v-if="con_aviso && compra_actualiza_precios && articulo.article_id"
+								v-if="con_aviso && !solo_lectura && compra_actualiza_precios && articulo.article_id"
 								:checked="actualizar_costo_de(articulo)"
 								@change="$set(articulo, 'update_cost', $event)"
 								switch
 								:data-testid="'scan-costo-' + articulo.fila">
 									Actualizar costo
 								</b-form-checkbox>
-								<div v-if="articulo.buscar_articulo" class="scan-review__buscar-catalogo">
+								<div v-if="articulo.buscar_articulo && !solo_lectura" class="scan-review__buscar-catalogo">
 									<label :for="'scan-buscar-' + articulo.fila">Buscá por nombre o código del artículo</label>
 									<div class="scan-review__buscar-controles">
 										<b-form-input
@@ -531,6 +590,7 @@
 								<div class="scan-review__extra-campo">
 									<label class="scan-review__label">Cód. barras</label>
 									<editable-cell
+									:solo_lectura="solo_lectura"
 									:value="articulo.bar_code"
 									:dudoso="campo_dudoso(articulo, 'bar_code')"
 									@input="$set(articulo, 'bar_code', $event)"></editable-cell>
@@ -538,6 +598,7 @@
 								<div class="scan-review__extra-campo scan-review__extra-campo--alicuota">
 									<label class="scan-review__label">Alícuota IVA</label>
 									<b-form-select
+									:disabled="solo_lectura"
 									size="sm"
 									:value="articulo.iva_id"
 									:options="opciones_ivas_articulo"
@@ -546,6 +607,7 @@
 								<div class="scan-review__extra-campo">
 									<label class="scan-review__label">Notas</label>
 									<editable-cell
+									:solo_lectura="solo_lectura"
 									:value="articulo.notas"
 									:dudoso="campo_dudoso(articulo, 'notas')"
 									@input="$set(articulo, 'notas', $event)"></editable-cell>
@@ -589,6 +651,7 @@
 									<span class="scan-review__total-label">IVA</span>
 									<div class="scan-review__iva-selector">
 										<b-form-select
+										:disabled="solo_lectura"
 										size="sm"
 										:value="iva.iva_id"
 										:options="opciones_ivas"
@@ -603,6 +666,7 @@
 								<div class="scan-review__iva-campo">
 									<span class="scan-review__total-label scan-review__total-label--chica">Neto:&nbsp;$</span>
 									<editable-cell
+									:solo_lectura="solo_lectura"
 									:value="iva.neto"
 									tipo="numero"
 									@input="$set(ivas[index], 'neto', $event)"></editable-cell>
@@ -610,6 +674,7 @@
 								<div class="scan-review__iva-campo">
 									<span class="scan-review__total-label scan-review__total-label--chica">IVA:&nbsp;$</span>
 									<editable-cell
+									:solo_lectura="solo_lectura"
 									:value="iva.importe"
 									tipo="numero"
 									@input="$set(ivas[index], 'importe', $event)"></editable-cell>
@@ -627,6 +692,7 @@
 							<div class="scan-review__total-linea">
 								<span class="scan-review__total-label">Percepción IIBB:&nbsp;$</span>
 								<editable-cell
+								:solo_lectura="solo_lectura"
 								:value="factura.percepcion_iibb"
 								tipo="numero"
 								:dudoso="campo_dudoso(factura, 'percepcion_iibb')"
@@ -636,6 +702,7 @@
 							<div class="scan-review__total-linea">
 								<span class="scan-review__total-label">Percepción IVA:&nbsp;$</span>
 								<editable-cell
+								:solo_lectura="solo_lectura"
 								:value="factura.percepcion_iva"
 								tipo="numero"
 								:dudoso="campo_dudoso(factura, 'percepcion_iva')"
@@ -645,6 +712,7 @@
 							<div class="scan-review__total-linea scan-review__total-linea--total">
 								<span class="scan-review__total-label">Importe Total:&nbsp;$</span>
 								<editable-cell
+								:solo_lectura="solo_lectura"
 								:value="factura.total"
 								tipo="numero"
 								:dudoso="campo_dudoso(factura, 'total')"
@@ -715,7 +783,7 @@
 				-->
 				<b-alert
 				data-tour="compras.aviso_descartes"
-				v-if="articulos_que_se_descartan.length"
+				v-if="!solo_lectura && articulos_que_se_descartan.length"
 				show
 				variant="danger"
 				class="scan-review__aviso">
@@ -745,6 +813,7 @@
 				<!-- ─── 7. Pie ─────────────────────────────────────────────────────── -->
 				<div class="scan-review__pie">
 					<b-button
+					v-if="!solo_lectura"
 					variant="primary"
 					:disabled="confirmando || descartando || !hay_algo_para_cargar"
 					data-tour="compras.boton_confirmar_escaneo"
@@ -752,6 +821,7 @@
 						{{ confirmando ? 'Cargando…' : 'Confirmar y cargar en la compra' }}
 					</b-button>
 					<b-button
+					v-if="!solo_lectura"
 					variant="outline-danger"
 					:disabled="confirmando || descartando"
 					@click="descartar">
@@ -827,6 +897,8 @@ const ETIQUETAS_CRITERIO = {
 	provider_code: 'por código de proveedor',
 	name: 'por nombre',
 	manual: 'vinculado por vos',
+	// Artículo que se creó al confirmar el escaneo (se ve en la consulta de un escaneo confirmado).
+	creado: 'creado al confirmar',
 }
 
 /* Cuántos artículos a descartar se nombran en el aviso antes de resumir con "y N más". */
@@ -917,6 +989,11 @@ export default {
 		 * @returns {Object|null}
 		 */
 		pedido_de_avisos() {
+			// Consulta de un escaneo confirmado: no se piden avisos de precio de hoy sobre una compra vieja.
+			if (this.solo_lectura) {
+				return null
+			}
+
 			const compra = this.compra || {}
 
 			return armar_pedido({
@@ -928,6 +1005,74 @@ export default {
 		},
 		proveedor_de_la_compra() {
 			return (this.detalle && this.detalle.provider_id) || (this.compra && this.compra.provider_id)
+		},
+		/**
+		 * ¿El modal se abre sólo para consultar? Sí cuando el escaneo ya fue gestionado (confirmado):
+		 * se deriva del dato y no de quién lo abrió, así que un confirmado nunca queda editable.
+		 *
+		 * @returns {Boolean}
+		 */
+		solo_lectura() {
+			return !!this.detalle && !!this.detalle.gestionado_at
+		},
+		/**
+		 * Título del modal: el de la revisión, o "Factura escaneada" cuando es sólo consulta.
+		 *
+		 * @returns {String}
+		 */
+		titulo_modal() {
+			return this.solo_lectura ? 'Factura escaneada' : 'Revisar el escaneo'
+		},
+		/**
+		 * Nombre del proveedor de la compra que se está escaneando. Sale del detalle del escaneo y,
+		 * si no vino, de la compra del store (que sólo está cuando se llegó desde el listado).
+		 *
+		 * @returns {String}
+		 */
+		nombre_proveedor_compra() {
+			if (this.detalle && this.detalle.provider_name) {
+				return this.detalle.provider_name
+			}
+
+			if (this.compra && this.compra.provider && this.compra.provider.name) {
+				return this.compra.provider.name
+			}
+
+			return 'el proveedor de esta compra'
+		},
+		/**
+		 * Aviso de arriba en la consulta: cuándo se confirmó, qué se cargó y que no se puede modificar.
+		 *
+		 * @returns {String}
+		 */
+		texto_aviso_solo_lectura() {
+			let partes = ['Confirmado el ' + this.fecha_hora_legible(this.detalle ? this.detalle.gestionado_at : null) + '.']
+
+			if (this.detalle && this.detalle.aplicado) {
+				partes.push(this.texto_resumen(this.detalle.aplicado))
+			}
+
+			partes.push('Es una vista de consulta: no se puede modificar.')
+
+			return partes.join(' ')
+		},
+		/**
+		 * Qué pasó con el comprobante al confirmar, para la franja de título en la consulta.
+		 *
+		 * @returns {String}
+		 */
+		texto_factura_guardada() {
+			let aplicado = this.detalle && this.detalle.aplicado ? this.detalle.aplicado : {}
+
+			if (aplicado.factura_guardada === 'completa') {
+				return 'Comprobante guardado en la compra'
+			}
+
+			if (aplicado.factura_guardada === 'parcial') {
+				return 'Comprobante guardado en parte en la compra'
+			}
+
+			return 'El comprobante no se guardó'
 		},
 		articulos_de_otro_proveedor() {
 			return this.articulos.filter(articulo => this.es_de_otro_proveedor(articulo))
@@ -1498,7 +1643,10 @@ export default {
 					campos_dudosos: articulo.campos_dudosos || [],
 					match: match,
 					article_id: match.article_id,
-					update_provider: true,
+					// La opción de pasar al proveedor de la compra arranca APAGADA en toda fila.
+					update_provider: false,
+					// Qué se decidió con el proveedor al confirmar (sólo viene en la consulta de un confirmado).
+					decision_proveedor: typeof articulo.decision_proveedor === 'undefined' ? null : articulo.decision_proveedor,
 					desvinculado: false,
 					/* Los dos arrancan como los dejó el backend (§2.1). */
 					incluir: articulo.incluir !== false,
@@ -1935,15 +2083,27 @@ export default {
 			})
 
 			if (candidato) {
-				this.vincular_modelo(articulo, { id: candidato.article_id, name: candidato.nombre, provider_id: candidato.provider_id })
+				this.vincular_modelo(articulo, {
+					id: candidato.article_id,
+					name: candidato.nombre,
+					provider_id: candidato.provider_id,
+					provider_name: candidato.provider_name,
+					provider_code: candidato.codigo_principal,
+				})
 			}
 		},
 		vincular_modelo(articulo, candidato) {
 			// El código de la factura se conserva: el catálogo puede mostrar el de otro proveedor.
+			// Una fila que cambia de artículo arranca apagada, salvo que otra fila ya tenga ese artículo con una elección.
 			if (Number(articulo.article_id) !== Number(candidato.id)) {
 				let fila_del_mismo_articulo = this.articulos.find(fila => Number(fila.article_id) === Number(candidato.id))
-				articulo.update_provider = fila_del_mismo_articulo ? fila_del_mismo_articulo.update_provider : true
+				articulo.update_provider = fila_del_mismo_articulo ? fila_del_mismo_articulo.update_provider : false
 			}
+
+			// Proveedor y código principal que el artículo tiene hoy (el buscador los trae como `provider` y `provider_code`).
+			let nombre_proveedor = candidato.provider && candidato.provider.name ? candidato.provider.name : (candidato.provider_name || null)
+			let codigo_principal = candidato.provider_code || candidato.codigo_principal || null
+
 			this.$set(articulo, 'article_id', candidato.id)
 			this.$set(articulo, 'crear_en_catalogo', false)
 			this.$set(articulo, 'buscar_articulo', false)
@@ -1951,6 +2111,8 @@ export default {
 				estado: 'encontrado',
 				article_id: candidato.id,
 				provider_id: candidato.provider_id,
+				provider_name: nombre_proveedor,
+				codigo_principal: codigo_principal,
 				criterio: 'manual',
 				nombre_en_catalogo: candidato.name,
 				candidatos: [],
@@ -1968,6 +2130,84 @@ export default {
 			let proveedor_compra = Number(this.proveedor_de_la_compra)
 			return articulo.incluir && !this.es_nuevo(articulo)
 				&& proveedor_actual > 0 && proveedor_compra > 0 && proveedor_actual !== proveedor_compra
+		},
+		/**
+		 * Lo que el artículo tiene HOY: su proveedor principal y su código principal.
+		 *
+		 * @param {Object} articulo  Fila de la revisión.
+		 * @returns {String}  Ej.: "Hoy: Proveedor B · cód. ULTIMO-B"
+		 */
+		texto_proveedor_hoy(articulo) {
+			let match = articulo.match || {}
+			let nombre = match.provider_name || 'otro proveedor'
+			let codigo = match.codigo_principal ? 'cód. ' + match.codigo_principal : 'sin código'
+
+			return 'Hoy: ' + nombre + ' · ' + codigo
+		},
+		/**
+		 * Lo que quedaría si se prende la opción: el proveedor de la compra con el código leído en la factura.
+		 *
+		 * @param {Object} articulo  Fila de la revisión.
+		 * @returns {String}  Ej.: "Queda: Proveedor A · cód. ESCANEO-A"
+		 */
+		texto_proveedor_queda(articulo) {
+			let codigo = articulo.codigo_proveedor ? 'cód. ' + articulo.codigo_proveedor : 'sin código en esta factura'
+
+			return 'Queda: ' + this.nombre_proveedor_compra + ' · ' + codigo
+		},
+		/**
+		 * Lo que se decidió con el proveedor de un artículo al confirmar (sólo en la consulta).
+		 *
+		 * @param {Object} articulo  Fila con `decision_proveedor` ({estado, antes, despues} o null).
+		 * @returns {String}  "Pasó a …", "Siguió con …" o '' si no hubo decisión que mostrar.
+		 */
+		texto_decision_proveedor(articulo) {
+			let decision = articulo.decision_proveedor
+
+			if (!decision) {
+				return ''
+			}
+
+			let con_codigo = function (proveedor) {
+				return proveedor.nombre + ' · cód. ' + (proveedor.codigo || 'sin código')
+			}
+
+			if (decision.estado === 'paso') {
+				if (decision.despues && decision.despues.nombre) {
+					return 'Pasó a ' + con_codigo(decision.despues)
+				}
+
+				return 'Pasó a ' + this.nombre_proveedor_compra
+			}
+
+			if (decision.estado === 'siguio') {
+				if (decision.antes && decision.antes.nombre) {
+					return 'Siguió con ' + con_codigo(decision.antes)
+				}
+
+				return 'Siguió con su proveedor'
+			}
+
+			return ''
+		},
+		/**
+		 * Fecha y hora local legibles (DD/MM/AAAA HH:mm) de una fecha ISO del servidor.
+		 *
+		 * @param {String|null} fecha_iso
+		 * @returns {String}  Vacío si la fecha no se puede leer.
+		 */
+		fecha_hora_legible(fecha_iso) {
+			let fecha = fecha_iso ? new Date(fecha_iso) : null
+
+			if (!fecha || isNaN(fecha.getTime())) {
+				return ''
+			}
+
+			let dos = function (numero) {
+				return (numero < 10 ? '0' : '') + numero
+			}
+
+			return dos(fecha.getDate()) + '/' + dos(fecha.getMonth() + 1) + '/' + fecha.getFullYear() + ' ' + dos(fecha.getHours()) + ':' + dos(fecha.getMinutes())
 		},
 		actualizar_proveedor_en_todos(actualizar) {
 			this.actualizar_proveedor_en_filas(this.articulos_de_otro_proveedor, actualizar)
@@ -2030,7 +2270,8 @@ export default {
 		 * contrato con el backend, que no recibe ningún flag de "no lo cargues".
 		 */
 		confirmar() {
-			if (!this.uuid) {
+			// Consulta de un escaneo confirmado: no hay nada que confirmar.
+			if (this.solo_lectura || !this.uuid) {
 				return
 			}
 
@@ -2106,6 +2347,11 @@ export default {
 		 * todavía estaba leyendo la advertencia.
 		 */
 		enviar_confirmacion() {
+			// Defensa: en sólo lectura nunca se manda una confirmación.
+			if (this.solo_lectura) {
+				return
+			}
+
 			let self = this
 
 			let articulos = this.articulos
@@ -2230,7 +2476,8 @@ export default {
 		 * documento equivocado) deja el botón rojo prendido para siempre.
 		 */
 		descartar() {
-			if (!this.uuid) {
+			// Consulta de un escaneo confirmado: no se descarta.
+			if (this.solo_lectura || !this.uuid) {
 				return
 			}
 
@@ -2605,6 +2852,27 @@ export default {
 		font-size: 0.78rem
 		font-weight: 700
 		color: var(--color-text-primary)
+
+	// La opción de pasar un artículo al proveedor de la compra: el switch y sus dos líneas, apilados.
+	&__proveedor-fila
+		display: flex
+		flex-direction: column
+		gap: 2px
+		min-width: 0
+		white-space: normal
+
+		small
+			display: block
+			font-weight: 400
+			color: var(--color-text-secondary)
+			overflow-wrap: anywhere
+
+	// Lo que se decidió con el proveedor del artículo, en la consulta de un confirmado.
+	&__decision
+		font-size: 0.85rem
+		font-weight: 600
+		white-space: normal
+		overflow-wrap: anywhere
 
 	&__proveedor-todos
 		padding: 8px 12px

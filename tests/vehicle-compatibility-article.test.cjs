@@ -32,7 +32,7 @@ test('Listado sólo integra el grupo y el importador de compatibilidades con la 
 	const model = source('models/article.js')
 	const listing = source('views/Listado.vue')
 	const excel = source('components/listado/components/excel-dropdown-options/Index.vue')
-	assert.match(model, /group_title: 'Compatibilidad de vehículos',\s+if_has_extencion: 'compatibilidad_vehiculos'/)
+	assert.match(model, /group_title: 'Autopartes',\s+if_has_extencion: 'compatibilidad_vehiculos'/)
 	assert.match(model, /key: 'vehicle_compatibility_editor'[\s\S]*?if_has_extencion: 'compatibilidad_vehiculos'/)
 	assert.match(listing, /#vehicle_compatibility_editor="props"[\s\S]*?:model="props\.model"/)
 	assert.match(excel, /hasExtencion\('compatibilidad_vehiculos'\)[\s\S]*?can\('article\.update'\)/)

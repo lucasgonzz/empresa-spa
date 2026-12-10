@@ -16,12 +16,23 @@
 					<div class="col-12 col-sm-6 col-xl-2">
 						<label :for="'vehicle-fitment-brand-' + index">Marca</label>
 						<b-form-input :id="'vehicle-fitment-brand-' + index" :value="row.brand" :readonly="!can_edit"
-							maxlength="80" size="sm" @input="update_row(index, 'brand', $event)"></b-form-input>
+							maxlength="80" size="sm" list="vehicle-fitment-brands" autocomplete="off"
+							@focus="load_suggestions(row.brand, row.model)"
+							@input="update_row(index, 'brand', $event)"></b-form-input>
 					</div>
 					<div class="col-12 col-sm-6 col-xl-2">
 						<label :for="'vehicle-fitment-model-' + index">Modelo</label>
 						<b-form-input :id="'vehicle-fitment-model-' + index" :value="row.model" :readonly="!can_edit"
-							maxlength="80" size="sm" @input="update_row(index, 'model', $event)"></b-form-input>
+							maxlength="80" size="sm" list="vehicle-fitment-models" autocomplete="off"
+							@focus="load_suggestions(row.brand, row.model)"
+							@input="update_row(index, 'model', $event)"></b-form-input>
+					</div>
+					<div class="col-12 col-sm-6 col-xl-2">
+						<label :for="'vehicle-fitment-version-' + index">Versión</label>
+						<b-form-input :id="'vehicle-fitment-version-' + index" :value="row.version || ''" :readonly="!can_edit"
+							maxlength="80" size="sm" placeholder="Todas" list="vehicle-fitment-versions" autocomplete="off"
+							@focus="load_suggestions(row.brand, row.model)"
+							@input="update_row(index, 'version', $event)"></b-form-input>
 					</div>
 					<div class="col-6 col-sm-3 col-xl-2">
 						<label :for="'vehicle-fitment-year-from-' + index">Año desde</label>
@@ -50,6 +61,16 @@
 					class="text-danger small mt-2 mb-0">El año hasta debe ser igual o posterior al año desde.</p>
 			</fieldset>
 			<b-button v-if="can_edit" size="sm" variant="outline-primary" @click="add_row">Agregar vehículo</b-button>
+			<!-- Sugerencias del catálogo del comercio; se puede escribir un valor nuevo y se crea al guardar. -->
+			<datalist id="vehicle-fitment-brands">
+				<option v-for="name in suggestions.brands" :key="name" :value="name"></option>
+			</datalist>
+			<datalist id="vehicle-fitment-models">
+				<option v-for="name in suggestions.models" :key="name" :value="name"></option>
+			</datalist>
+			<datalist id="vehicle-fitment-versions">
+				<option v-for="name in suggestions.versions" :key="name" :value="name"></option>
+			</datalist>
 		</div>
 	</section>
 </template>
@@ -70,6 +91,10 @@ export default {
 			ready: false,
 			revision: null,
 			load_version: 0,
+			/* Sugerencias de marca, modelo y versión del catálogo del comercio (vehicle-catalog/suggestions). */
+			suggestions: { brands: [], models: [], versions: [] },
+			/* Respuestas ya pedidas, por marca + modelo normalizados, para no repetir la petición. */
+			suggestions_cache: {},
 		}
 	},
 	computed: {
@@ -166,14 +191,46 @@ export default {
 				this.$set(this.model, 'vehicle_compatibilities_revision', this.revision)
 			}
 		},
-		/* Abre un renglón vacío para agregar una combinación. */
+		/**
+		 * Pide las sugerencias de marca, modelo y versión. Se cachea por marca + modelo y un fallo
+		 * (API anterior, sin red) no bloquea el formulario: se puede escribir igual y no usa el indicador global.
+		 *
+		 * @param {string} brand Marca escrita en la fila (puede estar vacía).
+		 * @param {string} model Modelo escrito en la fila (puede estar vacío).
+		 * @returns {Promise} Siempre resuelve.
+		 */
+		load_suggestions(brand, model) {
+			const key = String(brand || '').trim().toLowerCase() + '|' + String(model || '').trim().toLowerCase()
+			if (this.suggestions_cache[key]) {
+				this.suggestions = this.suggestions_cache[key]
+				return Promise.resolve()
+			}
+
+			return this.$api.get('vehicle-catalog/suggestions', {
+				params: { brand: brand || '', model: model || '' },
+				skip_global_error_event: true,
+			})
+				.then(({ data }) => {
+					const loaded = {
+						brands: Array.isArray(data && data.brands) ? data.brands : [],
+						models: Array.isArray(data && data.models) ? data.models : [],
+						versions: Array.isArray(data && data.versions) ? data.versions : [],
+					}
+					this.$set(this.suggestions_cache, key, loaded)
+					this.suggestions = loaded
+				})
+				.catch(() => {
+					/* Sin sugerencias el campo sigue siendo de texto libre. */
+				})
+		},
+		/* Abre un renglón vacío para agregar una combinación (version null = sirve para todas las versiones). */
 		add_row() {
-			this.replace_rows([...this.rows, { brand: '', model: '', year_from: '', year_to: '', observation: null }])
+			this.replace_rows([...this.rows, { brand: '', model: '', version: null, year_from: '', year_to: '', observation: null }])
 		},
 		/* Actualiza el campo de una fila existente sin cambiar lo cargado de otras filas. */
 		update_row(index, field, value) {
 			const row = this.rows[index]
-			if (!row || row[field] === value || (field === 'observation' && !row[field] && !value)) {
+			if (!row || row[field] === value || ((field === 'observation' || field === 'version') && !row[field] && !value)) {
 				return
 			}
 

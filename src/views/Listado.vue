@@ -111,6 +111,10 @@
 			<vehicle-compatibility v-if="props.model" :model="props.model"></vehicle-compatibility>
 		</template>
 
+		<template #article_equivalences_editor="props">
+			<article-equivalences v-if="props.model" :model="props.model"></article-equivalences>
+		</template>
+
 		<template #stock>
 			<stock-input></stock-input>
 		</template>
@@ -222,6 +226,7 @@ export default {
 	name: 'Lisado',
 	components: {
 		VehicleCompatibility: () => import('@/components/listado/components/VehicleCompatibility'),
+		ArticleEquivalences: () => import('@/components/listado/components/article-equivalences/Index'),
 		ProductFactsProposal: () => import('@/components/listado/components/ProductFactsProposal'),
 		ViewComponent: () => import('@/common-vue/components/view/Index'),
 		ModelIndex: () => import('@/common-vue/components/model/Index'),
