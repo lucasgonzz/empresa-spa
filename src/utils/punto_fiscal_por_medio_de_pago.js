@@ -145,7 +145,8 @@ export function resolver_punto_fiscal(filas, payment_methods, afip_informations_
  * @param {Array} afip_informations Puntos de venta del negocio.
  * @param {Array} payment_methods Catálogo de medios de pago.
  * @param {boolean} punto_fiscal_activo Opción del negocio prendida.
- * @returns {object} {afip_information_id (o null), por_sucursal}.
+ * @returns {object} {afip_information_id (o null), por_sucursal, limpiar_punto_anterior}; limpiar_punto_anterior es
+ *   true sólo con la opción prendida, sin punto de sucursal y sin punto único de los medios.
  */
 export function punto_fiscal_sugerido_para_la_venta(sale, afip_informations, payment_methods, punto_fiscal_activo) {
 	// 1) La sucursal de la venta, como hasta ahora.
@@ -159,8 +160,24 @@ export function punto_fiscal_sugerido_para_la_venta(sale, afip_informations, pay
 	if (punto_fiscal_activo) {
 		let resolucion = resolver_punto_fiscal(filas_de_pago_de_la_venta(sale), payment_methods, afip_informations, null)
 		if (resolucion.estado === 'unico') {
-			return { afip_information_id: resolucion.afip_information_id, por_sucursal: false }
+			return { afip_information_id: resolucion.afip_information_id, por_sucursal: false, limpiar_punto_anterior: false }
 		}
+		// Opción prendida y sin punto que sugerir: el modal debe volver a «sin punto» y no heredar el de la venta anterior.
+		return { afip_information_id: null, por_sucursal: false, limpiar_punto_anterior: true }
 	}
-	return { afip_information_id: null, por_sucursal: false }
+	return { afip_information_id: null, por_sucursal: false, limpiar_punto_anterior: false }
+}
+
+/**
+ * Decide si el cambio del select de punto de venta lo hizo el cajero a mano.
+ * Se usa en el setter del v-model, antes de commitear el id: b-form-select emite `input` antes que `change`
+ * y entre los dos corre el watcher automático, así que el origen manual tiene que quedar marcado ya en `input`.
+ * Si el valor nuevo es igual al del store es un eco programático (la automática cambió el valor) y no es manual.
+ *
+ * @param {number|string} valor_nuevo Valor que emite el select.
+ * @param {number|string} valor_actual Valor que hoy tiene el store (vender.afip_information_id).
+ * @returns {string|null} 'manual' si cambió a mano; null si es un eco y no hay que marcar nada.
+ */
+export function origen_para_el_cambio_del_select(valor_nuevo, valor_actual) {
+	return Number(valor_nuevo) !== Number(valor_actual) ? 'manual' : null
 }

@@ -75,6 +75,9 @@ import set_afip_tipo_comprobante from '@/mixins/vender/set_afip_tipo_comprobante
 /* Estado (y boton manual) de la recuperacion de este catalogo si su pedido del arranque fallo. */
 import afip_information_recovery from '@/mixins/vender/afip_information_recovery'
 
+/* Decide si un cambio del select lo hizo el cajero a mano (ver el setter de afip_information_id). */
+import { origen_para_el_cambio_del_select } from '@/utils/punto_fiscal_por_medio_de_pago'
+
 /* Seleccion automatica del punto de venta segun el medio de pago (opcion por negocio, apagada por defecto). */
 import punto_fiscal_por_medio_de_pago from '@/mixins/vender/punto_fiscal_por_medio_de_pago'
 
@@ -126,7 +129,23 @@ export default {
 
 			},
 
+			/**
+
+			 * Setter del v-model. b-form-select emite input antes que change y entre los dos corre el watcher automatico:
+
+			 * si el valor difiere del que tiene el store (cambio del cajero) se marca el origen manual ANTES de commitear el id.
+
+			 * Si es igual es un eco programatico de la automatica y no se marca.
+
+			 */
+
 			set(value) {
+
+				if (origen_para_el_cambio_del_select(value, this.$store.state.vender.afip_information_id) === 'manual') {
+
+					this.$store.commit('vender/set_afip_information_origen', 'manual')
+
+				}
 
 				this.$store.commit('vender/setAfipInformationId', value)
 
