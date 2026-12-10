@@ -1,0 +1,55 @@
+// Fondo de las filas de sincronización (Mercado Libre, Tienda Nube y sugerencias de stock). La clase
+// la elige `clase_color_sync_meli` (src/utils/estado_sync_meli.js).
+//
+// Antes eran $green/$blue/$yellow/$red plenos y repetidos en dos vistas (así que sólo existían después
+// de visitar una de las dos): chillones, y sobre el amarillo no se leía la letra. Ahora es un tono
+// tenue, el texto de siempre del tema y una raya del color a la izquierda de la fila.
+
+:root
+	--fila-sync-exito-bg: rgba(5, 150, 105, 0.10)
+	--fila-sync-exito-acento: #059669
+	--fila-sync-pendiente-bg: rgba(217, 119, 6, 0.12)
+	--fila-sync-pendiente-acento: #d97706
+	--fila-sync-error-bg: rgba(220, 38, 38, 0.10)
+	--fila-sync-error-acento: #dc2626
+	--fila-sync-corregido-bg: rgba(37, 99, 235, 0.10)
+	--fila-sync-corregido-acento: #2563eb
+
+html.dark-mode
+	--fila-sync-exito-bg: rgba(52, 211, 153, 0.14)
+	--fila-sync-exito-acento: #34d399
+	--fila-sync-pendiente-bg: rgba(245, 158, 11, 0.16)
+	--fila-sync-pendiente-acento: #f59e0b
+	--fila-sync-error-bg: rgba(242, 139, 139, 0.16)
+	--fila-sync-error-acento: #f28b8b
+	--fila-sync-corregido-bg: rgba(77, 163, 255, 0.16)
+	--fila-sync-corregido-acento: #4da3ff
+
+// `!important` porque tiene que ganarle al fondo de celda de la tabla común y del tema oscuro.
+.sync-meli-success td
+	background: var(--fila-sync-exito-bg) !important
+	color: var(--color-text-primary)
+
+.sync-meli-success td:first-child
+	box-shadow: inset 3px 0 0 var(--fila-sync-exito-acento)
+
+.sync-meli-warning td
+	background: var(--fila-sync-pendiente-bg) !important
+	color: var(--color-text-primary)
+
+.sync-meli-warning td:first-child
+	box-shadow: inset 3px 0 0 var(--fila-sync-pendiente-acento)
+
+.sync-meli-danger td
+	background: var(--fila-sync-error-bg) !important
+	color: var(--color-text-primary)
+
+.sync-meli-danger td:first-child
+	box-shadow: inset 3px 0 0 var(--fila-sync-error-acento)
+
+.sync-meli-primary td
+	background: var(--fila-sync-corregido-bg) !important
+	color: var(--color-text-primary)
+
+.sync-meli-primary td:first-child
+	box-shadow: inset 3px 0 0 var(--fila-sync-corregido-acento)

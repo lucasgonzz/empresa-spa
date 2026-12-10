@@ -1,5 +1,6 @@
 import { instalar_guardia_cotizaciones } from '@/utils/guardia_cotizaciones_articulos'
 import { copiar_cotizacion } from '@/utils/cotizacion_por_articulo'
+import { estado_de_iva, flag, precio_del_item_incluye_iva } from '@/utils/iva_en_vender'
 import vender_mixin from '@/mixins/vender'
 import limpiar_vender from '@/mixins/vender/limpiar_vender'
 
@@ -691,6 +692,7 @@ export default {
 					name: article.name,
 					name_vender_personalizado: article.name_vender_personalizado || null,
 					article_variant_id: this.variante_del_renglon_de_presupuesto(article),
+					pdf_iva_rate: this.tasa_incluida_en_precio_de_presupuesto(article),
 				}
 
 				let pivot_info = {
@@ -764,6 +766,80 @@ export default {
 			return articles
 		},
 		/**
+		 * Evidencia del IVA en el precio que se guarda para el PDF. Una tasa explícita de 0
+		 * indica que ese precio no lleva IVA. null identifica un monto sin evidencia. En un
+		 * renglón reabierto se omite la clave para que la API pueda conservar la tasa original
+		 * cuando coincidan el artículo, la variante, el precio y los flags.
+		 *
+		 * @param {Object} item Renglón de Vender.
+		 * @param {Object} [price_row=item] Origen del precio si salió de «Varios precios».
+		 * @returns {number|null|undefined}
+		 */
+		tasa_incluida_en_precio_de_presupuesto(item, price_row = item) {
+			// Los checks determinan si el precio incluye IVA según las mismas reglas de Vender.
+			const iva_state = estado_de_iva(this.iva_aplicado, this.iva_en_articulos_sin_iva)
+			if (!iva_state.iva_aplicado) {
+				return 0
+			}
+
+			// El importe personalizado puede reemplazar un precio guardado por otro igual de monto.
+			if (price_row === item && item.price_vender_personalizado) {
+				return null
+			}
+			if (price_row.pivot) {
+				return undefined
+			}
+			// Una fila nueva de «Varios precios» surge de un importe informado, como el de balanza.
+			if (price_row !== item) {
+				return null
+			}
+
+			// En Monotributo con costeo fiscal activo, el catálogo no suma IVA al precio.
+			const es_monotributista = this.es_monotributista_del_negocio()
+			if (es_monotributista && this.owner && flag(this.owner.usar_condicion_fiscal_en_costeo)) {
+				return 0
+			}
+
+			if (item.is_article) {
+				// El catálogo conserva el importe fijado a mano en el artículo o la lista.
+				// Si puede ser el origen del precio, la alícuota del artículo no prueba su IVA.
+				const manual_article_price = item.price != null && item.price !== ''
+				const list_id = item.price_type_personalizado_id || (this.price_type && this.price_type.id)
+				const manual_list_price = Array.isArray(item.price_types) && item.price_types.some(list =>
+					list.id == list_id && list.pivot && flag(list.pivot.setear_precio_final)
+				)
+				const manual_currency_price = Array.isArray(item.price_type_monedas) && item.price_type_monedas.some(list =>
+					list.price_type_id == list_id && list.moneda_id == this.moneda_id && flag(list.setear_precio_final)
+				)
+				if (manual_article_price || manual_list_price || manual_currency_price) {
+					return null
+				}
+			}
+
+			// Un artículo sin IVA en su precio de lista sólo lo incorpora al activar el segundo check.
+			const tax_included = precio_del_item_incluye_iva(item, es_monotributista)
+				|| iva_state.iva_en_articulos_sin_iva
+			if (!tax_included) {
+				return 0
+			}
+
+			// Se lee la alícuota del catálogo usada al confeccionar este presupuesto nuevo.
+			const iva_models = this.$store.state.iva ? this.$store.state.iva.models : []
+			const catalog_tax = item.iva && typeof item.iva.percentage !== 'undefined'
+				? item.iva
+				: iva_models.find(model => model.id == item.iva_id)
+			// Un campo ausente o inválido no prueba una alícuota cero.
+			const percentage = catalog_tax ? catalog_tax.percentage : null
+			if (['Exento', 'Extento', 'No Gravado'].includes(percentage)) {
+				return 0
+			}
+			// Vender admite números y texto con coma decimal para las alícuotas.
+			const numeric_rate = typeof percentage === 'number' || (typeof percentage === 'string' && percentage.trim() !== '')
+				? Number(String(percentage).replace(',', '.'))
+				: NaN
+			return Number.isFinite(numeric_rate) && numeric_rate >= 0 && numeric_rate <= 100 ? numeric_rate : null
+		},
+		/**
 		 * La variante con la que un renglon de VENDER viaja al presupuesto (mision
 		 * presupuestos-con-variantes, 8/10/2026): un entero, 0 = sin variante.
 		 *
@@ -822,6 +898,8 @@ export default {
 			let precio = otro_precio.price_vender
 			let base = null
 			let base_descuentos = null
+			// La procedencia del precio se decide por la fila, no por el artículo que las agrupa.
+			const pdf_iva_rate = this.tasa_incluida_en_precio_de_presupuesto(article, otro_precio)
 
 			/*
 				`price_vender_con_recargos` es el precio FINAL de la fila, con los descuentos y/o los
@@ -895,6 +973,7 @@ export default {
 					name_vender_personalizado: article.name_vender_personalizado || null,
 					// La variante es la del renglon padre: todas sus filas de varios precios la comparten.
 					article_variant_id: this.variante_del_renglon_de_presupuesto(article),
+					pdf_iva_rate,
 					pivot: {
 						amount: cantidad,
 						price: precio,
@@ -920,6 +999,7 @@ export default {
 				name_vender_personalizado: article.name_vender_personalizado || null,
 				// Igual que en la rama de arriba: la variante del renglon padre, en la raiz.
 				article_variant_id: this.variante_del_renglon_de_presupuesto(article),
+				pdf_iva_rate,
 				amount: cantidad,
 				price: precio,
 				cost: otro_precio.pivot ? otro_precio.pivot.cost : article.cost,
@@ -939,6 +1019,7 @@ export default {
 			this.services.forEach(service => {
 				services.push({
 					id: service.id,
+					pdf_iva_rate: this.tasa_incluida_en_precio_de_presupuesto(service),
 					pivot: {
 						amount: service.amount,
 						price: service.price_vender,
@@ -956,6 +1037,7 @@ export default {
 			this.promocion_vinotecas.forEach(promo => {
 				promocion_vinotecas.push({
 					id: promo.id,
+					pdf_iva_rate: this.tasa_incluida_en_precio_de_presupuesto(promo),
 					pivot: {
 						amount: promo.amount,
 						price: promo.price_vender,
@@ -977,6 +1059,7 @@ export default {
 			this.combos.forEach(combo => {
 				combos.push({
 					id: combo.id,
+					pdf_iva_rate: this.tasa_incluida_en_precio_de_presupuesto(combo),
 					pivot: {
 						amount: combo.amount,
 						price: combo.price_vender,

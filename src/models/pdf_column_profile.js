@@ -139,6 +139,16 @@ export default {
 			],
 		},
 		{
+			/** Habilita la presentación del IVA en este diseño de Presupuesto. */
+			text: 'Desglosar IVA para responsables inscriptos',
+			key: 'show_budget_iva_breakdown',
+			type: 'checkbox',
+			value: 0,
+			show_when_model_name: 'budget',
+			not_show_on_table: true,
+			description: 'El desglose se imprime cuando el presupuesto conserva las alícuotas.',
+		},
+		{
 			/**
 			 * Controla si TODO el pie de página (total, subtotal, comisiones, costos y texto libre)
 			 * se imprime en cada hoja o solo en la última. Apagado (default) = solo en la última página.
