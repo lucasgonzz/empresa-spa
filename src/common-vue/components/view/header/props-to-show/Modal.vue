@@ -73,6 +73,7 @@ import {
 	bootstrap_module_column_preferences_if_needed,
 
 	clear_module_filters_after_column_change,
+	get_default_rows_for_model,
 
 	flatten_column_preference_rows_for_save,
 
