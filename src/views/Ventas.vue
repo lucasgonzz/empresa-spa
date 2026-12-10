@@ -79,6 +79,15 @@ data-tour="ventas.contenedor">
 						<i class="bi bi-envelope"></i>
 					</b-badge>
 
+					<!-- Distintivo amarillo: la venta tuvo devoluciones (notas de crédito con artículos) y cuántas -->
+					<b-badge
+					variant="warning"
+					data-testid="badge-devoluciones"
+					v-if="props.model.devoluciones_count > 0">
+						<i class="bi bi-arrow-return-left"></i>
+						{{ texto_badge_devoluciones(props.model.devoluciones_count) }}
+					</b-badge>
+
 					<!-- Distintivo visual para ventas contenedoras de facturación -->
 					<b-badge
 					variant="warning"
@@ -115,6 +124,7 @@ import clients from '@/mixins/clients'
 import print_sale from '@/mixins/print_sale'
 // import afip_ticket from '@/mixins/afip_ticket'
 import sale from '@/mixins/sale'
+import { texto_badge_devoluciones } from '@/utils/ventas_eliminadas_y_devoluciones'
 export default {
 	mixins: [clients, print_sale, sale],
 	components: { 
@@ -201,6 +211,15 @@ export default {
 		clearTimeout(this.timeout_refresco_totales)
 	},
 	methods: {
+		/**
+		 * Texto del badge de devoluciones ('1 devolución', '2 devoluciones'); se expone al template.
+		 *
+		 * @param {number|string} cantidad `devoluciones_count` de la venta.
+		 * @returns {string}
+		 */
+		texto_badge_devoluciones(cantidad) {
+			return texto_badge_devoluciones(cantidad)
+		},
 		reiniciar_filtros() {
 			this.$store.commit('sale/setVentasCobradasShowOption', 'cobradas-y-no-cobradas')
 			this.$store.commit('sale/setAfipTicketShowOption', 'con-y-sin-factura')

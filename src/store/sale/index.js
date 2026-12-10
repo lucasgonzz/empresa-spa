@@ -174,6 +174,16 @@ export default __base_store({
 		compensar_caja_delete: true,
 
 		/**
+		 * Cuerpo JSON del motivo de eliminación que viaja en el próximo DELETE
+		 * (`{exigir_motivo, sale_deletion_reason_id, deletion_reason_text}`), o null.
+		 *
+		 * Lo deja puesto el modal de eliminar venta antes de despachar `sale/delete`. Con null el DELETE
+		 * no manda cuerpo (asistente, borrado masivo y demás caminos que no piden motivo). La action
+		 * `delete` lo vuelve a null al terminar, bien o mal, para no arrastrarlo a otra venta.
+		 */
+		motivo_delete: null,
+
+		/**
 		 * true cuando el último listado que llegó vino PAGINADO por la API (contrato del 14/9/2026:
 		 * `sale/from-date/ventas/...?per_page=N`), o sea con `models` como paginador de Laravel y
 		 * `totales` del día completo al lado. false con la API vieja (que devuelve el array entero
@@ -285,6 +295,16 @@ export default __base_store({
 		 */
 		setCompensarCajaDelete(state, value) {
 			state.compensar_caja_delete = value
+		},
+		/**
+		 * Guarda el motivo de eliminación que se enviará en el próximo DELETE.
+		 *
+		 * @param {Object} state Estado del módulo.
+		 * @param {Object|null} value Cuerpo armado por `cuerpo_de_eliminacion`, o null para limpiarlo.
+		 * @returns {void}
+		 */
+		setMotivoDelete(state, value) {
+			state.motivo_delete = value
 		},
 		/**
 		 * Cambia el módulo/fuente consultada en endpoint from-date de ventas.
@@ -499,17 +519,26 @@ export default __base_store({
 		 * @returns {Promise}
 		 */
 		delete({ commit, state }) {
-			return axios.delete(`/api/${generals.methods.routeString(state.model_name)}/${state.delete.id}`, {
+			// Configuración del DELETE: la query `compensar_caja` y, si hay motivo, el cuerpo JSON.
+			const config = {
 				params: {
 					compensar_caja: state.compensar_caja_delete ? 1 : 0,
 				},
-			})
+			}
+			if (state.motivo_delete) {
+				config.data = state.motivo_delete
+			}
+			return axios.delete(`/api/${generals.methods.routeString(state.model_name)}/${state.delete.id}`, config)
 				.then(() => {
+					// Se limpia el motivo para que no viaje en la próxima baja.
+					commit('setMotivoDelete', null)
 					// La mutation `delete` de este store ya marca `totales_desactualizados`.
 					commit('delete')
 				})
 				.catch((err) => {
 					console.log(err)
+					// También con error (ej. 422): el motivo no se arrastra a otra venta.
+					commit('setMotivoDelete', null)
 					return Promise.reject(err)
 				})
 		},
