@@ -1,3 +1,6 @@
+/** Mensaje cuando no se pudo verificar (o no se conservan) las cotizaciones por artículo. */
+const MENSAJE_SIN_VERIFICAR = 'No se pudo verificar que el sistema conserve las cotizaciones por artículo. El comprobante no se guardó; volvé a intentar.'
+
 /** Verifica la capacidad ANTES de escribir: una sesión puede sobrevivir a una rotación del sistema. */
 export function instalar_guardia_cotizaciones(instancia, prefijo = '/api/') {
 	if (instancia._guardia_cotizaciones_articulos) return
@@ -9,7 +12,11 @@ export function instalar_guardia_cotizaciones(instancia, prefijo = '/api/') {
 		let contrato = datos && typeof datos === 'object' && JSON.stringify(datos).indexOf('cotizacion_origen') >= 0
 		if (!escritura || !contrato || !/(^|\/)(sale|budget)(\/|$)/.test(ruta)) return config
 		return instancia.get(prefijo + 'vender/cotizaciones-articulos').then(function (res) {
-			if (!res.data.supported) throw new Error('El sistema todavía no puede conservar las cotizaciones por artículo. Volvé a cargarlo antes de guardar.')
+			/*
+				El servidor contestó OK pero no conserva cotizaciones por artículo: no es una falla de red (sin
+				`causa_de_red`), la venta NO cae al equipo. El mensaje es el mismo de siempre.
+			*/
+			if (!res.data.supported) throw new Error(MENSAJE_SIN_VERIFICAR)
 			return config
 		}, function (causa) {
 			/*
@@ -19,7 +26,7 @@ export function instalar_guardia_cotizaciones(instancia, prefijo = '/api/') {
 				o no (un 404 de una API vieja, un 4xx de negocio). Sin esto el error no tenía forma de axios y la
 				venta se perdía con el servidor caído (misión ventas-offline-ante-errores, ronda 2).
 			*/
-			let error = new Error('No se pudo verificar que el sistema conserve las cotizaciones por artículo. El comprobante no se guardó; volvé a intentar.')
+			let error = new Error(MENSAJE_SIN_VERIFICAR)
 			error.causa_de_red = causa
 			throw error
 		})
