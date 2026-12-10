@@ -343,7 +343,8 @@ function unit_index(rows, key) {
  *
  * @param {Array} copy Filas clonadas (se modifican).
  * @param {string} key Key de la columna.
- * @param {string|null} before_key Key de la columna que queda a la derecha; null = al final.
+ * @param {string|null} before_key Key de la columna que queda a la derecha; null = al final; una key que no
+ *        existe en las filas = al principio.
  * @returns {Array} Las filas reordenadas y reindexadas.
  */
 function move_unit_in_copy(copy, key, before_key) {
@@ -353,6 +354,12 @@ function move_unit_in_copy(copy, key, before_key) {
 	}
 	let unit = copy[from_index]
 	let target_index = before_key === null || typeof before_key === 'undefined' ? -1 : unit_index(copy, before_key)
+	// Un before_key que no está en las filas (el th de table_left_options existe en pantalla aunque el modelo no
+	// tenga acciones a la izquierda) es "antes de la primera fila": así el resultado coincide con la línea de
+	// inserción, que se dibuja pegada al borde izquierdo de la tabla. Antes caía al final.
+	if (target_index === -1 && before_key !== null && typeof before_key !== 'undefined') {
+		target_index = 0
+	}
 	// Soltar antes de la propia unidad (o de una hermana del mismo bloque) no cambia nada.
 	if (target_index === from_index) {
 		return reindex_rows(copy)
