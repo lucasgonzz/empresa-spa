@@ -34,7 +34,11 @@
 	</div>
 </template>
 <script>
-import { props_to_show_modal_id } from '@/common-vue/helpers/column_preferences_helper'
+import {
+	bootstrap_module_column_preferences_if_needed,
+	props_to_show_modal_id,
+	table_column_preference_cache_is_loaded,
+} from '@/common-vue/helpers/column_preferences_helper'
 import {
 	choose_button_action,
 	props_to_show_restore_commit,
@@ -93,6 +97,12 @@ export default {
 			return has_editable_table(this.session_key)
 		},
 	},
+	data() {
+		return {
+			// true mientras se espera que baje el caché de preferencias para poder abrir la edición (nota c).
+			loading_preferences: false,
+		}
+	},
 	components: {
 		ModalComponent: () => import('@/common-vue/components/view/header/props-to-show/Modal'),
 	},
@@ -119,10 +129,46 @@ export default {
 			if (action === 'finish') {
 				this.finish_editing()
 			} else if (action === 'start') {
-				this.start_editing()
+				this.start_editing_when_ready()
 			} else {
 				this.$bvModal.show(this.modal_id)
 			}
+		},
+		/**
+		 * Abre la edición sólo cuando el caché de preferencias de columnas ya bajó. Con el caché frío las filas de la
+		 * sesión saldrían de los defaults del modelo y, si el usuario cambiara algo y guardara, pisaría su preferencia
+		 * guardada. Mientras baja no se abre nada y los toques extra se ignoran. Si no pudo bajar, no se abre.
+		 *
+		 * @returns {void}
+		 */
+		start_editing_when_ready() {
+			if (table_column_preference_cache_is_loaded(this.$store)) {
+				this.start_editing()
+				return
+			}
+			if (this.loading_preferences) {
+				return
+			}
+			let self = this
+			this.loading_preferences = true
+			if (this.$toast && this.$toast.info) {
+				this.$toast.info('Cargando las columnas guardadas…')
+			}
+			this.$store.dispatch('table_column_preference/getModels')
+			.then(function () {
+				self.loading_preferences = false
+				if (table_column_preference_cache_is_loaded(self.$store)) {
+					self.start_editing()
+				} else if (self.$toast && self.$toast.error) {
+					self.$toast.error('No se pudieron cargar las columnas guardadas. Probá de nuevo en un momento.')
+				}
+			})
+			.catch(function () {
+				self.loading_preferences = false
+				if (self.$toast && self.$toast.error) {
+					self.$toast.error('No se pudieron cargar las columnas guardadas. Probá de nuevo en un momento.')
+				}
+			})
 		},
 		/**
 		 * Abre la sesión de edición con las filas actuales de la preferencia (las mismas que muestra el modal).
@@ -155,22 +201,43 @@ export default {
 			close_session(this.session_key)
 			if (!rows_changed(initial_rows, rows) || !modal) {
 				// Nada que guardar: lo que se ve al salir tiene que ser lo guardado, no la vista previa.
-				this.restore_preview_snapshot(session.store_snapshot)
+				this.restore_preview_snapshot(session)
 				return
 			}
 			modal.save_rows(rows, { clear_filters: should_clear_filters(initial_rows, rows) })
 		},
 		/**
-		 * Devuelve al store del módulo las columnas de la foto tomada al abrir la sesión.
+		 * Al salir sin cambios deja la tabla mostrando lo guardado: devuelve la foto tomada al abrir la sesión, SÓLO si
+		 * el store todavía tiene lo que puso la vista previa (si otro escribió en el medio, eso es más nuevo), y después
+		 * vuelve a correr el arranque normal de preferencias por si la guardada llegó durante la edición.
 		 *
-		 * @param {Object|null} store_snapshot Foto de snapshot_props_to_show (null: no hay nada que restaurar).
+		 * @param {{store_snapshot: (Object|null), preview_props: (Array|null|undefined)}} session Sesión que se cierra.
 		 * @returns {void}
 		 */
-		restore_preview_snapshot(store_snapshot) {
-			let restore = props_to_show_restore_commit(store_snapshot, this.preference_scope)
+		restore_preview_snapshot(session) {
+			let restore = props_to_show_restore_commit(
+				session.store_snapshot,
+				this.preference_scope,
+				this.$store.state ? this.$store.state[this.model_name] : undefined,
+				session.preview_props
+			)
 			if (restore) {
 				this.$store.commit(this.model_name + '/' + restore.mutation, restore.payload)
 			}
+			// Guardado por typeof igual que en el hook de destrucción del mixin: el reintento es un paso opcional del cierre.
+			if (typeof this.reapply_saved_preferences === 'function') {
+				this.reapply_saved_preferences()
+			}
+		},
+		/**
+		 * Vuelve a correr el arranque normal de preferencias del módulo: si quedó sin columnas y el caché de preferencias
+		 * (y las dependencias del módulo) ya están listos, aplica la guardada. Si el módulo ya tiene columnas no hace nada.
+		 *
+		 * @returns {void}
+		 */
+		reapply_saved_preferences() {
+			let preference_type = this.preference_scope ? 'table_' + this.preference_scope : 'table'
+			bootstrap_module_column_preferences_if_needed(this.$store, this.model_name, preference_type)
 		},
 	},
 }
