@@ -10,6 +10,7 @@ import vender_set_total from '@/mixins/vender_set_total'
 import axios from 'axios'
 
 import sync_sales, { generar_offline_uuid } from '@/offline/sync_sales'
+import { decide_after_save_error, save_on_device_toast, short_error_detail } from '@/offline/sale_save_errors'
 import { env } from '@/runtime_config'
 
 /**
@@ -117,7 +118,11 @@ export default {
 				if (navigator.onLine && this.$store.state.auth.online) {
 					this.guardar_venta_online(offline_uuid)
 				} else {
-					this.guardar_venta_offline(offline_uuid)
+					// Ya arrancó sin conexión: el historial local anota ese motivo (misión ventas-offline-ante-errores).
+					this.guardar_venta_offline(offline_uuid, undefined, {
+						motivo: 'sin_conexion',
+						cliente_nombre: this.$store.state.vender.client ? this.$store.state.vender.client.name : null,
+					})
 				}
 			}
 		},
@@ -212,6 +217,18 @@ export default {
 				offline_uuid = generar_offline_uuid()
 			}
 
+			/*
+				Foto de la sesión y del cliente de ESTE intento, tomada antes del POST (misión
+				ventas-offline-ante-errores): un 503 de "sistema actualizando" desloguea en el interceptor
+				ANTES de que corra el catch, y sin la foto la venta subiría a nombre del empleado que
+				entre después. También es lo que ve el historial del modal "Offline".
+			*/
+			let foto_del_intento = {
+				owner_id: this.owner_id,
+				es_duenio: this.is_owner,
+				cliente_nombre: this.$store.state.vender.client ? this.$store.state.vender.client.name : null,
+			}
+
 			this.$store.dispatch('vender/vender', {
 				fecha_del_intento: fecha_del_intento,
 				discounts: this.get_models_by_id('discount', this.discounts_id),
@@ -278,68 +295,66 @@ export default {
 					return
 				}
 
+				/*
+					🔴 Qué hacer con el error lo decide la regla pura de offline/sale_save_errors.js
+					(decide_after_save_error). Los 422 de límite de crédito y de cobro QR ya se
+					resolvieron arriba, con su return: acá llegan el resto.
+
+					- `guardar_en_equipo` (misión ventas-offline-ante-errores, 10/12/2026): cualquier
+					  problema que NO sea una decisión del negocio —sin respuesta, un 5xx, 408/425/429,
+					  sesión vencida— guarda la venta en el equipo con el MISMO identificador que llevaba
+					  este POST, y se sube sola cuando el servidor responda. Si el servidor ya la había
+					  guardado (un 500 después del commit, un 504 del proxy), al subirla el backend
+					  devuelve la que ya existe y no crea otra. Antes sólo caía acá el caso "sin
+					  respuesta": un 500 con mensaje mostraba el texto y la venta se perdía (caso Hypermax).
+					- `mensaje_del_back` (422 de la lista de precios, 409, etc.): solo ese mensaje.
+					- `error_inesperado`: un error que NO es de axios (un TypeError en el .then de
+					  arriba, DESPUES de que el POST ya guardo y el store ya commiteo la venta) no tiene
+					  `response`: no se afirma que la venta no se guardó, se manda a mirar Ventas antes
+					  de reintentar (un reintento después de los 5 segundos del deduplicado la duplica).
+					- `error_generico`: con respuesta pero sin mensaje.
+				*/
+				let decision = decide_after_save_error(err)
+
+				if (decision.accion === 'guardar_en_equipo') {
+
+					/*
+						Sin respuesta del servidor (misión ingreso-sin-internet, 23/10/2026): el sistema pasa
+						a trabajar sin conexión y el mixin offline vuelve a preguntar por el servidor cada 30
+						segundos. Con un error del servidor o de sesión NO se toca `auth.online`: el sondeo
+						toma cualquier respuesta HTTP como "hay servidor" y dispararía a los 30 segundos una
+						sincronización completa (re-descarga de artículos); con `auth.online` en true el
+						reintento periódico ya sube la venta, respetando la pausa tras cada fallo.
+					*/
+					if (decision.motivo === 'sin_respuesta') {
+						this.$store.commit('auth/set_online', false)
+					}
+					this.$toast.warning(save_on_device_toast(decision.motivo), {
+						duration: 12000
+					})
+					this.guardar_venta_offline(offline_uuid, fecha_del_intento, {
+						motivo: decision.motivo,
+						detalle: short_error_detail(err),
+						cliente_nombre: foto_del_intento.cliente_nombre,
+						owner_id: foto_del_intento.owner_id,
+						es_duenio: foto_del_intento.es_duenio,
+					})
+					return
+				}
+
 				this.sonido_error()
 
-				/*
-					🔴 UN solo aviso por error, y elegido con `err.response` protegido.
+				if (decision.accion === 'mensaje_del_back') {
 
-					Aca habia un `console.log(err.response.data.message)` FUERA de toda guarda: sin
-					`response` --servidor caido, red cortada, timeout-- tiraba TypeError adentro del
-					catch y el vendedor se quedaba con el generico "Error al guardar venta" y nada
-					mas. Se noto recien ahora porque el POST de la venta apaga el aviso global del
-					interceptor (skip_global_error_event en store/vender/vender.js), que ademas del
-					mensaje del back callaba el toast de red: este catch es el unico que avisa.
-
-					- Con mensaje del back (422 de la lista de precios, 409, etc.): solo ese. Antes
-					  salian dos toasts, el generico arriba del que decia algo.
-					- Error de axios sin `response`: no hubo respuesta del servidor. No se afirma que
-					  la venta "no se guardo" a secas: si la conexion se corto DESPUES de que el POST
-					  llego, la venta existe, y un vendedor que reintenta pasados los 5 segundos del
-					  deduplicado del back la duplica. Por eso manda a mirar Ventas antes de reintentar.
-					- Con respuesta pero sin mensaje: el generico.
-					- Un error que NO es de axios (un TypeError en el .then de arriba, DESPUES de que
-					  el POST ya guardo y el store ya commiteo la venta) tampoco tiene `response`, y
-					  antes caia en la rama de red: "lo mas probable es que NO se haya guardado" era
-					  mentira y llevaba derecho al duplicado. Se distingue por isAxiosError: para ese
-					  caso el aviso manda a mirar Ventas sin afirmar nada.
-				*/
-				let mensaje_del_back = err && err.response && err.response.data && err.response.data.message
-					? err.response.data.message
-					: null
-
-				let es_error_de_red = Boolean(err && err.isAxiosError && !err.response)
-
-				if (mensaje_del_back) {
-
-					this.$toast.error(mensaje_del_back, {
+					this.$toast.error(err.response.data.message, {
 						duration: 10000
 					})
 
-				} else if (!err || !err.isAxiosError) {
+				} else if (decision.accion === 'error_inesperado') {
 
 					this.$toast.error('Ocurrió un error inesperado al guardar. Fijate en Ventas si la venta quedó guardada antes de volver a intentar; si el problema sigue, recargá la página.', {
 						duration: 15000
 					})
-
-				} else if (es_error_de_red) {
-
-					/*
-						🔴 Sin respuesta del servidor (misión ingreso-sin-internet, 23/10/2026): la
-						venta se guarda en el equipo, con el MISMO identificador que llevaba este
-						POST, y el sistema pasa a trabajar sin conexión (el mixin offline vuelve a
-						preguntar por el servidor cada 30 segundos y la sube sola).
-
-						Antes se pedía al vendedor que mirara Ventas y reintentara: el caso de todos
-						los días de "hay wifi pero se cayó internet" (el navegador sigue diciendo que
-						hay red) dejaba Vender sin poder cobrar, y un reintento después de un timeout
-						duplicaba la venta si el POST sí había llegado. Con el identificador, si había
-						llegado, al subirla el backend devuelve la que ya existe y no crea otra.
-					*/
-					this.$store.commit('auth/set_online', false)
-					this.$toast.warning('No hubo respuesta del servidor: la venta pasa a guardarse en este equipo y se sube sola cuando vuelva la conexión. Si el servidor ya la había recibido, no se duplica.', {
-						duration: 12000
-					})
-					this.guardar_venta_offline(offline_uuid, fecha_del_intento)
 
 				} else {
 
@@ -414,8 +429,12 @@ export default {
 		 *                              venta cae acá después de un POST sin respuesta, es el mismo
 		 *                              que llevaba ese POST. Si no viene, save_sale_offline()
 		 *                              genera uno.
+		 * @param {Object} fecha_del_intento Fechas del intento (ver guardar_venta_online()).
+		 * @param {Object} datos_del_historial `{motivo, detalle, cliente_nombre, owner_id, es_duenio}`:
+		 *                              por qué la venta quedó en el equipo y la foto de la sesión del
+		 *                              intento. Va al historial local (save_sale_offline); no viaja al POST.
 		 */
-		async guardar_venta_offline(offline_uuid, fecha_del_intento) {
+		async guardar_venta_offline(offline_uuid, fecha_del_intento, datos_del_historial) {
 			if (!preparar_fecha_de_venta(this, fecha_del_intento)) return
 
 			/*
@@ -594,7 +613,7 @@ export default {
 				ningun lado. Ahora se avisa y la venta queda en pantalla para no perderla.
 			*/
 			guardado_offline_en_curso = true
-			return this.save_sale_offline(sale_data)
+			return this.save_sale_offline(sale_data, datos_del_historial)
 			.then(() => {
 				guardado_offline_en_curso = false
 				/*
