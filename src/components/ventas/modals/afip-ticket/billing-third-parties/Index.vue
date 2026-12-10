@@ -47,7 +47,7 @@
 			<third-party-form
 			v-if="!sin_soporte && vista == 'formulario'"
 			:key="'form-' + version_formulario"
-			:client="client"
+			:sale_client="sale_client"
 			:tercero="tercero_en_edicion"
 			:puede_volver="terceros.length > 0"
 			@guardado="elegir"
@@ -66,7 +66,9 @@ export default {
 	},
 	props: {
 		// Cliente de la venta que se está facturando (de él son los terceros).
-		client: {
+		// OJO: no se llama `client` porque existe un computed GLOBAL `client` (cliente de Vender,
+		// mixin global) que en Vue 2 tapa al prop y lo deja en null fuera de Vender.
+		sale_client: {
 			type: Object,
 			required: true,
 		},
@@ -96,7 +98,7 @@ export default {
 		 * @returns {String}
 		 */
 		titulo() {
-			return 'Facturar a terceros de ' + (this.client ? this.client.name : '')
+			return 'Facturar a terceros de ' + (this.sale_client ? this.sale_client.name : '')
 		},
 	},
 	methods: {
@@ -117,11 +119,19 @@ export default {
 		cargar_terceros() {
 			let self = this
 
+			// Guarda temprana: sin cliente no se hace el pedido ni se prende el indicador global,
+			// así el modal nunca queda colgado.
+			if (!this.sale_client || !this.sale_client.id) {
+				this.cargando = false
+				this.mensaje_error = 'No se pudo identificar al cliente de la venta.'
+				return
+			}
+
 			this.cargando = true
 			this.$store.commit('auth/setMessage', 'Buscando los terceros del cliente')
 			this.$store.commit('auth/setLoading', true)
 
-			this.$api.get('client/' + this.client.id + '/billing-third-parties')
+			this.$api.get('client/' + this.sale_client.id + '/billing-third-parties')
 			.then(res => {
 				self.$store.commit('auth/setLoading', false)
 				self.$store.commit('auth/setMessage', '')

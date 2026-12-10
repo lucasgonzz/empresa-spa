@@ -110,7 +110,9 @@ export default {
 	},
 	props: {
 		// Cliente dueño de los terceros (el alta cuelga de él).
-		client: {
+		// OJO: no se llama `client` porque existe un computed GLOBAL `client` (cliente de Vender,
+		// mixin global) que en Vue 2 tapa al prop y lo deja en null fuera de Vender.
+		sale_client: {
 			type: Object,
 			required: true,
 		},
@@ -257,6 +259,12 @@ export default {
 				email: this.datos.email ? String(this.datos.email).trim() : null,
 			}
 
+			// Guarda temprana: un alta sin cliente no hace el pedido ni prende el indicador global.
+			if (!this.tercero && (!this.sale_client || !this.sale_client.id)) {
+				this.mensaje_api = 'No se pudo identificar al cliente de la venta.'
+				return
+			}
+
 			this.guardando = true
 			this.$store.commit('auth/setMessage', 'Guardando el tercero')
 			this.$store.commit('auth/setLoading', true)
@@ -265,7 +273,7 @@ export default {
 			if (this.tercero) {
 				pedido = this.$api.put('billing-third-parties/' + this.tercero.id, cuerpo)
 			} else {
-				pedido = this.$api.post('client/' + this.client.id + '/billing-third-parties', cuerpo)
+				pedido = this.$api.post('client/' + this.sale_client.id + '/billing-third-parties', cuerpo)
 			}
 
 			pedido

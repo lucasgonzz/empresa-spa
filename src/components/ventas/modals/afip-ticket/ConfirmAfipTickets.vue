@@ -278,7 +278,7 @@
 	<!-- Terceros del cliente de la venta: se abre sobre este modal desde el bloque «Receptor». -->
 	<billing-third-parties
 	v-if="venta_seleccionada && venta_seleccionada.client"
-	:client="venta_seleccionada.client"
+	:sale_client="venta_seleccionada.client"
 	@elegido="tercero_elegido"></billing-third-parties>
 
 </div>
