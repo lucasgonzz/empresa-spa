@@ -15,6 +15,11 @@ const componente_disenos_de_vender = () => import('@/components/abm/disenos-de-v
 // Diseños de etiquetas de gondola (mision disenos-etiquetas-gondola, 29/9/2026): editor de
 // arrastrar y soltar sobre la etiqueta. Ver src/models/article_ticket_design.js.
 const componente_disenos_de_etiquetas = () => import('@/components/abm/disenos-de-etiquetas/Index')
+// Solapas de ABM -> Autopartes (misión autopartes-versiones-y-equivalencias): catálogo de vehículos
+// (renombrar, unificar y borrar) y reporte de los vehículos de los compradores de la tienda. No son
+// modelos con tabla. Ver src/models/vehicle_catalog.js y src/models/buyer_vehicle_report.js.
+const componente_autopartes_vehiculos = () => import('@/components/abm/autopartes/vehicle-catalog/Index')
+const componente_autopartes_vehiculos_de_compradores = () => import('@/components/abm/autopartes/BuyerVehicleReport')
 
 export default {
 	computed: {
@@ -226,6 +231,20 @@ export default {
 						// 🔴 WhatsApp NO usa el ABM generico: ese listaba/editaba la clave de Kapso y el
 						// secreto del webhook. El componente solo muestra el estado de la conexion.
 						whatsapp_bot_config: componente_integraciones_whatsapp,
+					},
+				},
+				// Extension: Autopartes (slug compatibilidad_vehiculos)
+				{
+					if_has_extencion: 'compatibilidad_vehiculos',
+					view: 'autopartes',
+					models: [
+						'vehicle_catalog',
+						'buyer_vehicle_report',
+					],
+					// Las dos solapas montan un componente propio en vez del ABM genérico.
+					componentes: {
+						vehicle_catalog: componente_autopartes_vehiculos,
+						buyer_vehicle_report: componente_autopartes_vehiculos_de_compradores,
 					},
 				},
 				// Extension: vinoteca

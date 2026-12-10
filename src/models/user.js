@@ -861,6 +861,29 @@ export default {
 		},
 
 
+		/*
+		 * Misión autopartes-versiones-y-equivalencias: un artículo sin vehículos propios toma los de sus
+		 * equivalentes. Por defecto está encendida (users.equivalences_share_vehicles default 1). Sólo la
+		 * guarda el dueño (UserController@update ignora a los empleados). Sin la extensión no se muestra.
+		 */
+		{
+			group_title: 'Autopartes',
+			if_has_extencion: 'compatibilidad_vehiculos',
+		},
+		{
+			text: 'Las equivalencias comparten los vehículos compatibles',
+			key: 'equivalences_share_vehicles',
+			type: 'checkbox',
+			value: 1,
+			if_has_extencion: 'compatibilidad_vehiculos',
+			v_if_function: 'is_owner_v_if_function',
+			descriptions: [
+				'Si se activa, un artículo que no tiene vehículos cargados toma los de sus equivalentes (los que comparten un código de referencia).',
+				'Un artículo con vehículos propios usa sólo los suyos.',
+			],
+		},
+
+
 		{
 			group_title: 'Produccion',
 		},
