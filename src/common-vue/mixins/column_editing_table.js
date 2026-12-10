@@ -42,7 +42,11 @@ export default {
 		// Si se editaba y no hay cambios sin guardar, la vista previa no queda pisando las columnas del módulo.
 		// Sólo la tabla de los listados tiene esa sesión en el store (la del buscador la lleva su modal).
 		if (typeof this.discard_unchanged_column_editing_session === 'function') {
-			this.discard_unchanged_column_editing_session()
+			let discarded = this.discard_unchanged_column_editing_session()
+			// Con la sesión descartada, una preferencia guardada que llegó durante la edición queda aplicada.
+			if (discarded === true && typeof this.reapply_saved_column_preferences === 'function') {
+				this.reapply_saved_column_preferences()
+			}
 		}
 	},
 	methods: {

@@ -318,6 +318,7 @@ import {
 	is_options_column_key,
 	props_to_show_restore_commit,
 	rows_changed,
+	snapshot_props_to_show,
 	table_key,
 } from '@/common-vue/helpers/column_editing'
 import {
@@ -325,11 +326,13 @@ import {
 	close_session,
 	get_session,
 	register_editable_table,
+	set_session_preview_props,
 	set_session_rows,
 	unregister_editable_table,
 } from '@/common-vue/helpers/column_editing_session'
 import {
 	apply_column_preference_rows_to_module_store,
+	bootstrap_module_column_preferences_if_needed,
 	module_supports_props_to_show,
 } from '@/common-vue/helpers/column_preferences_helper'
 import { bind_row_hover_expand, collapse_all, unbind_row_hover_expand } from '@/common-vue/helpers/row_hover_expand'
@@ -1609,6 +1612,9 @@ export default {
 		apply_column_editing_rows(rows) {
 			set_session_rows(this.column_editing_key, rows)
 			apply_column_preference_rows_to_module_store(this.$store, this.model_name, flatten_rows_for_save(rows), this.preference_scope)
+			// Se recuerda qué props_to_show quedó en el store: al salir sin cambios la foto sólo se devuelve si nadie lo reemplazó.
+			let preview = snapshot_props_to_show(this.$store.state[this.model_name], this.preference_scope)
+			set_session_preview_props(this.column_editing_key, preview ? preview.props : null)
 		},
 		/**
 		 * Lleva al store del módulo las filas de la sesión recién abierta, para que la tabla muestre de inmediato el
@@ -1625,21 +1631,39 @@ export default {
 		},
 		/**
 		 * Si la tabla se destruye en plena edición y no hay cambios sin guardar, cierra la sesión y devuelve al store del
-		 * módulo las columnas que tenía antes de la vista previa (con cambios no toca nada: los guarda el botón de columnas
-		 * al destruirse, igual que "Listo").
+		 * módulo las columnas que tenía antes de la vista previa, SÓLO si el store todavía tiene lo que puso la vista
+		 * previa (si otro escribió en el medio, eso es más nuevo que la foto). Con cambios no toca nada: los guarda el
+		 * botón de columnas al destruirse, igual que "Listo".
 		 *
-		 * @returns {void}
+		 * @returns {boolean} true si descartó la sesión (no había cambios), false si no había sesión o tenía cambios.
 		 */
 		discard_unchanged_column_editing_session() {
 			let session = get_session(this.column_editing_key)
 			if (!session || rows_changed(session.initial_rows, session.rows)) {
-				return
+				return false
 			}
-			let restore = props_to_show_restore_commit(session.store_snapshot, this.preference_scope)
+			let restore = props_to_show_restore_commit(
+				session.store_snapshot,
+				this.preference_scope,
+				this.$store.state ? this.$store.state[this.model_name] : undefined,
+				session.preview_props
+			)
 			close_session(this.column_editing_key)
 			if (restore) {
 				this.$store.commit(this.model_name + '/' + restore.mutation, restore.payload)
 			}
+			return true
+		},
+		/**
+		 * Vuelve a correr el arranque normal de preferencias del módulo (el mismo de download-resources y del modal):
+		 * si el módulo quedó sin columnas y el caché de preferencias y las dependencias ya están listos, aplica la
+		 * preferencia guardada, que pudo llegar mientras se editaba. Si el módulo ya tiene columnas no hace nada.
+		 *
+		 * @returns {void}
+		 */
+		reapply_saved_column_preferences() {
+			let preference_type = this.preference_scope ? 'table_' + this.preference_scope : 'table'
+			bootstrap_module_column_preferences_if_needed(this.$store, this.model_name, preference_type)
 		},
 		/**
 		 * Si la tabla usa la columna de acciones de la derecha (trae botones o texto en las primeras filas), la suma
