@@ -486,6 +486,8 @@ export default {
 			text: 'Devoluciones',
 			key: 'devoluciones',
 			v_if_function: 'show_sale_devoluciones',
+			// Ancho completo: cada tarjeta lleva una tabla de artículos que no entra en la columna estándar.
+			full_cols: true,
 			not_show: true,
 			no_usar_en_filtros: true,
 		},

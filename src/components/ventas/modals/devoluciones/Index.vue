@@ -91,12 +91,15 @@ export default {
 </script>
 <style lang="sass">
 .devoluciones-venta
-	display: flex
-	flex-direction: column
+	// Grilla responsive: una tarjeta por fila en teléfono y dos desde ~768px (cada una necesita ~320px).
+	display: grid
+	grid-template-columns: repeat(auto-fit, minmax(min(100%, 420px), 1fr))
 	gap: 12px
+	width: 100%
 	color: var(--color-text-primary)
 
 	&__vacio
+		grid-column: 1 / -1
 		margin: 0
 		color: var(--color-text-secondary)
 </style>

@@ -125,6 +125,8 @@ export default {
 	border: 1px solid var(--color-border-secondary)
 	background: var(--bg-card)
 	color: var(--color-text-primary)
+	// Evita que la tabla ensanche la celda de la grilla: el scroll horizontal queda en la tabla.
+	min-width: 0
 
 	&__cabecera
 		display: flex
@@ -161,7 +163,7 @@ export default {
 		overflow-x: auto
 		table
 			width: 100%
-			min-width: 320px
+			min-width: 300px
 			border-collapse: collapse
 		th,
 		td
