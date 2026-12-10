@@ -690,10 +690,14 @@ export default {
 		margin-top: 8px
 
 	// «Facturado a: <tercero>» bajo el encabezado de la tarjeta.
+	// Un nombre largo baja de renglón en vez de ensanchar la columna de la tabla (la celda hereda nowrap).
 	&__receptor
 		margin: 4px 0 0
+		width: max-content
+		max-width: 220px
 		font-size: 0.8rem
 		color: var(--color-text-secondary)
+		white-space: normal
 		overflow-wrap: anywhere
 
 </style>
