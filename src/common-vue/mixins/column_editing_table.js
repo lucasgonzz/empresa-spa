@@ -39,6 +39,11 @@ export default {
 		if (this.column_gesture) {
 			this.column_gesture.cancel()
 		}
+		// Si se editaba y no hay cambios sin guardar, la vista previa no queda pisando las columnas del módulo.
+		// Sólo la tabla de los listados tiene esa sesión en el store (la del buscador la lleva su modal).
+		if (typeof this.discard_unchanged_column_editing_session === 'function') {
+			this.discard_unchanged_column_editing_session()
+		}
 	},
 	methods: {
 		/**

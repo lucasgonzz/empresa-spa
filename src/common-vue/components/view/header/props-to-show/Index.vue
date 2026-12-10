@@ -37,8 +37,10 @@
 import { props_to_show_modal_id } from '@/common-vue/helpers/column_preferences_helper'
 import {
 	choose_button_action,
+	props_to_show_restore_commit,
 	rows_changed,
 	should_clear_filters,
+	snapshot_props_to_show,
 	table_key,
 } from '@/common-vue/helpers/column_editing'
 import {
@@ -124,17 +126,21 @@ export default {
 		},
 		/**
 		 * Abre la sesión de edición con las filas actuales de la preferencia (las mismas que muestra el modal).
+		 * Antes de abrirla (la tabla aplica la vista previa apenas la ve abierta) toma una foto de las columnas que el
+		 * store del módulo muestra hoy, para devolverlas si la sesión se cierra sin guardar.
 		 *
 		 * @returns {void}
 		 */
 		start_editing() {
 			let modal = this.$refs.preferences_modal
 			modal.sync_config_rows_only()
-			open_session(this.session_key, modal.config_rows)
+			let store_snapshot = snapshot_props_to_show(this.$store.state[this.model_name], this.preference_scope)
+			open_session(this.session_key, modal.config_rows, store_snapshot)
 		},
 		/**
-		 * Termina la edición: si no cambió nada sólo cierra la sesión (no hay PUT); si cambió, guarda con el
-		 * mismo guardado de siempre. Los filtros se limpian y el listado se recarga SÓLO si se sacó alguna columna.
+		 * Termina la edición: si no cambió nada sólo cierra la sesión (no hay PUT) y la tabla vuelve a las columnas que
+		 * tenía antes de entrar (la vista previa no se guardó); si cambió, guarda con el mismo guardado de siempre. Los
+		 * filtros se limpian y el listado se recarga SÓLO si se sacó alguna columna.
 		 *
 		 * @returns {void}
 		 */
@@ -148,9 +154,23 @@ export default {
 			let modal = this.$refs.preferences_modal
 			close_session(this.session_key)
 			if (!rows_changed(initial_rows, rows) || !modal) {
+				// Nada que guardar: lo que se ve al salir tiene que ser lo guardado, no la vista previa.
+				this.restore_preview_snapshot(session.store_snapshot)
 				return
 			}
 			modal.save_rows(rows, { clear_filters: should_clear_filters(initial_rows, rows) })
+		},
+		/**
+		 * Devuelve al store del módulo las columnas de la foto tomada al abrir la sesión.
+		 *
+		 * @param {Object|null} store_snapshot Foto de snapshot_props_to_show (null: no hay nada que restaurar).
+		 * @returns {void}
+		 */
+		restore_preview_snapshot(store_snapshot) {
+			let restore = props_to_show_restore_commit(store_snapshot, this.preference_scope)
+			if (restore) {
+				this.$store.commit(this.model_name + '/' + restore.mutation, restore.payload)
+			}
 		},
 	},
 }

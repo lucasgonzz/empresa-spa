@@ -640,3 +640,45 @@ export function choose_button_action(state) {
 	}
 	return 'modal'
 }
+
+/**
+ * Foto de las columnas que el store de un módulo tiene aplicadas, para devolverlas al salir de la edición sin
+ * guardar (la vista previa pisa props_to_show apenas se entra, y ese cambio no se guardó).
+ *
+ * @param {Object|undefined} module_state Estado del módulo en el store (state[model_name]).
+ * @param {string|null} ambito Ámbito de la tabla (props_to_show_por_ambito) o null para props_to_show.
+ * @returns {{props: (Array|undefined)}|null} La foto, o null si el módulo no guarda columnas (no hay nada que restaurar).
+ */
+export function snapshot_props_to_show(module_state, ambito) {
+	if (!module_state) {
+		return null
+	}
+	if (ambito) {
+		let per_scope = module_state.props_to_show_por_ambito
+		if (!per_scope || typeof per_scope !== 'object') {
+			return null
+		}
+		return { props: per_scope[ambito] }
+	}
+	if (!Array.isArray(module_state.props_to_show)) {
+		return null
+	}
+	return { props: module_state.props_to_show }
+}
+
+/**
+ * Mutación del store que devuelve las columnas a como las tenía la foto.
+ *
+ * @param {{props: (Array|undefined)}|null} snapshot Foto de snapshot_props_to_show.
+ * @param {string|null} ambito Ámbito de la tabla o null.
+ * @returns {{mutation: string, payload: (Array|Object)}|null} Mutación (sin el prefijo del módulo) y su valor; null si no hay foto.
+ */
+export function props_to_show_restore_commit(snapshot, ambito) {
+	if (!snapshot) {
+		return null
+	}
+	if (ambito) {
+		return { mutation: 'set_props_to_show_por_ambito', payload: { ambito: ambito, props: snapshot.props } }
+	}
+	return { mutation: 'set_props_to_show', payload: snapshot.props }
+}

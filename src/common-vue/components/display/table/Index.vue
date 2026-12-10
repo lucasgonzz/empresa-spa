@@ -312,9 +312,17 @@ import { left_options_width } from '@/common-vue/helpers/table_left_options'
 import ColumnEditor from '@/common-vue/components/display/column-editor/Index'
 import HeaderEditControls from '@/common-vue/components/display/column-editor/HeaderEditControls'
 import column_editing_table from '@/common-vue/mixins/column_editing_table'
-import { ensure_right_options_row, flatten_rows_for_save, is_options_column_key, table_key } from '@/common-vue/helpers/column_editing'
+import {
+	ensure_right_options_row,
+	flatten_rows_for_save,
+	is_options_column_key,
+	props_to_show_restore_commit,
+	rows_changed,
+	table_key,
+} from '@/common-vue/helpers/column_editing'
 import {
 	amend_session_rows,
+	close_session,
 	get_session,
 	register_editable_table,
 	set_session_rows,
@@ -1609,6 +1617,24 @@ export default {
 				return
 			}
 			this.apply_column_editing_rows(this.column_editing_rows)
+		},
+		/**
+		 * Si la tabla se destruye en plena edición y no hay cambios sin guardar, cierra la sesión y devuelve al store del
+		 * módulo las columnas que tenía antes de la vista previa (con cambios no toca nada: los guarda el botón de columnas
+		 * al destruirse, igual que "Listo").
+		 *
+		 * @returns {void}
+		 */
+		discard_unchanged_column_editing_session() {
+			let session = get_session(this.column_editing_key)
+			if (!session || rows_changed(session.initial_rows, session.rows)) {
+				return
+			}
+			let restore = props_to_show_restore_commit(session.store_snapshot, this.preference_scope)
+			close_session(this.column_editing_key)
+			if (restore) {
+				this.$store.commit(this.model_name + '/' + restore.mutation, restore.payload)
+			}
 		},
 		/**
 		 * Si la tabla usa la columna de acciones de la derecha (trae botones o texto en las primeras filas), la suma

@@ -234,8 +234,8 @@ test('R4-1 una tabla que se destruye con la sesión sin cambios restaura el stor
 	contexto.discard_unchanged_column_editing_session()
 	assert.equal(cierres.length, 1)
 	assert.equal(commits.length, 1)
-	// El hook de destrucción lo invoca.
-	assert.ok(/beforeDestroy\(\) \{[\s\S]*?this\.discard_unchanged_column_editing_session\(\)/.test(fuente))
+	// El hook de destrucción (el del mixin de edición, que usa la tabla) lo invoca.
+	assert.ok(/beforeDestroy\(\) \{[\s\S]*?this\.discard_unchanged_column_editing_session\(\)/.test(leer('src/common-vue/mixins/column_editing_table.js')))
 })
 
 // ---------------------------------------------------------------------------------------------------

@@ -13,7 +13,7 @@ import Vue from 'vue'
 /**
  * Estado reactivo.
  *  - registered: clave -> cantidad de instancias de tabla montadas (puede haber dos un instante al cambiar de ruta).
- *  - sessions:   clave -> { initial_rows, rows } mientras la tabla está en edición.
+ *  - sessions:   clave -> { initial_rows, rows, store_snapshot } mientras la tabla está en edición.
  */
 const state = Vue.observable({
 	registered: {},
@@ -66,16 +66,19 @@ export function has_editable_table(key) {
 }
 
 /**
- * Abre la sesión de edición: guarda una copia de las filas iniciales y otra de trabajo.
+ * Abre la sesión de edición: guarda una copia de las filas iniciales y otra de trabajo, y la foto de las
+ * columnas que el store del módulo tenía antes de la vista previa (para restaurarlas si no se guarda).
  *
  * @param {string} key Clave de la tabla.
  * @param {Array} rows Filas actuales de la preferencia.
+ * @param {Object|null} [store_snapshot] Foto de snapshot_props_to_show; null si no hay nada que restaurar.
  * @returns {void}
  */
-export function open_session(key, rows) {
+export function open_session(key, rows, store_snapshot) {
 	Vue.set(state.sessions, key, {
 		initial_rows: copy_rows(rows),
 		rows: copy_rows(rows),
+		store_snapshot: store_snapshot || null,
 	})
 }
 
@@ -83,7 +86,7 @@ export function open_session(key, rows) {
  * Sesión abierta de la tabla.
  *
  * @param {string} key Clave de la tabla.
- * @returns {{initial_rows: Array, rows: Array}|null} null si no se está editando.
+ * @returns {{initial_rows: Array, rows: Array, store_snapshot: (Object|null)}|null} null si no se está editando.
  */
 export function get_session(key) {
 	return state.sessions[key] || null
