@@ -17,30 +17,55 @@
 			setHeight() se mide contra el offsetParent (ancestro posicionado mas cercano); si
 			este wrapper fuera posicionado pasaria a serlo y el alto calculado se rompe.
 		-->
+		<column-editor
+		ref="column_editor"
+		:active="column_editing_active"
+		:rows="column_editing_rows"
+		:drag_state="drag_state"
+		:resize_state="resize_state"
+		@list_drag_start="on_list_drag_start">
 		<div class="cont-table-wrapper">
 			<div
 			:id="id"
 			ref="cont_table"
 			class="cont-table"
-			:class="{ 'cont-table--loading': loading }">
+			:class="{ 'cont-table--loading': loading }"
+			@pointerdown="on_table_pointerdown"
+			@dragstart="on_table_dragstart">
 				<table
 				:id="'table-'+model_name"
 				class="common-table"
+				:class="{ 'common-table--editing': column_editing_active }"
 				:data-tour="ancla_tour">
 					<thead>
 						<tr>
 							<th
 							v-for="field in fields"
 							:key="field.key"
+							:data-column-key="field.key"
 							:class="header_column_classes(field)"
 							:style="column_style(field)"
 							@mouseenter="on_header_th_mouseenter(field, $event)">
 	
 								<div class="cont-th">
-									<span v-html="field.label"></span>
+									<span
+									class="cont-th-label"
+									:title="header_plain_label(field)"
+									v-html="header_label(field)"></span>
+
+									<!--
+										Controles del modo edición: interruptor de salto de línea y manija del ancho. Sólo para
+										las columnas con fila editable (la de acciones de la derecha sin contenido no la tiene).
+									-->
+									<header-edit-controls
+									v-if="column_editing_active && column_editing_has_row(field.key)"
+									:column_key="field.key"
+									:wrap_content="column_editing_wrap_of(field.key)"
+									@toggle_wrap="on_toggle_wrap(field.key)"
+									@resize_start="on_resize_start($event, field.key)"></header-edit-controls>
 	
 									<div
-									v-if="!pivot && usar_filtros && !is_from_has_many"
+									v-if="!column_editing_active && !pivot && usar_filtros && !is_from_has_many"
 									class="cont-filter-buttons"
 									:class="{ 'force-show': filter_is_used(field.key) }">
 										
@@ -71,6 +96,13 @@
 									</b-button>
 								</div>
 							</th>
+							<!--
+								Columna de relleno: la única columna sin ancho y con contenido, así se lleva todo el sobrante de la
+								tabla y cada columna configurada mide exactamente el ancho elegido (el resto no se estira).
+							-->
+							<th
+							class="col-filler"
+							aria-hidden="true">&nbsp;</th>
 						</tr>
 					</thead>
 					<!-- Filas skeleton: una barra por celda, reutilizando column_style() para que el ancho coincida con la tabla real. -->
@@ -111,6 +143,7 @@
 									animation="wave"></b-skeleton>
 								</div>
 							</td>
+							<td class="col-filler">&nbsp;</td>
 						</tr>
 					</tbody>
 					<tbody
@@ -144,7 +177,9 @@
 								:model_name="model_name"
 								:props="props"
 								:set_model_on_row_selected="set_model_on_row_selected"
-								:disable_cell_fade="disable_cell_fade">
+								:disable_cell_fade="disable_cell_fade"
+								:column_editing="column_editing_active"
+								:with_filler_cell="true">
 									<template v-slot:table_left_options>
 										<slot name="table_left_options" :model="model"></slot>
 									</template>
@@ -176,6 +211,8 @@
 							@onRowSelected="onRowSelected"
 							:set_model_on_row_selected="set_model_on_row_selected"
 							:disable_cell_fade="disable_cell_fade"
+							:column_editing="column_editing_active"
+							:with_filler_cell="true"
 							:cont_table_id="id">
 								<template v-slot:table_left_options>
 									<slot name="table_left_options" :model="model"></slot>
@@ -210,7 +247,7 @@
 						<tr
 						class="empty-state-row">
 							<td
-							:colspan="fields.length">
+							:colspan="fields.length + 1">
 								<!--
 									El td mide el ancho REAL de la tabla (colspan completo), y eso es lo que
 									queremos para el FONDO. Pero el contenido centrado sobre ese ancho cae a
@@ -250,6 +287,7 @@
 			</div>
 
 		</div>
+		</column-editor>
 		<!--
 			Modal de filtros por columna (un solo modal por tabla).
 
@@ -271,14 +309,32 @@
 </template>
 <script>
 import { left_options_width } from '@/common-vue/helpers/table_left_options'
+import ColumnEditor from '@/common-vue/components/display/column-editor/Index'
+import HeaderEditControls from '@/common-vue/components/display/column-editor/HeaderEditControls'
+import column_editing_table from '@/common-vue/mixins/column_editing_table'
+import { ensure_right_options_row, flatten_rows_for_save, is_options_column_key, table_key } from '@/common-vue/helpers/column_editing'
+import {
+	amend_session_rows,
+	get_session,
+	register_editable_table,
+	set_session_rows,
+	unregister_editable_table,
+} from '@/common-vue/helpers/column_editing_session'
+import {
+	apply_column_preference_rows_to_module_store,
+	module_supports_props_to_show,
+} from '@/common-vue/helpers/column_preferences_helper'
+import { bind_row_hover_expand, collapse_all, unbind_row_hover_expand } from '@/common-vue/helpers/row_hover_expand'
 import infiniteScroll from 'vue-infinite-scroll'
 import filters from '@/common-vue/mixins/filters'
 import { ANCLA_TABLA, ancla_de } from '@/common-vue/tours/anclas-por-modelo'
 
 export default {
-	mixins: [filters],
+	mixins: [filters, column_editing_table],
 	directives: {infiniteScroll},
 	components: {
+		ColumnEditor,
+		HeaderEditControls,
 		TrComponent: () => import('@/common-vue/components/display/table/Tr'),
 		FilterModal: () => import('@/common-vue/components/display/table/filter/FilterModal'),
 		Ordenar: () => import('@/common-vue/components/display/table/Ordenar'),
@@ -362,11 +418,30 @@ export default {
 			type: Boolean,
 			default: false,
 		},
+		/**
+		 * Ámbito de la preferencia de columnas (ej. 'por_entregar'). Junto con model_name identifica a la tabla
+		 * ante el botón de columnas (modo edición sobre la tabla). null = el listado principal del modelo.
+		 */
+		preference_scope: {
+			type: String,
+			default: null,
+		},
+		/**
+		 * Opt-in: sólo las tablas que están debajo del botón de columnas pasan true. Con true, el botón edita las
+		 * columnas directamente sobre esta tabla en lugar de abrir la ventana.
+		 */
+		column_editing_enabled: {
+			type: Boolean,
+			default: false,
+		},
 	},
 	mounted() {
 		let that = this
 		that.update_all_header_filter_fit()
 		this.observar_ancho_visible()
+		// Edición de columnas sobre la tabla: se anota como tabla editable y se engancha el hover que despliega la fila.
+		this.sync_column_editing_registration()
+		this.bind_hover_expand()
 		setTimeout(() => {
 
 			this.scroll_margenes()
@@ -427,9 +502,66 @@ export default {
 			ancho_visible_cont_table: null,
 			// ResizeObserver de .cont-table (se desconecta en beforeDestroy).
 			observer_ancho_visible: null,
+			// Clave con la que esta tabla está anotada como editable (null si no lo está).
+			column_editing_registered_key: null,
+			// Manija del hover que despliega la fila (null si no hay mouse).
+			hover_expand_handle: null,
+			// true mientras un gesto de edición tiene apagado el auto-scroll por hover.
+			hover_scroll_paused: false,
 		}
 	},
 	computed: {
+	/**
+	 * Clave de esta tabla para el botón de columnas: modelo + ámbito.
+	 *
+	 * @returns {string}
+	 */
+	column_editing_key() {
+		return table_key(this.model_name, this.preference_scope)
+	},
+	/**
+	 * Si esta tabla puede editarse en el lugar: opt-in del padre, no es pivote ni has-many ni papelera y el
+	 * módulo guarda preferencias de columnas.
+	 *
+	 * @returns {boolean}
+	 */
+	column_editing_eligible() {
+		return !!(
+			this.column_editing_enabled
+			&& !this.pivot
+			&& !this.is_from_has_many
+			&& !this.papelera
+			&& this.model_name
+			&& module_supports_props_to_show(this.$store, this.model_name, this.preference_scope)
+		)
+	},
+	/**
+	 * Sesión de edición abierta por el botón (filas inicial y de trabajo), o null.
+	 *
+	 * @returns {Object|null}
+	 */
+	column_editing_session() {
+		if (!this.column_editing_eligible) {
+			return null
+		}
+		return get_session(this.column_editing_key)
+	},
+	/**
+	 * true mientras la tabla está en modo edición.
+	 *
+	 * @returns {boolean}
+	 */
+	column_editing_active() {
+		return !!this.column_editing_session
+	},
+	/**
+	 * Filas de la preferencia en edición (propias y bloques de relación).
+	 *
+	 * @returns {Array}
+	 */
+	column_editing_rows() {
+		return this.column_editing_session ? this.column_editing_session.rows : []
+	},
 		/**
 		 * Ancla `data-tour` de la tabla, segun el modelo que se este dibujando.
 		 *
@@ -645,11 +777,14 @@ export default {
 				})
 			}
 
-			props.push({
-				key: 'table_right_options',
-				text: '',
-				no_usar_en_filtros: true,
-			})
+			// La columna de acciones de la derecha ya viene en su posición si el usuario la acomodó; si no, va al final.
+			if (!props.some(prop => prop.key === 'table_right_options')) {
+				props.push({
+					key: 'table_right_options',
+					text: '',
+					no_usar_en_filtros: true,
+				})
+			}
 			
 			return props 
 		},
@@ -755,6 +890,28 @@ export default {
 		},
 	},
 	watch: {
+	/**
+	 * Entra o sale del modo edición de columnas: se pliegan las filas desplegadas por hover, la lista lateral y la
+	 * línea de ayuda cambian el alto disponible (se recalcula) y se ofrece la columna de acciones de la derecha si
+	 * la tabla la usa.
+	 */
+	column_editing_active(is_active) {
+		if (is_active) {
+			collapse_all(this.hover_expand_handle)
+		}
+		let self = this
+		this.$nextTick(function () {
+			self.setHeight()
+			self.update_all_header_filter_fit()
+			self.detect_right_options_for_editing()
+		})
+	},
+	column_editing_key() {
+		this.sync_column_editing_registration()
+	},
+	column_editing_eligible() {
+		this.sync_column_editing_registration()
+	},
 		fields() {
 			this.update_all_header_filter_fit()
 		},
@@ -782,6 +939,15 @@ export default {
 			this.set_fields(true)
 		},
 		models() {
+			// Las filas se reutilizan (key por índice): lo desplegado por hover ya no corresponde.
+			collapse_all(this.hover_expand_handle)
+			// Si se está editando y llegaron filas, se vuelve a mirar si la tabla usa acciones a la derecha.
+			if (this.column_editing_active) {
+				let self = this
+				this.$nextTick(function () {
+					self.detect_right_options_for_editing()
+				})
+			}
 			this.setHeight()
 		},
 		/**
@@ -806,11 +972,7 @@ export default {
 		 * @returns {Boolean} true cuando la columna es table_left_options o table_right_options.
 		 */
 		is_options_column(field) {
-			return field
-				&& (
-					field.key === 'table_left_options'
-					|| field.key === 'table_right_options'
-				)
+			return !!field && is_options_column_key(field.key)
 		},
 		/**
 		 * Devuelve clases CSS para controlar columnas especiales del header.
@@ -1206,7 +1368,7 @@ export default {
 						label: this.propText(prop, true, true),
 						sortable: prop.sortable,
 						type: prop.type_to_update ? prop.type_to_update : prop.type,
-						width: prop.key === 'table_left_options'
+						width: this.is_options_column(prop)
 							? left_options_width(prop.table_width, prop.table_wrap_content)
 							: (prop.table_width ? Number(prop.table_width) : null),
 						wrap_content: !!prop.table_wrap_content,
@@ -1366,6 +1528,137 @@ export default {
 			this.$store.commit(this.model_name + '/setFilters', new_filters)
 			this.$store.dispatch('papelera/' + this.model_name + '/run_papelera_search_from_store')
 		},
+		/**
+		 * Texto del encabezado: el de siempre, salvo en edición donde las acciones muestran su nombre (hoy su título es &nbsp).
+		 *
+		 * @param {Object} field Field del header.
+		 * @returns {string} HTML del título.
+		 */
+		header_label(field) {
+			if (this.column_editing_active && this.is_options_column(field)) {
+				return field.key === 'table_left_options' ? 'Acciones' : 'Acciones (derecha)'
+			}
+			return field.label
+		},
+		/**
+		 * Título del encabezado como texto plano (atributo `title`: se ve entero aunque la columna lo corte con "…").
+		 *
+		 * @param {Object} field Field del header.
+		 * @returns {string}
+		 */
+		header_plain_label(field) {
+			return String(this.header_label(field) || '').replace(/<[^>]*>/g, '').replace(/&nbsp;?/g, ' ').trim()
+		},
+		/**
+		 * Elemento que scrollea (lo usa el mixin de edición de columnas).
+		 *
+		 * @returns {HTMLElement|null}
+		 */
+		column_editing_container() {
+			return this.$refs.cont_table || null
+		},
+		/**
+		 * Elemento de la lista lateral de propiedades disponibles (destino de "sacar una columna").
+		 *
+		 * @returns {HTMLElement|null}
+		 */
+		column_editing_list_element() {
+			return this.$refs.column_editor ? this.$refs.column_editor.get_list_element() : null
+		},
+		/**
+		 * Aplica las filas editadas: las guarda en la sesión y las lleva al store del módulo para que la tabla se
+		 * vea al instante (vista previa). Va por el store y no por un cálculo propio para que cada pantalla siga
+		 * aplicando su propia lógica sobre las columnas (Cheques filtra por solapa).
+		 *
+		 * @param {Array} rows Filas nuevas.
+		 * @returns {void}
+		 */
+		apply_column_editing_rows(rows) {
+			set_session_rows(this.column_editing_key, rows)
+			apply_column_preference_rows_to_module_store(this.$store, this.model_name, flatten_rows_for_save(rows), this.preference_scope)
+		},
+		/**
+		 * Si la tabla usa la columna de acciones de la derecha (trae botones o texto en las primeras filas), la suma
+		 * como columna editable, también a las filas iniciales para que "no tocar nada" no cuente como cambio.
+		 *
+		 * @returns {void}
+		 */
+		detect_right_options_for_editing() {
+			if (!this.column_editing_active || this.column_editing_has_row('table_right_options')) {
+				return
+			}
+			if (this.column_editing_right_options_has_content()) {
+				amend_session_rows(this.column_editing_key, ensure_right_options_row)
+			}
+		},
+		/**
+		 * Evita que el navegador arrastre imágenes o enlaces de las celdas mientras se edita.
+		 *
+		 * @param {DragEvent} event Evento dragstart.
+		 * @returns {void}
+		 */
+		on_table_dragstart(event) {
+			if (this.column_editing_active) {
+				event.preventDefault()
+			}
+		},
+		/**
+		 * Apaga el auto-scroll por hover mientras dura un gesto de edición (el gesto trae el suyo).
+		 *
+		 * @returns {void}
+		 */
+		pause_hover_edge_scroll() {
+			this.hover_scroll_paused = true
+			this.unbind_scroll_margenes()
+		},
+		/**
+		 * Vuelve a enganchar el auto-scroll por hover al terminar el gesto.
+		 *
+		 * @returns {void}
+		 */
+		resume_hover_edge_scroll() {
+			this.hover_scroll_paused = false
+			this.scroll_margenes()
+		},
+		/**
+		 * Anota (o saca) esta tabla en el registro de tablas editables según pueda editarse y su clave actual.
+		 *
+		 * @returns {void}
+		 */
+		sync_column_editing_registration() {
+			let should_register = this.column_editing_eligible
+			if (this.column_editing_registered_key && (!should_register || this.column_editing_registered_key !== this.column_editing_key)) {
+				unregister_editable_table(this.column_editing_registered_key)
+				this.column_editing_registered_key = null
+			}
+			if (should_register && !this.column_editing_registered_key) {
+				register_editable_table(this.column_editing_key)
+				this.column_editing_registered_key = this.column_editing_key
+			}
+		},
+		/**
+		 * Engancha el hover que despliega la fila (sólo fuera de edición y sin carga).
+		 *
+		 * @returns {void}
+		 */
+		bind_hover_expand() {
+			let self = this
+			this.unbind_hover_expand()
+			this.hover_expand_handle = bind_row_hover_expand(this.$refs.cont_table, {
+				is_enabled: function () {
+					return !self.column_editing_active && !self.loading && !self.pivot && !self.is_from_has_many
+				},
+			})
+		},
+		/**
+		 * Desengancha el hover que despliega la fila.
+		 *
+		 * @returns {void}
+		 */
+		unbind_hover_expand() {
+			unbind_row_hover_expand(this.hover_expand_handle)
+			this.hover_expand_handle = null
+		},
 		onRowSelected(model) {
 			this.$emit('onRowSelected', model)
 		},
@@ -1379,15 +1672,20 @@ export default {
 				}
 			}
 			if (field.width && Number(field.width) > 0) {
-				if (field.key === 'table_left_options') {
+				let width = Number(field.width) + 'px'
+				// Acciones (izquierda y derecha) sin salto de línea: el ancho elegido es un mínimo, crece hasta que entren los botones.
+				if (this.is_options_column(field)) {
 					return {
-						width: Number(field.width) + 'px',
-						minWidth: Number(field.width) + 'px',
-						maxWidth: field.wrap_content ? Number(field.width) + 'px' : 'none',
+						width: width,
+						minWidth: width,
+						maxWidth: field.wrap_content ? width : 'none',
 					}
 				}
+				// Ancho exacto: ni el título ni el contenido ensanchan la columna, y el sobrante lo absorbe la columna de relleno.
 				return {
-					minWidth: Number(field.width) + 'px',
+					width: width,
+					minWidth: width,
+					maxWidth: width,
 				}
 			}
 			return {}
@@ -1534,6 +1832,8 @@ export default {
 				this.is_mobile
 				|| !this.owner.scroll_en_tablas
 				|| this.disable_scroll
+				// Durante un gesto de edición de columnas el controlador trae su propio auto-scroll.
+				|| this.hover_scroll_paused
 			) {
 				// console.log('scroll_en_tablas:')
 				// console.log(this.owner.scroll_en_tablas)
@@ -1653,6 +1953,12 @@ export default {
 			// Idempotente: si esto se llamara dos veces, el observer anterior quedaría observando
 			// para siempre porque la referencia se pisa.
 			this.dejar_de_observar_ancho_visible()
+			// Edición de columnas: fuera del registro de tablas editables y sin hover enganchado.
+			this.unbind_hover_expand()
+			if (this.column_editing_registered_key) {
+				unregister_editable_table(this.column_editing_registered_key)
+				this.column_editing_registered_key = null
+			}
 
 			let that = this
 			this.observer_ancho_visible = new ResizeObserver(function() {
@@ -1884,6 +2190,8 @@ export default {
 					border-top-right-radius: 12px
 
 			&:hover
+				// Sube el th sobre sus vecinos: en una columna angosta la flecha y la lupa (que desbordan) se ven enteras.
+				z-index: 3
 				.cont-filter-buttons
 					opacity: 1
 					pointer-events: auto
@@ -1896,6 +2204,21 @@ export default {
 			&.th-filter-fits:hover
 				.cont-filter-buttons
 					max-width: fit-content
+
+			// Título de la columna: se corta con "…" si no entra (el texto entero está en el atributo title).
+			.cont-th-label
+				flex: 0 1 auto
+				min-width: 0
+				overflow: hidden
+				text-overflow: ellipsis
+
+			// La columna de relleno: sin ancho, con contenido (&nbsp;) para que se lleve todo el sobrante de la tabla.
+			&.col-filler
+				width: auto !important
+				min-width: 0 !important
+				max-width: none !important
+				border-bottom: 1px solid rgba(0, 0, 0, .6)
+				pointer-events: none
 
 			/* Acción opcional del encabezado (header_action): va sobre el th oscuro en claro y oscuro, de ahí el celeste literal. */
 			.cont-th-action
@@ -1912,6 +2235,11 @@ export default {
 						color: #cfe6ff
 
 			.cont-th
+				// Ancho exacto: con width 0 + min-width 100% el contenido del título no cuenta para el ancho de la
+				// columna (si no, un título largo la ensancharía por encima del ancho configurado).
+				width: 0
+				min-width: 100%
+				box-sizing: border-box
 
 				position: relative
 				display: flex
@@ -2077,6 +2405,8 @@ export default {
 			flex-direction: row
 			align-items: center
 			gap: 4px
+			// No se achica: al aparecer, el título es el que cede (se corta con "…") y la columna no se ensancha.
+			flex: 0 0 auto
 			// Colapsamos el ancho por defecto para que el `th` muestre solo el título.
 			// Al hacer hover, expandimos el contenedor para que quepan los botones.
 			max-width: 0
@@ -2100,6 +2430,25 @@ export default {
 			max-width: fit-content
 
 
+
+		// Modo edición de columnas: manito en celdas y títulos, filas sin acciones y el título resalta al pasar el mouse.
+		&.common-table--editing
+			th[data-column-key], tbody td[data-column-key]
+				cursor: grab
+
+			// Con el dedo se arrastra desde el título; el cuerpo sigue scrolleando.
+			th[data-column-key]
+				touch-action: none
+
+			// Los botones y enlaces de las celdas no responden: arrastrar no tiene que abrir nada.
+			tbody td .cont-tr, tbody td .cont-tr *
+				pointer-events: none
+
+			th[data-column-key]:hover .cont-th
+				box-shadow: inset 0 -3px 0 0 var(--color-primary)
+
+			th.col-filler, td.col-filler
+				cursor: default
 
 		.list-title td
 			position: sticky

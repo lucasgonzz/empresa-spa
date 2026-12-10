@@ -17,8 +17,11 @@ import {
  * por hover: `edge_scroll_speed`). Las decisiones salen de la lógica pura de column_editing.js.
  */
 
-/** Clase que se pone en <body> mientras dura un gesto (cursor "agarrando" y sin selección de texto). */
+/** Clase que se pone en <body> mientras se arrastra una columna (cursor "agarrando" y sin selección de texto). */
 const BODY_DRAGGING_CLASS = 'column-dragging'
+
+/** Clase que se pone en <body> mientras se tira del borde de una columna (cursor de redimensionar). */
+const BODY_RESIZING_CLASS = 'column-resizing'
 
 /**
  * Selector de las celdas de una columna, para los ancho en vivo (th y td).
@@ -69,16 +72,17 @@ function point_in_element(element, x, y) {
  * Pone o saca la clase de gesto en <body>.
  *
  * @param {boolean} on true = ponerla.
+ * @param {string} class_name Clase a poner o sacar.
  * @returns {void}
  */
-function set_body_dragging(on) {
+function set_body_class(on, class_name) {
 	if (typeof document === 'undefined' || !document.body) {
 		return
 	}
 	if (on) {
-		document.body.classList.add(BODY_DRAGGING_CLASS)
+		document.body.classList.add(class_name)
 	} else {
-		document.body.classList.remove(BODY_DRAGGING_CLASS)
+		document.body.classList.remove(class_name)
 	}
 }
 
@@ -96,6 +100,9 @@ function set_body_dragging(on) {
  * @param {Function} options.get_container Devuelve el contenedor que scrollea (.cont-table).
  * @param {Function} options.get_list_element Devuelve el elemento de la lista lateral (destino de "sacar") o null.
  * @param {Function} options.get_rows Devuelve las filas actuales.
+ * @param {Function} [options.get_block_keys] Devuelve las keys visibles del bloque de relación al que se suma la
+ *        columna (sólo al agregar una hija a un bloque ya visible) o null: en ese caso se resalta el bloque en
+ *        lugar de mostrar la línea.
  * @param {Function} options.on_state Recibe el estado visual en cada cambio (ficha, línea, lista).
  * @param {Function} options.on_drop Recibe {type: 'move'|'add'|'remove'|'rejected'|'none', key, before_key}.
  * @param {Function} options.on_end Se llama siempre al terminar (soltar, cancelar, Escape).
@@ -129,6 +136,7 @@ export function start_column_move(options) {
 			x: pointer_x,
 			y: pointer_y,
 			line: null,
+			block_rect: null,
 			over_list: over_list,
 			rejecting: false,
 			accepting: false,
@@ -149,7 +157,24 @@ export function start_column_move(options) {
 				&& pointer_y >= container_rect.top && pointer_y <= container_rect.bottom
 			if (over_table) {
 				let info = header_cells_info(container)
-				if (info.rects.length) {
+				let block_keys = options.get_block_keys ? options.get_block_keys(options.key) : null
+				if (block_keys && block_keys.length) {
+					// Se suma a un bloque que ya está en la tabla: se resalta el bloque, no hay línea.
+					let left = null
+					let right = null
+					info.keys.forEach(function (key, position) {
+						if (block_keys.indexOf(key) !== -1) {
+							left = left === null ? info.rects[position].left : Math.min(left, info.rects[position].left)
+							right = right === null ? info.rects[position].right : Math.max(right, info.rects[position].right)
+						}
+					})
+					if (left !== null) {
+						left = Math.max(left, container_rect.left)
+						right = Math.min(right, container_rect.right)
+						state.block_rect = { left: left, top: container_rect.top, width: Math.max(right - left, 0), height: container_rect.height }
+					}
+					insertion = { index: -1, before_key: null }
+				} else if (info.rects.length) {
 					let raw_index = insertion_index_from_pointer(info.rects, pointer_x)
 					let index = snap_insertion_index(info.keys, raw_index, options.get_rows(), options.key)
 					let before_key = index < info.keys.length ? info.keys[index] : null
@@ -206,7 +231,7 @@ export function start_column_move(options) {
 				return
 			}
 			dragging = true
-			set_body_dragging(true)
+			set_body_class(true, BODY_DRAGGING_CLASS)
 			frame_id = window.requestAnimationFrame(scroll_loop)
 		}
 		if (event.cancelable) {
@@ -235,7 +260,7 @@ export function start_column_move(options) {
 			window.cancelAnimationFrame(frame_id)
 			frame_id = null
 		}
-		set_body_dragging(false)
+		set_body_class(false, BODY_DRAGGING_CLASS)
 		options.on_state({ active: false })
 		options.on_end()
 	}
@@ -440,7 +465,7 @@ export function start_column_resize(options) {
 			window.cancelAnimationFrame(frame_id)
 			frame_id = null
 		}
-		set_body_dragging(false)
+		set_body_class(false, BODY_RESIZING_CLASS)
 		options.on_state({ active: false })
 		options.on_end()
 	}
@@ -496,7 +521,7 @@ export function start_column_resize(options) {
 		}
 	}
 
-	set_body_dragging(true)
+	set_body_class(true, BODY_RESIZING_CLASS)
 	window.addEventListener('pointermove', on_move, true)
 	window.addEventListener('pointerup', on_up, true)
 	window.addEventListener('pointercancel', on_abort, true)

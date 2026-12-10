@@ -40,6 +40,7 @@
 		:key="prop.key + '-' + index"
 		v-if="showProperty(prop)"
 		:data-testid="'celda-' + model_name + '-' + prop.key + '-' + model.id"
+		:data-column-key="prop.key"
 		:style="column_style(prop)">
 			<div 
 			:class="get_cell_classes(prop, index)"
@@ -179,6 +180,14 @@
 				</slot>
 			</div>
 		</td>
+		<!--
+			Celda de relleno: acompaña a la columna de relleno del encabezado (ver table/Index.vue). Es la única
+			columna sin ancho y con contenido, así que se lleva todo el sobrante de la tabla y cada columna
+			configurada mide exactamente su ancho.
+		-->
+		<td
+		v-if="with_filler_cell"
+		class="col-filler">&nbsp;</td>
 		<!-- <td>
 			<span
 			v-if="!pivot">
@@ -217,6 +226,16 @@ export default {
 			type: Boolean,
 			default: false,
 		},
+		// Modo edición de columnas: la fila no se puede clickear ni seleccionar (para que arrastrar no abra nada).
+		column_editing: {
+			type: Boolean,
+			default: false,
+		},
+		// Agrega al final la celda de relleno que absorbe el sobrante de ancho de la tabla.
+		with_filler_cell: {
+			type: Boolean,
+			default: false,
+		},
 	},
 	components: {
 		PivotProp: () => import('@/common-vue/components/display/table/PivotProp'),
@@ -249,6 +268,10 @@ export default {
 			return false
 		},
 		onRowSelected(model) {
+			// En modo edición de columnas la tabla no dispara acciones de fila.
+			if (this.column_editing) {
+				return
+			}
 			if (this.select_mode == 'single') {
 				console.log('se emitio onRowSelected desde tr')
 				console.log(model)
@@ -334,13 +357,15 @@ export default {
 				}
 			}
 			if (prop.table_width && Number(prop.table_width) > 0) {
-				let width = prop.key === 'table_left_options'
+				// Las dos columnas de acciones (izquierda y derecha) comparten la regla: sin salto de línea el
+				// ancho elegido es un mínimo y crece hasta que entren todos los botones.
+				let width = this.is_options_column(prop)
 					? left_options_width(prop.table_width, prop.table_wrap_content)
 					: Number(prop.table_width)
 				return {
 					width: width + 'px',
 					minWidth: width + 'px',
-					maxWidth: prop.key === 'table_left_options' && !prop.table_wrap_content ? 'none' : width + 'px',
+					maxWidth: this.is_options_column(prop) && !prop.table_wrap_content ? 'none' : width + 'px',
 				}
 			}
 			return {}
@@ -425,6 +450,16 @@ export default {
 .cell-no-fade
 	-webkit-mask-image: none !important
 	mask-image: none !important
+
+// Celda de relleno al final de cada fila: sin ancho, sin padding y sin el mínimo que otros estilos
+// le ponen a las celdas (por ejemplo `.form-group .cont-table td`).
+.common-table td.col-filler
+	// !important: otros estilos de celda (td de 800px, :last-child, .form-group) le ganan por especificidad o por orden.
+	width: auto !important
+	min-width: 0 !important
+	max-width: none !important
+	padding: 0 !important
+	white-space: nowrap
 
 .selected-row
 	font-weight: bold 

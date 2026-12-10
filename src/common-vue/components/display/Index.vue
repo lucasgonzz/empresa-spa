@@ -20,6 +20,8 @@
 		:on_click_set_property="on_click_set_property"
 		:table_height_para_restar="table_height_para_restar"
 		:set_table_height="set_table_height"
+		:preference_scope="preference_scope"
+		:column_editing_enabled="column_editing_enabled"
 		v-if="_display == 'table'">
 			<template v-slot:btn-edit="slotProps">
 				<slot name="buttons" :model="slotProps.model"></slot>
@@ -146,6 +148,21 @@ export default {
 			default: true,
 		},
 		papelera: {
+			type: Boolean,
+			default: false,
+		},
+		/**
+		 * Ámbito de la preferencia de columnas (ej. 'por_entregar'); se pasa a la tabla para que el botón de columnas
+		 * la reconozca. null = el listado principal del modelo.
+		 */
+		preference_scope: {
+			type: String,
+			default: null,
+		},
+		/**
+		 * Opt-in: true cuando esta tabla está debajo del botón de columnas y se puede editar directamente sobre ella.
+		 */
+		column_editing_enabled: {
 			type: Boolean,
 			default: false,
 		},
