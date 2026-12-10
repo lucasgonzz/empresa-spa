@@ -6,7 +6,8 @@ import app_generals from '@/mixins/generals'
 import generals from '@/common-vue/mixins/generals'
 import { add_article_dynamic_columns } from '@/common-vue/helpers/article_dynamic_table_columns'
 import { article_dynamic_dependencies_ready } from '@/common-vue/helpers/dynamic_column_dependencies_status'
-import { left_options_property } from '@/common-vue/helpers/table_left_options'
+import { left_options_property, right_options_property } from '@/common-vue/helpers/table_left_options'
+import { flatten_rows_for_save, RIGHT_OPTIONS_KEY } from '@/common-vue/helpers/column_editing'
 import { es_solo_lista_precio_final } from '@/utils/lista_precio_final'
 
 /** Relaciones mal declaradas ya avisadas por consola, por `<modelo>.<key>` (ver get_relation_column_groups). */
@@ -789,6 +790,22 @@ export function normalize_column_preference_rows(rows, default_rows) {
 		defaults_by_key[item.key] = item
 	})
 
+	// Las acciones de la derecha no son un default del modelo (sólo algunas tablas las usan): si el
+	// usuario ya guardó su posición, se conserva con un default sintético; si no, no aparece.
+	let saved_right_options = (rows || []).some(item => item && item.key === RIGHT_OPTIONS_KEY)
+	if (saved_right_options && !defaults_by_key[RIGHT_OPTIONS_KEY]) {
+		let right_prop = right_options_property()
+		defaults_by_key[RIGHT_OPTIONS_KEY] = {
+			key: right_prop.key,
+			label: right_prop.text,
+			visible: true,
+			order: 0,
+			width: null,
+			wrap_content: false,
+			locked: true,
+		}
+	}
+
 	let separadas = separar_filas_de_preferencia(rows, defaults_by_key, default_groups_by_relation)
 	let entradas = []
 
@@ -915,6 +932,9 @@ export function build_props_to_show_from_rows(store_context, model_name, rows) {
 	if (actions) {
 		properties_by_key[actions.key] = actions
 	}
+	// Las acciones de la derecha se conocen siempre: sólo llegan acá si el usuario guardó su posición.
+	let right_actions = right_options_property()
+	properties_by_key[right_actions.key] = right_actions
 
 	let groups_by_relation = {}
 	let default_groups_by_relation = {}
@@ -1029,40 +1049,8 @@ export function apply_column_preference_rows_to_module_store(store_context, mode
  * @returns {Array}
  */
 export function flatten_column_preference_rows_for_save(config_rows) {
-	let flat = []
-	let orden = 0
-
-	;(config_rows || []).forEach(row => {
-		if (!row || typeof row.key == 'undefined' || row.key === null || row.key === '') {
-			return
-		}
-
-		if (row.is_relation_group) {
-			let children = row.children || []
-			children.forEach(child => {
-				flat.push({
-					key: child.key,
-					visible: !!child.visible,
-					order: orden,
-					width: child.width ? Number(child.width) : null,
-					wrap_content: !!child.wrap_content,
-				})
-			})
-			orden++
-			return
-		}
-
-		flat.push({
-			key: row.key,
-			visible: !!row.visible,
-			order: orden,
-			width: row.width ? Number(row.width) : null,
-			wrap_content: !!row.wrap_content,
-		})
-		orden++
-	})
-
-	return flat
+	// Una sola implementación, en column_editing.js (la usa también la edición sobre la tabla).
+	return flatten_rows_for_save(config_rows)
 }
 
 /**
