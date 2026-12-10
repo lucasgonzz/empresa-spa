@@ -13,7 +13,7 @@
 			data-testid="meli-salientes-chip-errores"
 			@click="alternar_errores">
 				<span class="totales-chip__icon-wrap">
-					<i class="icon-alert-triangle"></i>
+					<i class="icon-exclamation"></i>
 				</span>
 				<span class="totales-chip__body">
 					<span class="totales-chip__label">Publicaciones con error</span>
@@ -107,7 +107,7 @@ export default {
 </script>
 <style lang="sass">
 .meli-resumen-salientes
-	margin: 0 0 12px
+	margin: 12px 0
 
 .meli-resumen-salientes__chips
 	display: flex
@@ -116,11 +116,13 @@ export default {
 
 .meli-resumen-salientes__chip
 	min-width: 220px
+	// El de errores es un botón y el otro un div: sin esto, en teléfono el div queda centrado
+	justify-content: flex-start
+	text-align: left
 
-// El chip de errores es un botón: toma la letra de la página y se alinea como el otro
+// El chip de errores es un botón: toma la letra de la página
 button.meli-resumen-salientes__chip
 	font: inherit
-	text-align: left
 	cursor: pointer
 
 	&:disabled
