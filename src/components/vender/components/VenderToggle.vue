@@ -17,6 +17,7 @@
 			type="checkbox"
 			:data-testid="toggle_input_id"
 			:id="toggle_input_id"
+			:aria-labelledby="toggle_input_id+'-label'"
 			:disabled="disabled"
 			:checked="is_checked"
 			@change="on_change">
@@ -26,6 +27,7 @@
 		</label>
 		<span
 		class="vender-toggle__label"
+		:id="toggle_input_id+'-label'"
 		@click="on_label_click">
 			<slot></slot>
 		</span>

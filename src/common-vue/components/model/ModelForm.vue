@@ -27,6 +27,7 @@
 
 						<!-- Titulo label; cursor help (icono "?" nativo) + hover-intent para mostrar el popover -->
 						<label
+						v-if="!prop.form_component"
 						:id="'label-'+prop.key"
 						class="form-label"
 						:class="{ 'form-label--has-help': hasHelp(prop) }"
@@ -84,6 +85,13 @@
 							:model_name="model_name"
 							:has_many_parent_model="has_many_parent_model"
 							:has_many_prop="has_many_prop"></images>
+
+							<!-- Editor propio declarado por el modelo para una sección del formulario. -->
+							<component
+							v-else-if="prop.form_component"
+							:is="prop.form_component"
+							:model="model"
+							:disabled="isDisabled(prop, form_to_filter)"></component>
 
 							<div
 							v-else>
