@@ -191,7 +191,7 @@ export default {
 			descuentos-recargos-por-cliente, 23/9/2026).
 		*/
 		ids_de_descuentos_del_cliente() {
-			if (!this.client || !Array.isArray(this.client.discounts)) {
+			if (!this.hasExtencion('descuentos_recargos_por_cliente') || !this.client || !Array.isArray(this.client.discounts)) {
 				return []
 			}
 			return this.client.discounts.map(discount => discount.id)
