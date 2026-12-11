@@ -27,7 +27,7 @@
  * `listado.modal_lista_precio` y todos los demás modales del contrato.
  *
  * ─────────────────────────────────────────────────────────────────────────────────────────────
- * PASOS PUENTE ANTES DE CAMBIAR DE RUTA (clips 1.3 y 1.5)
+ * PASOS PUENTE ANTES DE CAMBIAR DE PANTALLA (clips 1.3 y 1.5)
  *
  * 🔴 El motor prepara el paso siguiente EN PARALELO con el actual (`enganchar_paso` llama a
  * `preparar_el_siguiente()` apenas se muestra el paso), y preparar incluye `ir_a()`. O sea que un
@@ -62,9 +62,6 @@ const RUTA_LISTADO = { name: 'article' }
 
 /** El ABM de listas de precio, adonde salta el clip 1.3. */
 const RUTA_TIPOS_DE_PRECIO = { name: 'abm', params: { view: 'precios', sub_view: 'tipos-de-precio' } }
-
-/** La configuración general, adonde salta el clip 1.5 a buscar la cotización del dólar. */
-const RUTA_CONFIGURACION = { name: 'configuration', params: { view: 'general' } }
 
 /** El modal de formulario de artículo (`b-modal :id="model_name"` de `model/Index.vue`). */
 const MODAL_ARTICULO = '#article .modal-content'
@@ -664,27 +661,27 @@ export default {
 				avanza: 'clic',
 			},
 			{
-				/* Paso puente antes del salto a Configuración. Ver el comentario del encabezado. */
+				/* Paso puente antes de abrir la configuración general: el paso siguiente cierra el
+				 * artículo y abre el modal «General», así que primero se lo anuncia. */
 				ancla: 'listado.contenedor',
-				texto: 'Eso queda guardado con el artículo. Ahora te llevo a Configuración, que es de donde sale la cotización.',
+				texto: 'Eso queda guardado con el artículo. Ahora te abro la Configuración general, que es de donde sale la cotización.',
 				avanza: 'siguiente',
 			},
 			{
 				selector: '[data-testid="nav-item-Configuracion de precios"]',
-				ruta: RUTA_CONFIGURACION,
+				/* La configuración general no tiene pantalla: es el modal del botón «General». */
+				antes: 'abrir_configuracion_general',
 				texto: 'Entrá a la solapa "Configuracion de precios".',
 				avanza: 'clic',
 			},
 			{
 				ancla: 'configuracion.boton_cotizacion_dolar',
-				ruta: RUTA_CONFIGURACION,
 				texto: 'Tocá la lupa que está al lado del valor del dólar.',
 				avanza: 'clic',
 				espera_ms: 300,
 			},
 			{
 				selector: '#cotizacion-dolar .modal-content',
-				ruta: RUTA_CONFIGURACION,
 				texto: 'Acá tenés blue, oficial y MEP, compra y venta. Elegí la que usás vos.',
 				avanza: 'siguiente',
 				techo_ms: 20000,
@@ -693,7 +690,6 @@ export default {
 				/* Adoptar una cotización no es mirar: re-cotiza el catálogo entero del lead. Se lo
 				 * avisa acá, que es el único paso del tour donde puede pasar. */
 				ancla: 'configuracion.lista_de_cotizaciones',
-				ruta: RUTA_CONFIGURACION,
 				texto: 'Recorré las tres casas y confirmá la que quieras usar. Ojo: adoptarla recalcula los precios de todo tu catálogo en dólares.',
 				avanza: 'clic',
 			},
