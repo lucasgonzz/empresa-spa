@@ -242,8 +242,14 @@ export default {
 		toLogin() {
 			this.$router.push({name: 'Login'})
 		},
+		/**
+		 * Abre la configuración general: el mismo modal que el botón «General» de la barra
+		 * (common-vue/components/nav/UserConfig.vue). No hay pantalla propia para esto.
+		 *
+		 * @returns {void}
+		 */
 		toConfiguration() {
-			this.$router.push({name: 'configuration', params: {view: 'general'}})
+			this.$bvModal.show('user')
 		}
 	}
 }
