@@ -19,8 +19,9 @@
  * (el botón y la tarjeta simplemente no aparecen).
  *
  * Contrato (plan de la misión, fijo): `QrCaja = {id, name, caja_id, caja_name, address_id,
- * address_name, qr_image_url, qr_template_url, qr_code, activo}` y `Cobro = {id, total, estado,
- * mp_order_id, error_message, paid_at, sale_id, sale_num, qr: {id, name, qr_image_url}, created_at,
+ * address_name, qr_image_url, qr_template_url, qr_code, activo, afip_information_id,
+ * afip_information_name}` y `Cobro = {id, total, estado, mp_order_id, error_message, paid_at, sale_id,
+ * sale_num, qr: {id, name, qr_image_url, afip_information_id}, created_at,
  * current_acount_payment_method_id}`.
  */
 
@@ -84,10 +85,23 @@ export default {
 		},
 
 		/**
+		 * Asigna o quita el punto de venta de ARCA de un QR (lo único que se edita de un QR).
+		 *
+		 * @param {Number} qr_id Id del QR.
+		 * @param {Number|null} afip_information_id Punto de venta, o null para quitarlo.
+		 * @returns {Promise} Promesa de axios; `res.data.qr` trae el QR actualizado.
+		 */
+		qr_actualizar_punto_de_venta(qr_id, afip_information_id) {
+			return this.$api.put('mercado-pago/qr/cajas/' + qr_id, {
+				afip_information_id: afip_information_id,
+			}, CONFIG_SIN_AVISO_GLOBAL)
+		},
+
+		/**
 		 * Carga el total de la venta en el QR del mostrador: desde acá el cliente ya puede escanearlo
 		 * y pagar.
 		 *
-		 * @param {Object} payload `{total, caja_id?, address_id?, description?}`.
+		 * @param {Object} payload `{total, caja_id?, address_id?, description?, qr_id?}`.
 		 * @returns {Promise} Promesa de axios; `res.data.cobro` trae el cobro creado.
 		 */
 		qr_crear_cobro(payload) {

@@ -60,7 +60,8 @@
 				:qrs="config.qrs || []"
 				:puede_crear="!!config.conectado"
 				@crear="abrir_crear_qr"
-				@eliminado="al_eliminar_qr"></lista-de-qrs>
+				@eliminado="al_eliminar_qr"
+				@actualizado="al_actualizar_qr"></lista-de-qrs>
 
 				<ultimos-cobros
 				:cobros="cobros"
@@ -140,7 +141,7 @@ export default {
 		 * @returns {void}
 		 */
 		cargar_catalogos_si_faltan() {
-			let catalogos = ['current_acount_payment_method', 'caja', 'address']
+			let catalogos = ['current_acount_payment_method', 'caja', 'address', 'afip_information']
 			catalogos.forEach(modulo => {
 				let modelos = this.$store.state[modulo] ? this.$store.state[modulo].models : null
 				if (!Array.isArray(modelos) || !modelos.length) {
@@ -241,6 +242,34 @@ export default {
 				this.config.qrs = []
 			}
 			this.config.qrs.push(qr)
+		},
+
+		/**
+		 * Cambió el punto de venta de un QR: se lo reemplaza en la lista y en la copia que usa Vender, que
+		 * así queda al día sin recargar la pestaña.
+		 *
+		 * @param {Object} qr QR con la forma `QrCaja` del contrato.
+		 * @returns {void}
+		 */
+		al_actualizar_qr(qr) {
+			let reemplazar = qrs => {
+				let copia = []
+				qrs.forEach(actual => {
+					copia.push(actual.id == qr.id ? qr : actual)
+				})
+				return copia
+			}
+
+			if (this.config && Array.isArray(this.config.qrs)) {
+				this.config.qrs = reemplazar(this.config.qrs)
+			}
+
+			let de_vender = this.$store.state.vender.mercado_pago_qr_config
+			if (de_vender && Array.isArray(de_vender.qrs)) {
+				this.$store.commit('vender/set_mercado_pago_qr_config', Object.assign({}, de_vender, {
+					qrs: reemplazar(de_vender.qrs),
+				}))
+			}
 		},
 
 		/**
