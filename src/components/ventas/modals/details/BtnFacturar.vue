@@ -18,6 +18,7 @@
 </template>
 <script>
 import afip_ticket from '@/mixins/sale/afip_ticket'
+import { punto_fiscal_sugerido_para_la_venta } from '@/utils/punto_fiscal_por_medio_de_pago'
 export default {
 	mixins: [afip_ticket],
 	components: {
@@ -58,36 +59,35 @@ export default {
 			this.set_punto_de_venta()
 		},
 		/**
-		 * Preselecciona el punto de venta AFIP según la sucursal de la venta.
+		 * Preselecciona el punto de venta AFIP del modal de facturación.
 		 *
-		 * Además deja marcado en el store si el punto de venta salió de la sucursal
+		 * Gana la sucursal de la venta; si no tiene punto, con la opción «Elegir el punto de venta según
+		 * el medio de pago» prendida se sugiere el punto de los medios guardados cuando es único.
+		 * Además deja marcado en el store si el punto salió de la sucursal
 		 * (punto_de_venta_por_sucursal): solo en ese caso el modal bloquea el select. Se escribe
 		 * siempre, true o false, para que una venta sin sucursal -o con una sucursal sin punto de
 		 * venta- no herede el bloqueo de la anterior.
 		 */
 		set_punto_de_venta() {
-			let address_id = this.sale_details.address_id
+			// Opción por negocio prendida (0, false o ausente = apagada).
+			let punto_fiscal_activo = !!(this.owner && Number(this.owner.auto_afip_information_by_payment_method))
 
-			// true solo si el punto de venta sale de la sucursal de la venta (ver más abajo).
-			let por_sucursal = false
+			// Punto sugerido y si salió de la sucursal (ver utils/punto_fiscal_por_medio_de_pago).
+			let sugerido = punto_fiscal_sugerido_para_la_venta(
+				this.sale_details,
+				this.$store.state.afip_information.models,
+				this.$store.state.current_acount_payment_method.models,
+				punto_fiscal_activo
+			)
 
-			console.log('set_punto_de_venta:')
-			console.log(address_id)
-
-			if (address_id) {
-				let afip_information = this.$store.state.afip_information.models.find(model => model.address_id == address_id)
-
-				console.log(afip_information)
-				if (typeof afip_information != 'undefined') {
-
-                	this.$store.commit('afip_ticket/set_afip_information_id', afip_information.id)
-					console.log(afip_information.id)
-
-					por_sucursal = true
-				}
+			if (sugerido.afip_information_id != null) {
+				this.$store.commit('afip_ticket/set_afip_information_id', sugerido.afip_information_id)
+			} else if (sugerido.limpiar_punto_anterior) {
+				// Opción prendida sin punto que sugerir: no heredar el punto de la venta anterior.
+				this.$store.commit('afip_ticket/set_afip_information_id', 0)
 			}
 
-			this.$store.commit('afip_ticket/set_punto_de_venta_por_sucursal', por_sucursal)
+			this.$store.commit('afip_ticket/set_punto_de_venta_por_sucursal', sugerido.por_sucursal)
 		}
 	}
 }

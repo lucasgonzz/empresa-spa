@@ -246,6 +246,8 @@ export default {
 		},
 		limpiar_afip() {
 			this.$store.commit('vender/setAfipInformationId', 0)
+			// La próxima venta vuelve a permitir la selección automática del punto de venta.
+			this.$store.commit('vender/set_afip_information_origen', '')
 			this.$store.commit('vender/set_afip_tipo_comprobante_id', 0)
 			this.$store.commit('vender/set_forma_de_pago', '')
 			this.$store.commit('vender/set_permiso_existente', '')

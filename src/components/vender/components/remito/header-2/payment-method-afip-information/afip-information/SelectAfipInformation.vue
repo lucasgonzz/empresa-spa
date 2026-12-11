@@ -20,7 +20,7 @@
 
 			v-model="afip_information_id"
 
-			@change="change"
+			@change="cambiar_a_mano"
 
 			id="afip_information_id"
 
@@ -29,6 +29,14 @@
 			</b-form-select>
 
 		</b-input-group>
+
+		<!-- Aviso de la seleccion automatica por medio de pago (vacio cuando no corresponde). -->
+		<p
+		v-if="aviso_punto_fiscal"
+		class="punto-fiscal-aviso"
+		data-testid="venta-punto-venta-aviso">
+			{{ aviso_punto_fiscal }}
+		</p>
 
 		<!--
 			Recuperacion del catalogo de puntos de venta AFIP (mision resiliencia-recursos-
@@ -67,11 +75,31 @@ import set_afip_tipo_comprobante from '@/mixins/vender/set_afip_tipo_comprobante
 /* Estado (y boton manual) de la recuperacion de este catalogo si su pedido del arranque fallo. */
 import afip_information_recovery from '@/mixins/vender/afip_information_recovery'
 
+/* Decide si un cambio del select lo hizo el cajero a mano (ver el setter de afip_information_id). */
+import { origen_para_el_cambio_del_select } from '@/utils/punto_fiscal_por_medio_de_pago'
+
+/* Seleccion automatica del punto de venta segun el medio de pago (opcion por negocio, apagada por defecto). */
+import punto_fiscal_por_medio_de_pago from '@/mixins/vender/punto_fiscal_por_medio_de_pago'
+
 export default {
 
-	mixins: [vender, set_afip_tipo_comprobante, afip_information_recovery],
+	mixins: [vender, set_afip_tipo_comprobante, afip_information_recovery, punto_fiscal_por_medio_de_pago],
 
 	methods: {
+
+		/**
+
+		 * El cajero cambio el punto de venta a mano: marca el origen para que la seleccion automatica no lo pise y recalcula.
+
+		 */
+
+		cambiar_a_mano() {
+
+			this.$store.commit('vender/set_afip_information_origen', 'manual')
+
+			this.change()
+
+		},
 
 		/**
 
@@ -101,7 +129,23 @@ export default {
 
 			},
 
+			/**
+
+			 * Setter del v-model. b-form-select emite input antes que change y entre los dos corre el watcher automatico:
+
+			 * si el valor difiere del que tiene el store (cambio del cajero) se marca el origen manual ANTES de commitear el id.
+
+			 * Si es igual es un eco programatico de la automatica y no se marca.
+
+			 */
+
 			set(value) {
+
+				if (origen_para_el_cambio_del_select(value, this.$store.state.vender.afip_information_id) === 'manual') {
+
+					this.$store.commit('vender/set_afip_information_origen', 'manual')
+
+				}
 
 				this.$store.commit('vender/setAfipInformationId', value)
 
@@ -339,6 +383,14 @@ export default {
 	::v-deep select.select-afip-information__select:disabled
 
 		background-image: url("data:image/svg+xml,%3csvg xmlns='http://www.w3.org/2000/svg' width='4' height='5' viewBox='0 0 4 5'%3e%3cpath fill='%236c757d' d='M2 0L0 2h4zm0 5L0 3h4z'/%3e%3c/svg%3e") !important
+
+/* Aviso de la seleccion automatica por medio de pago: texto chico con el color de advertencia */
+.punto-fiscal-aviso
+	width: 100%
+	margin-top: 5px
+	margin-bottom: 0
+	font-size: 0.8125rem
+	color: var(--color-warning-text, #b45309)
 
 /* Recuperacion del catalogo de puntos de venta AFIP (mision resiliencia-recursos-iniciales, 25/9/2026) */
 .afip-information-recuperacion
