@@ -25,7 +25,7 @@
 						Tu guía
 					</button>
 					<button v-if="puede_asistente" type="button" :aria-pressed="String(agente_activo === 'asistente')" @click="cambiar_agente('asistente')">
-						Asistente personal
+						Agente personal
 					</button>
 					<button v-if="puede_soporte" type="button" :aria-pressed="String(soporte_activo)" @click="cambiar_agente('soporte')">
 						Soporte
@@ -237,7 +237,7 @@ export default {
 		texto_canal() {
 			// «Tu guía» existe solo en la demo (misión prueba-ayuda-unificada-en-soporte: la prueba la perdió).
 			if (this.guia_activa) return 'Tu asistente de la demo: explorá, preguntá y probá.'
-			return this.soporte_activo ? 'Conversaciones supervisadas por el equipo de Soporte de ComercioCity.' : 'Esta conversación es privada entre vos y tu asistente personal.'
+			return this.soporte_activo ? 'Conversaciones supervisadas por el equipo de Soporte de ComercioCity.' : 'Esta conversación es privada entre vos y tu agente personal.'
 		},
 		lista_es_cajon() { return this.es_movil || (this.es_lateral && this.viewport_width < 1000) },
 		telefono() {
