@@ -91,6 +91,22 @@
 				</b-button-group>
 
 				<span
+				v-if="se_puede_cambiar_cliente(sale_details)"
+				class="sale-details-buttons__divider"
+				aria-hidden="true"></span>
+
+				<!--
+					Grupo: cambiar o agregar SOLO el cliente de una venta ya cobrada (sin factura ni cuenta
+					corriente). Aparece cuando "Actualizar venta" no esta disponible; el servidor revalida.
+				-->
+				<b-button-group
+				v-if="se_puede_cambiar_cliente(sale_details)"
+				size="sm"
+				class="sale-details-buttons__group">
+					<btn-cambiar-cliente></btn-cambiar-cliente>
+				</b-button-group>
+
+				<span
 				class="sale-details-buttons__divider"
 				aria-hidden="true"></span>
 
@@ -248,6 +264,7 @@ export default {
 		BtnFacturar: () => import('@/components/ventas/modals/details/BtnFacturar'),
 		BtnNotaCredito: () => import('@/components/ventas/modals/details/BtnNotaCredito'),
 		BtnActualizarPreciosActuales: () => import('@/components/ventas/modals/details/BtnActualizarPreciosActuales'),
+		BtnCambiarCliente: () => import('@/components/ventas/modals/details/BtnCambiarCliente'),
 	},
 	data() {
 		return {
