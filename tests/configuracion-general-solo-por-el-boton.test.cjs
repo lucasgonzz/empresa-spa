@@ -63,7 +63,8 @@ test('la vista no monta el formulario general y la barra de solapas no lo ofrece
 
 test('redirect(true) reemplaza la entrada del historial (Atrás no vuelve a caer en la redirección)', () => {
 	const permisos = cargar('common-vue/mixins/permissions.js', {
-		'@/router/routes': { default: [{ name: 'sale' }] },
+		// __esModule: sin eso babel envuelve el mock y las rutas llegan como un objeto sin lista.
+		'@/router/routes': { __esModule: true, default: [{ name: 'sale' }] },
 	}).default
 	const navegaciones = []
 	const vista = {
