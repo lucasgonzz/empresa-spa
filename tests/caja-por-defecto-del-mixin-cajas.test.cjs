@@ -71,7 +71,7 @@ test('multiempresa: la caja visible en la unidad se elige y la de otra unidad no
 	visible.vm.set_caja_por_defecto()
 	assert.deepEqual(visible.commits, [['vender/set_caja_id', 1]])
 
-	const oculta = armar({ cajas: [caja(1, { business_unit_id: 2 })], por_defecto: [1], multiempresa: true })
+	const oculta = armar({ cajas: [caja(1, { business_unit_id: 2, address_id: null })], por_defecto: [1], multiempresa: true })
 	oculta.vm.set_caja_por_defecto()
 	assert.deepEqual(oculta.commits, [])
 })
