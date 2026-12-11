@@ -6,7 +6,8 @@ import { filas_de_pago_de_vender, fila_lleva_plata, resolver_punto_fiscal, MENSA
  *
  * Lee de this: owner, disabled, hasExtencion, afip_informations, afip_information_filtered, change()
  * y el store (vender, current_acount_payment_method). Manda el cajero: si cambió el select a mano
- * (afip_information_origen = 'manual') no se vuelve a tocar en esa venta.
+ * (afip_information_origen = 'manual') no se vuelve a tocar en esa venta; tampoco si lo puso el QR de
+ * Mercado Pago con el que se cobra ('qr').
  */
 export default {
 	computed: {
@@ -54,7 +55,7 @@ export default {
 		 */
 		aviso_punto_fiscal() {
 			let vender = this.$store.state.vender
-			if (!this.punto_fiscal_activo || this.disabled || vender.afip_information_origen == 'manual') {
+			if (!this.punto_fiscal_activo || this.disabled || vender.afip_information_origen == 'manual' || vender.afip_information_origen == 'qr') {
 				return ''
 			}
 			let estado = this.resolucion_punto_fiscal.estado
@@ -99,11 +100,11 @@ export default {
 	methods: {
 		/**
 		 * Aplica la selección automática del punto de venta. Idempotente: no hace nada con la opción
-		 * apagada, select deshabilitado, origen manual o precios en blanco con reparto.
+		 * apagada, select deshabilitado, origen manual o 'qr', o precios en blanco con reparto.
 		 */
 		aplicar_punto_fiscal_por_medio_de_pago() {
 			let vender = this.$store.state.vender
-			if (!this.punto_fiscal_activo || this.disabled || vender.afip_information_origen == 'manual') {
+			if (!this.punto_fiscal_activo || this.disabled || vender.afip_information_origen == 'manual' || vender.afip_information_origen == 'qr') {
 				return
 			}
 			let resolucion = this.resolucion_punto_fiscal

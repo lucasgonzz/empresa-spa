@@ -425,7 +425,7 @@ export default {
 		surchages_in_services: 0,
 		current_acount_payment_method_id: 0,
 		afip_information_id: 0,
-		// Quién eligió el punto de venta: '' (nadie), 'auto' (medio de pago) o 'manual' (el cajero).
+		// Quién eligió el punto de venta: '' (nadie), 'auto' (medio de pago), 'qr' (el QR de Mercado Pago) o 'manual' (el cajero).
 		afip_information_origen: '',
 		employee_id: 0,
 		address_id: 0,

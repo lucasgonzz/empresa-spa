@@ -236,6 +236,21 @@ export default {
 			*/
 			this.$store.commit('vender/setMercadoPagoQrCobroId', null)
 			this.$store.commit('vender/set_mercado_pago_qr_cobro_en_curso', null)
+			/*
+				El punto de venta que puso el QR es de ESTA venta (misión punto-venta-por-qr): se repone el de
+				la foto. Sin foto, al menos se saca el origen 'qr', que si no dejaría apagada la elección por
+				método de pago en la venta siguiente.
+			*/
+			if (this.$store.state.vender.afip_information_origen == 'qr') {
+				let foto = this.$store.state.vender.mercado_pago_qr_foto_del_pago
+				if (foto && typeof foto.afip_information_id != 'undefined') {
+					this.$store.commit('vender/setAfipInformationId', foto.afip_information_id)
+					this.$store.commit('vender/set_afip_information_origen', foto.afip_information_origen)
+					this.$store.commit('vender/set_afip_tipo_comprobante_id', foto.afip_tipo_comprobante_id)
+				} else {
+					this.$store.commit('vender/set_afip_information_origen', '')
+				}
+			}
 			/* La foto del cobro anterior al QR es de esta venta: la siguiente arranca con sus defaults */
 			this.$store.commit('vender/set_mercado_pago_qr_foto_del_pago', null)
 
