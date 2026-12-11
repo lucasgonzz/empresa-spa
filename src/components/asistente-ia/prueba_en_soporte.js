@@ -1,6 +1,6 @@
 // La prueba gratuita vive en Soporte (misión prueba-e2e-campana-imperio, 11/11/2026).
 //
-// Mientras la prueba está vigente, Agentes abre en Soporte (y no en el Asistente personal), y Soporte abre
+// Mientras la prueba está vigente, Agentes abre en Soporte (y no en el Agente personal), y Soporte abre
 // sola la conversación de la prueba en vez de la pantalla vacía. Las dos reglas viven acá, sin Vue ni store,
 // para que Anfitrion.vue y Soporte.vue pregunten lo mismo y para poder probarlas solas.
 
