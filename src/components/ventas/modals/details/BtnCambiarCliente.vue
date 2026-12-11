@@ -23,7 +23,7 @@
 			<p
 			class="m-b-10"
 			data-testid="cambiar-cliente-actual">
-				<span class="text-muted">Cliente actual:</span>
+				<span class="text-muted">Cliente actual:&nbsp;</span>
 				<strong>{{ cliente_actual }}</strong>
 			</p>
 
