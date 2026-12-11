@@ -331,7 +331,7 @@ export default {
          * cliente la toque creyendo que hace algo.
          *
          * Se lee directamente de "model" (el usuario que se esta editando en la configuracion
-         * general, ver src/common-vue/components/configuration/general/Index.vue) y no de una
+         * general, ver src/common-vue/components/nav/UserConfig.vue) y no de una
          * computed sobre "this.user", porque el formulario debe reaccionar al toggle del
          * checkbox nuevo antes de guardar.
          *

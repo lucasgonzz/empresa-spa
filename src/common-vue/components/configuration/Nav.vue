@@ -12,10 +12,8 @@ export default {
 	},
 	computed: {
 		items() {
+			/* Sin «general»: esa configuración se abre sólo con el botón «General» de la barra. */
 			let items = [
-				{
-					name: 'general'
-				},
 				{
 					name: 'contraseña'
 				},
