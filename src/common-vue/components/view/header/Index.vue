@@ -11,8 +11,13 @@
 		(misión 35: reemplaza al par d-none d-md-block, que con su display:block !important pisaba el
 		inline-flex con el que se centra el ícono — ver la nota en src/sass/_toolbar_botones.sass);
 		el display-nav de fechas de Ventas (change_from_dates_option) se ve SIEMPRE, en todos los tamaños.
+
+		En escritorio, si la píldora del buscador (300px) más sus filtros no entran en la columna central, el
+		centro pasa a fila propia (--fila-propia), con la misma disposición que en tablet.
 	-->
-	<div class="view-header-toolbar view-header p-t-15">
+	<div
+	class="view-header-toolbar view-header p-t-15"
+	:class="{ 'view-header--fila-propia': buscador_en_fila_propia }">
 
 		<!-- ZONA IZQUIERDA — acciones: dos grupos semánticos separados por margen -->
 		<div class="view-header__left">
@@ -122,6 +127,11 @@
 	</div>
 </template>
 <script>
+import { ancho_en_una_linea, necesita_fila_propia } from './ancho_del_buscador'
+
+/** Desde acá hay una sola fila de tres zonas; por debajo manda el CSS (mismo corte que el @media). */
+const CONSULTA_ESCRITORIO = '(min-width: 1200px)'
+
 export default {
 	/**
 	 * ViewHeader — orquestador del encabezado de las vistas de listado (view-component).
@@ -237,6 +247,127 @@ export default {
 			default: null,
 		},
 	},
+	data() {
+		return {
+			// True si el buscador general no entra en la columna central y baja a su propia fila.
+			buscador_en_fila_propia: false,
+		}
+	},
+	mounted() {
+		this.observar_el_ancho()
+	},
+	beforeDestroy() {
+		this.dejar_de_observar_el_ancho()
+	},
+	methods: {
+		/**
+		 * Engancha todo lo que puede cambiar la cuenta: el tamaño del encabezado y de la ventana, y los
+		 * cambios del contenido (componentes de carga diferida, filtros que se agregan o quitan, opciones de los
+		 * selects que llegan después, botones que se muestran u ocultan).
+		 *
+		 * @returns {void}
+		 */
+		observar_el_ancho() {
+			// Los observadores no van en data(): Vue no tiene por qué hacerlos reactivos.
+			this.cuadro_pendiente = null
+			if (typeof window.ResizeObserver === 'function') {
+				this.observador_de_tamanos = new window.ResizeObserver(this.programar_medicion)
+				this.observador_de_tamanos.observe(this.$el)
+			}
+			if (typeof window.MutationObserver === 'function') {
+				this.observador_de_cambios = new window.MutationObserver(this.programar_medicion)
+				this.observador_de_cambios.observe(this.$el, {
+					childList: true,
+					subtree: true,
+					characterData: true,
+					attributes: true,
+					attributeFilter: ['class', 'style', 'hidden'],
+				})
+			}
+			window.addEventListener('resize', this.programar_medicion)
+			this.programar_medicion()
+		},
+
+		/**
+		 * Junta varios avisos seguidos en una sola medición, en el próximo cuadro.
+		 *
+		 * @returns {void}
+		 */
+		programar_medicion() {
+			if (this.cuadro_pendiente !== null) {
+				return
+			}
+			let self = this
+			this.cuadro_pendiente = window.requestAnimationFrame(function () {
+				self.cuadro_pendiente = null
+				self.medir_el_buscador()
+			})
+		},
+
+		/**
+		 * Mide las tres zonas y decide si el buscador va en fila propia. Con el encabezado oculto no
+		 * cambia nada (ver necesita_fila_propia).
+		 *
+		 * @returns {void}
+		 */
+		medir_el_buscador() {
+			if (!this.show_buscador_general || !window.matchMedia(CONSULTA_ESCRITORIO).matches) {
+				this.buscador_en_fila_propia = false
+				return
+			}
+			let raiz = this.$el
+			/** Estilo calculado, como lo pide ancho_en_una_linea. */
+			let estilo_de = function (elemento) {
+				return window.getComputedStyle(elemento)
+			}
+			let estilo = estilo_de(raiz)
+			let necesita = necesita_fila_propia({
+				ancho_total: raiz.clientWidth - (parseFloat(estilo.paddingLeft) || 0) - (parseFloat(estilo.paddingRight) || 0),
+				ancho_izquierda: ancho_en_una_linea(raiz.querySelector('.view-header__left'), estilo_de),
+				ancho_derecha: ancho_en_una_linea(raiz.querySelector('.view-header__right'), estilo_de),
+				separacion_columnas: parseFloat(estilo.columnGap) || 0,
+				anchos_filtros: [
+					ancho_en_una_linea(raiz.querySelector('.view-header__center .filtros-fijos'), estilo_de),
+					// El contenedor del slot search_extra no envuelve, pero se achica: se suman sus hijos.
+					ancho_en_una_linea(raiz.querySelector('.view-header__center .buscador-general__extra'), estilo_de, true),
+				],
+				// El gap de .buscador-general__row.
+				separacion_filtros: 10,
+			})
+			if (necesita !== null) {
+				this.buscador_en_fila_propia = necesita
+			}
+		},
+
+		/**
+		 * Suelta los observadores, el listener de la ventana y la medición pendiente.
+		 *
+		 * @returns {void}
+		 */
+		dejar_de_observar_el_ancho() {
+			if (this.observador_de_tamanos) {
+				this.observador_de_tamanos.disconnect()
+			}
+			if (this.observador_de_cambios) {
+				this.observador_de_cambios.disconnect()
+			}
+			window.removeEventListener('resize', this.programar_medicion)
+			if (this.cuadro_pendiente !== null) {
+				window.cancelAnimationFrame(this.cuadro_pendiente)
+				this.cuadro_pendiente = null
+			}
+		},
+	},
+	watch: {
+		/**
+		 * Si el módulo prende o apaga el buscador, se vuelve a medir.
+		 *
+		 * @returns {void}
+		 */
+		show_buscador_general() {
+			this.programar_medicion()
+		},
+	},
 	computed: {
 		/**
 		 * Condicion para mostrar las celdas de dia. Es la misma que hoy vive repartida entre
@@ -309,6 +440,17 @@ export default {
 	flex-wrap: wrap
 	justify-content: flex-end
 	justify-self: end
+
+// Desktop cuando el buscador con sus filtros no entra en el centro (ver ancho_del_buscador.js): misma
+// disposición que en el ancho intermedio. Acotado a ≥1200px para no pisar las reglas de teléfono.
+@media (min-width: 1200px)
+	.view-header.view-header--fila-propia
+		grid-template-columns: 1fr auto
+		grid-template-areas: "left right" "center center"
+
+		.view-header__center
+			justify-self: stretch
+			max-width: none
 
 /* Intermedio (≤1199px): buscador a fila propia; arriba acciones | módulo */
 @media (max-width: 1199px)

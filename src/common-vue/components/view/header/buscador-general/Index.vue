@@ -14,6 +14,7 @@
 		class="buscador-general__row"
 		:class="{
 			'buscador-general__row--con-atajos': has_fixed_filter_shortcuts,
+			'buscador-general__row--con-filtros': filtros_fijos.length,
 			'buscador-general__row--modal': modo === 'modal'
 		}">
 
@@ -2075,6 +2076,22 @@ export default {
 
 				.buscador-general__pill
 					flex-basis: auto
+
+	// Fuera del modal (encabezado): píldora y filtros comparten línea sólo si la píldora conserva 300px;
+	// si no, la píldora ocupa toda la línea y los filtros bajan.
+	.buscador-general__row:not(.buscador-general__row--modal)
+		flex-wrap: wrap
+
+		.buscador-general__pill
+			flex: 1 1 min(300px, 100%)
+
+	// En la fila única de escritorio la columna central mide según su contenido: el `width` hace que la
+	// píldora cuente 300px en esa cuenta (flex-basis solo no alcanza) y los filtros no bajen habiendo lugar.
+	// Sólo con filtros: sin ellos el encabezado queda como estaba.
+	.buscador-general__row--con-filtros:not(.buscador-general__row--modal)
+		.buscador-general__pill
+			width: 300px
+			max-width: 100%
 
 	// Pill unico y blanco, todos los bordes redondeados
 	.buscador-general__pill
