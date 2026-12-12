@@ -395,3 +395,41 @@ test('CA9: el título de los demás buscadores no cambia', () => {
 	assert.equal(titulo({ ...base, loading: true, viendo_todas: true }), 'Buscando')
 	assert.equal(titulo({ ...base, viendo_todas: true }), 'Todas')
 })
+
+// ---------------------------------------------------------------------------------------------
+// Camino real: display/table/Index.vue arma `fields` con una lista cerrada de claves; si no copia
+// ver_todas_en_filtro, el filtro de columna nunca la recibe y el botón no aparece en la app.
+// ---------------------------------------------------------------------------------------------
+
+test('CA1: set_fields de la tabla pasa ver_todas_en_filtro sólo en category_id', () => {
+	const tabla = cargar('common-vue/components/display/table/Index.vue', {
+		'@/common-vue/components/display/column-editor/Index': {},
+		'@/common-vue/components/display/column-editor/HeaderEditControls': {},
+		'@/common-vue/mixins/column_editing_table': {},
+		'@/common-vue/mixins/filters': {},
+		'@/common-vue/helpers/column_editing': {},
+		'@/common-vue/helpers/column_editing_session': {},
+		'@/common-vue/helpers/column_preferences_helper': {},
+		'@/common-vue/helpers/row_hover_expand': {},
+		'@/common-vue/tours/anclas-por-modelo': {},
+		'vue-infinite-scroll': {},
+	}).default
+	const modelo = cargar('models/article.js').default
+	const props = modelo.properties.filter(prop => ['category_id', 'sub_category_id'].includes(prop.key))
+	assert.equal(props.length, 2)
+	const vm = {
+		props,
+		fields: [],
+		showProperty() { return true },
+		propText(prop) { return prop.text },
+		is_options_column() { return false },
+		isImageProp() { return false },
+		set_filters() {},
+		update_all_header_filter_fit() {},
+	}
+	tabla.methods.set_fields.call(vm)
+	const por_clave = {}
+	vm.fields.forEach(field => { por_clave[field.key] = field })
+	assert.equal(por_clave.category_id.ver_todas_en_filtro, true)
+	assert.ok(!por_clave.sub_category_id.ver_todas_en_filtro)
+})
