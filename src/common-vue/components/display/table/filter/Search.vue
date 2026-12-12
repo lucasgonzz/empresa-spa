@@ -19,6 +19,7 @@
 		@setSelected="setFilters"
 		@clearSelected="clear_selected"
 		search_from_api
+		:mostrar_ver_todas="!!field.ver_todas_en_filtro"
 		:model_name="modelNameFromRelationKey(filter)"></search-component>
 
 	</div>
