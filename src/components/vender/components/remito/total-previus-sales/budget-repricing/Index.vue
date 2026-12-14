@@ -16,7 +16,8 @@
 		:id="modal_id"
 		size="lg"
 		scrollable
-		title="Recalcular precios del presupuesto">
+		title="Recalcular precios del presupuesto"
+		@hidden="on_modal_hidden">
 			<!-- Paso 1: elegir la lista. Paso 2 (con resultado): la tabla antes/ahora. -->
 			<price-list-step
 			v-if="!repricing_summary"
@@ -126,13 +127,33 @@ export default {
 	},
 	methods: {
 		/**
-		 * Abre el modal con la lista actual de VENDER preseleccionada.
+		 * Descarta el resultado a la vista y la foto para deshacer (la foto vence cuando el resultado deja de verse).
+		 *
+		 * @returns {void}
+		 */
+		discard_repricing_result() {
+			this.repricing_summary = null
+			this.repricing_snapshot = null
+		},
+		/**
+		 * Evento hidden del modal: se cerró por cualquier camino («Listo», X, Esc, click afuera, «Cancelar»).
+		 * Sin resultado ni foto (cierre desde el paso de la lista) no cambia nada.
+		 *
+		 * @returns {void}
+		 */
+		on_modal_hidden() {
+			this.discard_repricing_result()
+		},
+		/**
+		 * Abre el modal siempre en el paso de elegir la lista, con la lista actual de VENDER preseleccionada.
 		 *
 		 * @returns {void}
 		 */
 		open_modal() {
 			let current = this.$store.state.vender.price_type
 
+			// Nunca se reabre sobre un resultado viejo: «Deshacer» pisaría lo editado después.
+			this.discard_repricing_result()
 			this.selected_price_type_id = current ? current.id : null
 			this.$bvModal.show(this.modal_id)
 		},
