@@ -13,7 +13,7 @@
  *   GET  /api/meta-videos/{uuid}          -> {estado, partes_recibidas, ...}
  *   Errores: 502 {error, retomable:true} (se reintenta y, si sigue, se retoma), 503 {error} (todavía no disponible).
  *
- * Es el mismo molde que `subida_de_video_editado.js` del admin (adaptado a Vue 2, sin async/await y sin generalizarlo).
+ * Es el mismo molde que `subida_de_video_editado.js` del admin (adaptado a Vue 2, con promesas encadenadas y sin generalizarlo).
  * Diferencias con ese molde:
  *  - la API (`api`, una instancia de axios) y el `almacen` (localStorage) llegan por parámetro: así el módulo no importa
  *    nada y se prueba sin red ni navegador;
@@ -216,6 +216,10 @@ export function clasificar_error(error, uuid) {
 	if (status === 503) {
 		codigo = 'no_disponible'
 		mensaje = 'La subida de videos todavía no está disponible'
+	} else if (status === 404 && uuid) {
+		// El admin no conoce el uuid (se borró o nunca llegó el alta): no hay nada que retomar, hay que empezar con otro uuid.
+		codigo = 'abandonado'
+		mensaje = 'El servidor ya no tiene esta subida. Empezala de nuevo.'
 	} else if (status === 502 || datos.retomable === true || (!respuesta && error)) {
 		// 502 del relé, o corte de red (axios no trae respuesta): la parte se puede reintentar más tarde.
 		codigo = 'retomable'
@@ -291,6 +295,20 @@ function subir_las_partes(api, uuid, archivo, faltantes, posicion, espera_ms, al
 }
 
 /**
+ * Error de una subida que el admin descartó por inactividad (7 días sin completar): no se retoma, se empieza de nuevo.
+ *
+ * @param {string} uuid Subida descartada.
+ * @returns {Error} Con `codigo` 'abandonado'.
+ */
+function error_abandonado(uuid) {
+	const abandonado = new Error('El admin descartó esta subida por inactividad. Podés empezarla de nuevo.')
+	abandonado.codigo = 'abandonado'
+	abandonado.retomable = false
+	abandonado.uuid = uuid
+	return abandonado
+}
+
+/**
  * Averigua cómo seguir con una subida pendiente de este mismo archivo.
  *
  * @param {Object} api
@@ -304,11 +322,7 @@ function consultar_pendiente(api, pendiente) {
 		.then(function (res) {
 			const datos = res.data && res.data.video ? Object.assign({}, res.data.video, res.data) : res.data || {}
 			if (datos.estado === 'abandonado') {
-				const abandonado = new Error('El admin descartó esta subida por inactividad. Podés empezarla de nuevo.')
-				abandonado.codigo = 'abandonado'
-				abandonado.retomable = false
-				abandonado.uuid = pendiente.uuid
-				throw abandonado
+				throw error_abandonado(pendiente.uuid)
 			}
 			return {
 				uuid: pendiente.uuid,
@@ -348,6 +362,10 @@ function dar_de_alta(api, archivo, datos) {
 	}
 	return api.post(RUTA_BASE, cuerpo, { skip_global_error_event: true, skip_navigation_cancel: true }).then(function (res) {
 		const respuesta = res.data || {}
+		// Mismo uuid ya conocido y vencido en el admin: la fila vuelve `abandonado` y hay que empezar con otro uuid.
+		if (respuesta.video && respuesta.video.estado === 'abandonado') {
+			throw error_abandonado(uuid)
+		}
 		return {
 			uuid: uuid,
 			nueva: true,
@@ -355,6 +373,34 @@ function dar_de_alta(api, archivo, datos) {
 			partes_recibidas: Array.isArray(respuesta.partes_recibidas) ? respuesta.partes_recibidas : [],
 			parte_bytes: Number(respuesta.parte_bytes) > 0 ? Number(respuesta.parte_bytes) : PARTE_BYTES_POR_DEFECTO,
 		}
+	})
+}
+
+/**
+ * Pide al admin que una las partes. Si el admin avisa que faltan algunas (409 `faltan: [2]`), las vuelve a mandar y
+ * completa de nuevo, una sola vez (si siguen faltando, es un problema real y se informa).
+ *
+ * @param {Object} api
+ * @param {string} uuid
+ * @param {File} archivo
+ * @param {number} parte_bytes Tamaño de parte de la subida.
+ * @param {number} espera_ms
+ * @param {boolean} puede_reintentar true en la primera llamada.
+ * @returns {Promise<Object>} Respuesta de axios del `completar`.
+ */
+function completar(api, uuid, archivo, parte_bytes, espera_ms, puede_reintentar) {
+	return api.post(RUTA_BASE + '/' + uuid + '/completar', {}, { skip_global_error_event: true, skip_navigation_cancel: true }).catch(function (error) {
+		const respuesta = error && error.response ? error.response : null
+		const faltan = respuesta && respuesta.status === 409 && respuesta.data && Array.isArray(respuesta.data.faltan) ? respuesta.data.faltan : []
+		if (!puede_reintentar || faltan.length === 0) {
+			throw error
+		}
+		const partes = partir_en_partes(archivo.size, parte_bytes).filter(function (parte) {
+			return faltan.indexOf(parte.indice) !== -1
+		})
+		return subir_las_partes(api, uuid, archivo, partes, 0, espera_ms, function () {}).then(function () {
+			return completar(api, uuid, archivo, parte_bytes, espera_ms, false)
+		})
 	})
 }
 
@@ -410,7 +456,7 @@ export function subir_video(datos) {
 				hechas += 1
 				al_avanzar(hechas, partes.length)
 			}).then(function () {
-				return api.post(RUTA_BASE + '/' + uuid + '/completar', {}, { skip_global_error_event: true, skip_navigation_cancel: true })
+				return completar(api, uuid, archivo, estado.parte_bytes, espera_ms, true)
 			})
 		})
 		.then(function (res) {
