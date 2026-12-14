@@ -85,6 +85,22 @@
 	</b-button>
 
 	<!--
+		Punto de venta por sucursal (ticket #221): un medio precargado no cuenta como elección del cajero. Con la opción
+		activa y el medio configurado para esta sucursal, este botón es el gesto expreso que permite elegir el punto solo.
+	-->
+	<b-button
+	v-if="confirmar_medio_visible"
+	size="sm"
+	variant="outline-primary"
+	class="m-t-5"
+	data-testid="venta-confirmar-medio-pago"
+	:aria-label="'Confirmar el medio de pago ' + nombre_del_medio_actual + ' para elegir el punto de venta de la sucursal'"
+	@click="confirmar_medio_de_pago">
+		<i class="icon-check"></i>
+		Confirmar {{ nombre_del_medio_actual }}
+	</b-button>
+
+	<!--
 		Ronda 6 de la prueba gratuita (15/11/2026): con un cliente elegido el metodo de pago y la caja
 		quedan grisados (ver `disabled`) y nada decia por que. Solo texto: la logica que los grisa no
 		se toca. No sale en un presupuesto, que se cobra al guardar (otro cartel lo explica).
@@ -123,6 +139,8 @@
 <script>
 // import vender from '@/mixins/vender'
 import select_payment_methods from '@/mixins/vender/select_payment_methods'
+/* Mapa de puntos de venta por sucursal de cada medio (para el botón de confirmar el medio). */
+import { mapa_de_puntos_del_medio } from '@/utils/punto_fiscal_por_sucursal'
 /* Estado (y boton manual) de la recuperacion de este catalogo si su pedido del arranque fallo. */
 import payment_methods_recovery from '@/mixins/vender/payment_methods_recovery'
 import omitir_en_cuenta_corriente from '@/mixins/vender/omitir_en_cuenta_corriente'
@@ -320,6 +338,36 @@ export default {
 		selected_payment_methods() {
 			return this.$store.state.vender.selected_payment_methods
 		},
+		/**
+		 * Nombre del medio de pago único elegido (para el botón de confirmar).
+		 *
+		 * @returns {string}
+		 */
+		nombre_del_medio_actual() {
+			let medio = this.current_acount_payment_methods.find(item => Number(item.id) === Number(this.current_acount_payment_method_id))
+			return medio ? medio.name : ''
+		},
+		/**
+		 * Muestra «Confirmar» sólo con la opción del negocio activa, un medio único de contado todavía no
+		 * elegido por el cajero y con punto configurado para la sucursal de la venta.
+		 *
+		 * @returns {boolean}
+		 */
+		confirmar_medio_visible() {
+			let vender = this.$store.state.vender
+			if (!this.owner || !Number(this.owner.auto_afip_information_by_payment_method)) {
+				return false
+			}
+			if (this.disabled || this.paying_to_account || this.selected_payment_methods.length) {
+				return false
+			}
+			let id = Number(this.current_acount_payment_method_id)
+			if (!(id > 0) || Number(vender.medio_de_pago_expreso_id) === id) {
+				return false
+			}
+			let medio = this.current_acount_payment_methods.find(item => Number(item.id) === id)
+			return !!mapa_de_puntos_del_medio(medio)[Number(vender.address_id)]
+		},
 		budget() {
 			return this.$store.state.vender.budget
 		},
@@ -480,7 +528,23 @@ export default {
 				this.setTotal()
 				return
 			}
+			this.marcar_medio_expreso()
 			this.set_payment_methods_null()
+		},
+
+		/**
+		 * Registra el medio de pago actual como elegido por el cajero (select o teclado). Sólo los gestos del
+		 * cajero llaman acá: los cambios automáticos (medio precargado, venta restaurada) no.
+		 */
+		marcar_medio_expreso() {
+			this.$store.commit('vender/set_medio_de_pago_expreso_id', this.current_acount_payment_method_id)
+		},
+
+		/**
+		 * Gesto del botón «Confirmar»: el cajero acepta el medio precargado (por ejemplo Crédito) como su elección.
+		 */
+		confirmar_medio_de_pago() {
+			this.marcar_medio_expreso()
 		},
 
 		/**
@@ -514,6 +578,7 @@ export default {
 				return
 			}
 			this.$store.commit('vender/setCurrentAcountPaymentMethodId', payment_method.id)
+			this.marcar_medio_expreso()
 			this.set_payment_methods_null()
 			this.collapse_payment_method_select()
 		},
