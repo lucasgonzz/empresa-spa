@@ -446,3 +446,76 @@ test('CA16 casilla sólo en clientes y clear', () => {
 	assert.equal(ctx.pago_de_tercero, false)
 	assert.equal(ctx.tercero_del_pago, null)
 })
+
+// ---------------------------------------------------------------------------------------------
+// Ronda 2 (verificación de interfaz): DNI/CUIT de un cliente existente, alta con los defaults del
+// formulario de clientes y chip del buscador limpio tras un rechazo.
+// ---------------------------------------------------------------------------------------------
+
+test('R2-1 util: third_party_search_params fija las props de búsqueda (incluye dni y cuit) sin depender de la preferencia del usuario', () => {
+	const params = util_tercero().third_party_search_params()
+	const por_clave = {}
+	params.forEach(p => { por_clave[p.key] = p.value })
+	for (const prop of ['num', 'name', 'dni', 'cuit', 'razon_social']) {
+		assert.ok(por_clave.props.includes(prop), 'busca por ' + prop)
+	}
+	assert.deepEqual(por_clave.relation_props, [], 'sin relaciones de la preferencia guardada')
+	assert.deepEqual(por_clave.extra_filters, [], 'sin filtros extra de la preferencia guardada')
+})
+
+test('R2-1 el buscador manda esas props a la API (props_to_send_to_api pisa las del buscador general)', () => {
+	const ast = ast_de(CARPETA_PAGO + 'ThirdPartyPayer.vue')
+	const buscador = buscar(ast, n => n.tag === 'search-component')
+	const nombre = buscador.attrsMap[':props_to_send_to_api']
+	assert.ok(nombre, 'el search-component recibe :props_to_send_to_api')
+	const ctx = payer()
+	assert.deepEqual(ctx[nombre], util_tercero().third_party_search_params())
+})
+
+test('R2-2 util: client_body_from_properties suma los defaults del modelo cliente (los no vacíos) y ARCA pisa', () => {
+	const u = util_tercero()
+	const modelo = [
+		{ key: 'name', value: '' },
+		{ key: 'pasar_ventas_a_la_cuenta_corriente_sin_esperar_a_facturar', value: 0 },
+		{ key: 'pais_exportacion_id', value: 1 },
+		{ key: 'provincia_id' },
+		{ key: 'dni', value: '' },
+	]
+	const cuerpo = u.client_body_from_properties([{ key: 'name', value: 'A' }, { key: 'pais_exportacion_id', value: 5 }], modelo)
+	assert.deepEqual(cuerpo, { name: 'A', pasar_ventas_a_la_cuenta_corriente_sin_esperar_a_facturar: 0, pais_exportacion_id: 5 })
+})
+
+test('R2-2 crear_cliente_desde_arca manda las propiedades con default del formulario de clientes (con la extensión apagada también)', async () => {
+	const modelo = cargar('models/client.js').default
+	const ctx = payer({}, {
+		get: () => Promise.resolve({ data: { hubo_un_error: false, afip_data: afip_cuit } }),
+		post: () => Promise.resolve({ data: { model: { id: 77 } } }),
+	})
+	await ctx.al_elegir({ model: null, query: '20111111112' })
+	await ctx.crear_cliente_desde_arca()
+	const cuerpo = ctx.posts[0][1]
+	assert.strictEqual(cuerpo.pasar_ventas_a_la_cuenta_corriente_sin_esperar_a_facturar, 0)
+	// Toda propiedad del modelo con default no vacío viaja (ARCA sólo pisa las suyas).
+	modelo.properties.forEach(prop => {
+		if (typeof prop.value !== 'undefined' && prop.value !== '') {
+			assert.ok(prop.key in cuerpo, 'viaja ' + prop.key)
+		}
+	})
+	assert.equal(cuerpo.cuit, '20111111112')
+})
+
+test('R2-3 el buscador se vuelve a montar (key) cuando se rechaza al mismo cliente de la cuenta, para que no quede su chip', () => {
+	const ast = ast_de(CARPETA_PAGO + 'ThirdPartyPayer.vue')
+	const buscador = buscar(ast, n => n.tag === 'search-component')
+	assert.equal(buscador.key, 'buscador_clave', 'el search-component lleva :key="buscador_clave"')
+	const ctx = payer({ account_client_id: 5 })
+	const antes = ctx.buscador_clave
+	ctx.al_elegir({ model: { id: 5 } })
+	assert.notEqual(ctx.buscador_clave, antes, 'cambia la clave tras el rechazo')
+	assert.deepEqual(ctx.emits, [])
+	// Un cliente válido no remonta (se oculta el buscador por el v-if de todos modos).
+	const valido = payer({ account_client_id: 5 })
+	const clave = valido.buscador_clave
+	valido.al_elegir({ model: { id: 9 } })
+	assert.equal(valido.buscador_clave, clave)
+})
