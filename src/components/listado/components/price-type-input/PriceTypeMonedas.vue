@@ -117,6 +117,7 @@
 <script>
 import descripcion_de_lista from '@/components/listado/components/price-type-input/descripcion_de_lista'
 import PriceModeSwitch from './PriceModeSwitch.vue'
+import { es_cuenta_hibrida } from '@/utils/vende_en_dolares'
 
 export default {
     mixins: [descripcion_de_lista],
@@ -169,18 +170,43 @@ export default {
             if (this.solo_lectura) return
 
             const cotiza_a_pesos = !!(this.owner && Number(this.owner.cotizar_precios_en_dolares))
+            // Cuenta híbrida (flag «Vendo en dólares» sin la extensión): los pesos de la lista son los del
+            // motor de siempre (la pivot) y los dólares nacen cotizados desde pesos.
+            const hibrida = es_cuenta_hibrida(this.owner, this.owner_extencions)
+            // Moneda nativa del precio (mismo criterio que PriceTypeHelper::moneda_nativa_del_precio de la API):
+            // dólares si el artículo tiene costo en dólares y el dueño no cotiza a pesos; si no, pesos. La pivot
+            // de la lista está expresada en esa moneda.
+            const moneda_nativa = (this.article && Number(this.article.cost_in_dollars) && !cotiza_a_pesos) ? 2 : 1
+            const pivot = (this.article_price_type && this.article_price_type.pivot) || {}
             const filas = {}
 
             this.monedas.forEach(moneda => {
                 const existente = this.dato_guardado(moneda.id)
+                // Valores por defecto de una moneda sin fila guardada.
+                let por_defecto = {
+                    percentage: '',
+                    final_price: '',
+                    setear_precio_final: 0,
+                    cotizar_desde_otra_moneda: Number((cotiza_a_pesos && moneda.id == 2) || (!cotiza_a_pesos && moneda.id == 1)),
+                }
+                if (hibrida && moneda.id == moneda_nativa) {
+                    por_defecto = {
+                        percentage: typeof pivot.percentage == 'undefined' || pivot.percentage === null ? '' : pivot.percentage,
+                        final_price: typeof pivot.final_price == 'undefined' || pivot.final_price === null ? '' : pivot.final_price,
+                        setear_precio_final: Number(pivot.setear_precio_final) || 0,
+                        cotizar_desde_otra_moneda: 0,
+                    }
+                } else if (hibrida) {
+                    por_defecto.cotizar_desde_otra_moneda = 1
+                }
                 filas[moneda.id] = {
                     moneda_id: moneda.id,
-                    percentage: existente ? existente.percentage : '',
-                    final_price: existente ? existente.final_price : '',
-                    setear_precio_final: existente ? Number(existente.setear_precio_final) : 0,
+                    percentage: existente ? existente.percentage : por_defecto.percentage,
+                    final_price: existente ? existente.final_price : por_defecto.final_price,
+                    setear_precio_final: existente ? Number(existente.setear_precio_final) : por_defecto.setear_precio_final,
                     cotizar_desde_otra_moneda: existente
                         ? existente.cotizar_desde_otra_moneda
-                        : Number((cotiza_a_pesos && moneda.id == 2) || (!cotiza_a_pesos && moneda.id == 1)),
+                        : por_defecto.cotizar_desde_otra_moneda,
                 }
             })
             this.local.ptm = filas

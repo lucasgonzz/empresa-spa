@@ -32,6 +32,8 @@ export default {
 		{
 			text: 'Saldo USD',
 			key: 'saldo_dolares',
+			// Misión venta-en-dolares: sólo si el negocio vende en dólares.
+			if_has_extencion: 'ventas_en_dolares',
 			only_show: true,
 			type: 'number',
 			value: '',

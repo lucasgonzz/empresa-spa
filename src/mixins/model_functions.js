@@ -6,6 +6,7 @@ import { normalizar_telefono } from '@/utils/whatsapp_phone'
 import { texto_de_calle } from '@/utils/texto_de_calle'
 import { initial_total_from_afip_tickets } from '@/utils/provider_order_total_from_afip_tickets_default'
 import { es_perfil_de_ticket } from '@/constants/vender_print_shortcut_options'
+import { condicion_de_venta } from '@/utils/condicion_de_venta'
 import { payload_con_descripciones_editadas } from '@/utils/descripcion_por_canal'
 /* Formas de envío del pedido: Zipnova o forma propia, y el costo a convenir (misión formas-envio-direcciones-maps). */
 import { es_forma_propia_a_convenir, envio_va_por_zipnova, envio_va_por_andreani, precio_de_forma_propia_del_pedido } from '@/utils/formas_de_envio'
@@ -495,6 +496,17 @@ export default {
 
             return metodos
         },
+        /**
+         * Celda de la columna opcional «Condición de venta» del listado de Ventas.
+         * Usa la regla pura de utils/condicion_de_venta.js (no mira el estado de la deuda).
+         *
+         * @param {Object|null} sale Venta de la fila.
+         * @param {Object} prop Propiedad de la columna (no se usa).
+         * @returns {String} 'Contado', 'Cuenta corriente' o '' si no hay venta o es contenedora.
+         */
+        get_sale_condicion_de_venta(sale, prop) {
+            return condicion_de_venta(sale)
+        },
         get_hora(model, prop) {
             return this.hour(model.created_at)
         },
@@ -564,7 +576,9 @@ export default {
             if (!article.price_types || !article.price_types.length) {
                 return ''
             }
-            if (this.hasExtencion('ventas_en_dolares')) {
+            // Con «Vendo en dólares» prendido pero el artículo SIN ninguna fila por moneda (cuenta recién
+            // activada, todavía sin sembrar), se cae al precio de la pivot como en un negocio sin dólares.
+            if (this.hasExtencion('ventas_en_dolares') && (article.price_type_monedas || []).length) {
                 const price_type_monedas = (article.price_type_monedas || []).filter(_price_type => {
                     return _price_type.price_type_id == price_type_id
                 })

@@ -1,6 +1,6 @@
 <template>
+	<div v-if="show">
 	<b-input-group
-	v-if="show"
 	prepend="Lista de precios">
 		<!--
 			🔴 Con la lista en null el select se dibuja igual, VACIO. Que el vendedor vea el
@@ -20,6 +20,10 @@
 		    Lista {{ price_type_vender.name }}
 		</h5> -->
 	</b-input-group>
+
+	<!-- Acción «Recalcular precios»: sólo se dibuja al editar un presupuesto sin confirmar. -->
+	<budget-repricing></budget-repricing>
+	</div>
 </template>
 <script>
 import vender from '@/mixins/vender'
@@ -28,8 +32,12 @@ import vender from '@/mixins/vender'
 	ningun otro lado. El mixin vender no la incluye.
 */
 import price_types from '@/mixins/vender/price_types'
+import BudgetRepricing from '@/components/vender/components/remito/total-previus-sales/budget-repricing/Index'
 export default {
 	mixins: [vender, price_types],
+	components: {
+		BudgetRepricing,
+	},
 	created() {
 		setTimeout(() => {
 			this.price_type_id = this.price_type_vender ? this.price_type_vender.id : null

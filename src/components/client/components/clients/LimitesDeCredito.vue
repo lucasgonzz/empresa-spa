@@ -34,6 +34,9 @@
 </div>
 </template>
 <script>
+// Regla de qué cuenta corriente se muestra según «Vendo en dólares».
+import { mostrar_cuenta_en_moneda } from '@/utils/vende_en_dolares'
+
 export default {
 	props: {
 		model: Object,
@@ -46,8 +49,8 @@ export default {
 	},
 	computed: {
 		/*
-			Misma regla que BtnCurrentAcounts.show(): un negocio sin la extension ventas_en_dolares
-			ve una sola fila (Peso) y nunca se entera de que existe la de dolares.
+			Misma regla que BtnCurrentAcounts.show(): un negocio que no vende en dolares ve una sola
+			fila (Peso), salvo que la cuenta en dolares tenga saldo.
 		*/
 		filas() {
 			let credit_accounts = (this.model && this.model.credit_accounts) ? this.model.credit_accounts : []
@@ -77,8 +80,8 @@ export default {
 	},
 	methods: {
 		mostrar(credit_account) {
-			// Las dos monedas para todo negocio (misión prueba-listas-siempre, 3/11/2026).
-			return true
+			// Misión venta-en-dolares: pesos siempre; dólares sólo con la configuración o con saldo.
+			return mostrar_cuenta_en_moneda(credit_account, this.hasExtencion('ventas_en_dolares'))
 		},
 		moneda_nombre(moneda_id) {
 			return moneda_id == 2 ? 'Dolar' : 'Peso'
