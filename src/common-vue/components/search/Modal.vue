@@ -9,6 +9,7 @@ body-class="search-modal-body"
 :data-tour="ancla_tour"
 :ignore-enforce-focus-selector="ancla_tour ? '.demo-guia-robot, .tour-soporte' : null"
 @show="onModalShow"
+@hide="onModalHide"
 @hidden="onModalHidden">
 	<div
 	class="search-component-modal">
@@ -35,6 +36,7 @@ body-class="search-modal-body"
 				silencio -- justo la apertura que Lucas reporto.
 			-->
 			<buscador-general
+			ref="buscador_general"
 			:criterio_inicial="query"
 			:shortcuts_enabled="supports_fixed_filter_shortcuts"
 			:model_name="model_name"
@@ -453,7 +455,7 @@ export default {
 			// 'estado-criterio'). El texto tipeado vive en ese componente y aca recien llega con el
 			// Enter; esto es lo unico que deja al estado vacio decir «Apretá Enter para buscar
 			// «martillo»» en vez de pedir que se escriba algo que ya esta escrito (ronda 6, 15/11/2026).
-			estado_criterio: { texto: '', pendiente: false },
+			estado_criterio: { texto: '', pendiente: false, automatica_pendiente: false },
 		}
 	},
 	watch: {
@@ -713,16 +715,17 @@ export default {
 			return 'icon-info-o'
 		},
 		/**
-		 * Titulo del estado vacio. Con texto escrito que todavia no se busco dice que falta el
-		 * Enter, con ese texto; con el campo vacio pide que se escriba. Este modal busca recien con
-		 * Enter (o la lupa) y eso no se cambia: lo que se corrige es que antes decia «Escribi un
-		 * criterio de busqueda» con «martillo» ya escrito (ronda 6 de la prueba gratuita).
+		 * Título del estado vacío. Con texto pendiente avisa si la búsqueda está programada o
+		 * espera el Enter; con el campo vacío pide que se escriba.
 		 *
 		 * El pendiente le gana tambien a «No se encontraron resultados»: si el usuario cambio el texto
 		 * despues de una busqueda vacia, ese cartel habla de una busqueda que ya no es la que ve.
 		 */
 		estado_titulo() {
 			if (this.estado_criterio.pendiente) {
+				if (this.estado_criterio.automatica_pendiente) {
+					return 'Buscando…'
+				}
 				return aviso_busqueda_pendiente(this.estado_criterio.texto, '')
 			}
 			if (!this.busqueda_realizada) {
@@ -801,7 +804,7 @@ export default {
 			this.viendo_todas = false
 			this.busqueda_realizada = false
 			// El buscador embebido nace de nuevo en esta apertura y vuelve a avisar su estado.
-			this.estado_criterio = { texto: '', pendiente: false }
+			this.estado_criterio = { texto: '', pendiente: false, automatica_pendiente: false }
 
 			// 🔴 En esta apertura todavia no se busco nada, asi que el proximo Enter tiene que BUSCAR,
 			// no seleccionar. Sin esta linea, ya_se_busco quedaba en true desde la apertura anterior
@@ -868,16 +871,25 @@ export default {
 		 * con un temporizador.
 		 */
 		/**
-		 * El buscador general embebido avisa que hay escrito y si falta buscarlo (ver su watcher de
-		 * aviso_enter). Alimenta el estado vacio de este modal (estado_titulo).
+		 * El buscador embebido informa qué texto falta buscar y si ya programó la búsqueda.
 		 *
-		 * @param {Object} estado { texto: String, pendiente: Boolean }
+		 * @param {Object} estado { texto: String, pendiente: Boolean, automatica_pendiente: Boolean }
 		 * @return {void}
 		 */
 		onEstadoCriterio(estado) {
 			this.estado_criterio = {
 				texto: estado && estado.texto ? estado.texto : '',
 				pendiente: !!(estado && estado.pendiente),
+				automatica_pendiente: !!(estado && estado.automatica_pendiente),
+			}
+		},
+		/**
+		 * Descarta la búsqueda automática al empezar el cierre, antes de que termine la transición.
+		 * @returns {void}
+		 */
+		onModalHide() {
+			if (this.$refs.buscador_general) {
+				this.$refs.buscador_general.cancelar_busqueda_automatica()
 			}
 		},
 		onModalHidden() {
@@ -1429,16 +1441,31 @@ export default {
 				}
 			}
 		},
-		search(from_pagination = false) {
+		/**
+		 * Ejecuta la búsqueda actual. Un criterio nuevo de la búsqueda automática puede reemplazar
+		 * a uno anterior que todavía está en curso.
+		 *
+		 * @param {Boolean} from_pagination Si se mantiene el criterio de la última búsqueda.
+		 * @param {String|null} origen_nuevo_criterio Origen cuando se adelanta o ejecuta una búsqueda programada.
+		 * @returns {void}
+		 */
+		search(from_pagination = false, origen_nuevo_criterio = null) {
 			// Una busqueda por nombre sale de «Ver todas» y sigue el flujo de siempre.
 			this.viendo_todas = false
 			console.log('BUSCANDO, str_limint: '+this.str_limint)
 			this.results = []
 
-			if (this.loading) {
+			if (this.loading && !origen_nuevo_criterio) {
 				this.$toast.error('Espere a que finalice la busqueda, por favor')
 				return
-			} 
+			}
+
+			// Una respuesta anterior puede haber llegado mientras se esperaba el texto nuevo.
+			// Sólo una búsqueda exitosa de ese texto habilita elegir, crear o consultar por Enter.
+			if (origen_nuevo_criterio) {
+				this.ya_se_busco = false
+				this.seleccion_manual = false
+			}
 
 			// Comparar solo el proveedor no alcanza: A → B → A puede dejar una respuesta vieja de A en vuelo.
 			let generacion_de_esta_busqueda = ++this.generacion_busqueda
@@ -1483,7 +1510,9 @@ export default {
 				// despues se leeria como la duracion de la busqueda siguiente.
 				this.busqueda_inicio_ms = Date.now()
 
-				this.foco_en_input()
+				if (origen_nuevo_criterio !== 'automatico') {
+					this.foco_en_input()
+				}
 
 				if (usa_api) {
 					console.log('enviando api')
@@ -1998,6 +2027,14 @@ export default {
 		onBuscarDesdeBuscadorGeneral(payload) {
 			this.ultima_busqueda_buscador_general = payload
 			this.query = typeof payload.raw_query_value === 'string' ? payload.raw_query_value : payload.query_value
+
+			// El temporizador siempre busca. Si el usuario adelanta una búsqueda programada con
+			// Enter o la lupa, busca el texto nuevo incluso si el criterio anterior sigue cargando.
+			if (payload.origen === 'automatico'
+				|| (this.estado_criterio.automatica_pendiente && (payload.origen === 'lupa' || !this.seleccion_manual))) {
+				this.search(false, payload.origen)
+				return
+			}
 
 			// La lupa busca siempre. El atajo del segundo Enter --que en vez de buscar selecciona el
 			// resultado-- es del teclado y solo del teclado: un boton que dice "Buscar" y a veces
