@@ -69,7 +69,7 @@ class="cc-lista">
 
             <!--
                 Misión whatsapp-numeros-del-cliente: en la cuenta corriente de un CLIENTE la columna «Detalle» se dibuja
-                por este slot (TableComponent sólo ofrece uno por celda): el botón de siempre y, al lado, el de WhatsApp
+                por este slot (TableComponent sólo ofrece uno por celda): el botón de detalle y, a la derecha, el de WhatsApp
                 de los comprobantes pedidos (venta, nota de crédito, nota de débito y pago). El badge «Acopio» pasa a
                 esta misma celda. Proveedores y «Detalle» oculta: sólo el badge, como antes.
             -->
@@ -82,10 +82,12 @@ class="cc-lista">
                     v-if="model.sale && model.sale.en_acopio"
                     variant="danger">Acopio</b-badge>
                     <b-button
+                    class="text-left"
                     variant="info"
                     @click="showDetails(model)">{{ model.detalle }}</b-button>
                     <whatsapp-btn
                     v-if="envio_de_whatsapp(model)"
+                    class="ml-auto flex-shrink-0"
                     :sale="envio_de_whatsapp(model).tipo === 'sale' ? model.sale : null"
                     :current_acount="envio_de_whatsapp(model).tipo === 'sale' ? null : model"
                     :account_client="from_model"
@@ -586,12 +588,19 @@ export default {
 		font-size: 0.85rem
 		color: var(--color-text-secondary)
 
-// ─── Modal del detalle de un movimiento manual (ticket #182) ───
+// El ancho del contenido que fija TableComponent puede variar por fila. En Detalle, la acción
+// de WhatsApp toma como referencia el borde de la columna aunque se haya configurado su ancho.
+.table-component-cell-inner.cell-options-configured:has(> .cc-celda-detalle)
+	width: 100% !important
+	max-width: 100% !important
+
 .cc-celda-detalle
 	display: flex
 	align-items: center
 	gap: 6px
+	width: 100%
 
+// ─── Modal del detalle de un movimiento manual (ticket #182) ───
 // El b-modal se renderiza fuera de este componente (portal), por eso el <style> es global.
 .cc-detalle-manual
 	.cc-detalle-manual__datos
