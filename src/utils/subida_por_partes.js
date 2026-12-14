@@ -43,6 +43,9 @@ const ESTADOS_YA_SUBIDOS = ['en_cola', 'editando', 'editado', 'rechazado']
 /** Estados HTTP que no se reintentan: repetir el pedido no los arregla. */
 const ESTADOS_SIN_REINTENTO = [401, 403, 404, 409, 413, 422, 503]
 
+/** Mensaje para el dueño cuando el admin rechazó la clave del servicio de videos (502 con retomable:false). */
+const MENSAJE_CONFIGURACION = 'No pudimos conectar con el servicio de videos. Escribinos a soporte.'
+
 /** Tipos de video que acepta el admin, según la extensión del archivo cuando el navegador no informa el tipo. */
 const MIMES_POR_EXTENSION = { mp4: 'video/mp4', mov: 'video/quicktime', webm: 'video/webm' }
 
@@ -220,6 +223,11 @@ export function clasificar_error(error, uuid) {
 		// El admin no conoce el uuid (se borró o nunca llegó el alta): no hay nada que retomar, hay que empezar con otro uuid.
 		codigo = 'abandonado'
 		mensaje = 'El servidor ya no tiene esta subida. Empezala de nuevo.'
+	} else if (status === 502 && datos.retomable === false) {
+		// empresa-api devuelve 502 con retomable:false cuando el admin rechazó la clave (401 o 403): es un problema de
+		// configuración, reintentar no lo arregla y retomar tampoco.
+		codigo = 'configuracion'
+		mensaje = MENSAJE_CONFIGURACION
 	} else if (status === 502 || datos.retomable === true || (!respuesta && error)) {
 		// 502 del relé, o corte de red (axios no trae respuesta): la parte se puede reintentar más tarde.
 		codigo = 'retomable'
@@ -260,7 +268,10 @@ function mandar_la_parte(api, uuid, archivo, parte, intento, espera_ms) {
 			})
 			.catch(function (error) {
 				const status = error && error.response ? error.response.status : 0
-				if (intento >= INTENTOS_POR_PARTE || ESTADOS_SIN_REINTENTO.indexOf(status) !== -1) {
+				const datos = error && error.response && error.response.data ? error.response.data : {}
+				// Un 502 con retomable:false (clave rechazada) tampoco se reintenta.
+				const sin_reintento = ESTADOS_SIN_REINTENTO.indexOf(status) !== -1 || (status === 502 && datos.retomable === false)
+				if (intento >= INTENTOS_POR_PARTE || sin_reintento) {
 					throw error
 				}
 				return new Promise(function (resolve) {
