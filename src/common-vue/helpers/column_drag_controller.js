@@ -138,6 +138,10 @@ export function start_column_move(options) {
 			line: null,
 			block_rect: null,
 			over_list: over_list,
+			// De dónde viene la columna y si se puede sacar: la lista lateral muestra el cartel del tacho
+			// desde el primer movimiento del arrastre y necesita saberlo aunque el puntero no esté encima.
+			from_list: !!options.from_list,
+			can_remove: !!options.can_remove,
 			rejecting: false,
 			accepting: false,
 		}
