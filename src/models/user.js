@@ -61,6 +61,18 @@ export default {
 			group_title: 'Configuracion de precios',
 		},
 		{
+			// Misión venta-en-dolares: «Vendo en dólares» (users.vende_en_dolares). Gobierna la cuenta
+			// corriente en dólares, la moneda en Ventas y Vender y el precio en dólares por lista.
+			text: 'Vendo en dólares',
+			key: 'vende_en_dolares',
+			type: 'checkbox',
+			v_if_function: 'is_owner_v_if_function',
+			descriptions:
+			[
+				'Prendido: cuenta corriente en dólares, moneda en Ventas y Vender, y precio en dólares por lista. Apagado: todo en pesos; lo que ya cargaste en dólares no se borra.',
+			],
+		},
+		{
 			text: 'Valor dolar',
 			key: 'dollar',
 			type: 'text',
