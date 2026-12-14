@@ -66,3 +66,25 @@ export function mostrar_cuenta_en_moneda(credit_account, vende) {
 export function mostrar_selector_de_moneda(vende, moneda_id) {
 	return !!vende || Number(moneda_id) == 2
 }
+
+/**
+ * ¿La cuenta es HÍBRIDA? Vende en dólares por la configuración (users.vende_en_dolares = 1) pero NO tiene
+ * la extensión cruda `ventas_en_dolares`. Los pesos de cada lista siguen siendo los del motor de siempre
+ * (la pivot del artículo); las cuentas legadas (con la extensión) conservan el comportamiento anterior.
+ *
+ * @param {Object|null|undefined} owner Dueño de la cuenta.
+ * @param {Array|null|undefined} owner_extencions Extensiones del dueño.
+ * @returns {Boolean}
+ */
+export function es_cuenta_hibrida(owner, owner_extencions) {
+	let valor = owner ? owner.vende_en_dolares : undefined
+	if (!(valor === 1 || valor === true || valor === '1')) {
+		return false
+	}
+	// Con la extensión cruda es una cuenta legada.
+	if (Array.isArray(owner_extencions)
+		&& owner_extencions.findIndex(extencion => extencion.slug == SLUG_VENTAS_EN_DOLARES) != -1) {
+		return false
+	}
+	return true
+}
