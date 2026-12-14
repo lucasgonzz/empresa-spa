@@ -613,6 +613,21 @@ export default {
 		// "Tu sistema todavía no tiene esta función" en vez del botón de generar, y el resto del
 		// modal sigue andando. Los dos repos no llegan a producción a la vez.
 		mcp_conexion_no_disponible: false,
+
+		// Detalle del consumo del plan en dólares (misión config-asistente-consumo-plan, 14/12/2026): lo que
+		// devuelve GET api/mi-consumo-ia/detalle para el período elegido (saldo, gastado, rubros, tokens por
+		// agente, búsquedas de Serper, imágenes y embeddings). null = todavía no se pidió. Lo leen las cinco
+		// secciones de uso del modal de configuración del asistente.
+		consumo_detalle: null,
+		// true mientras viaja el pedido del detalle.
+		consumo_detalle_cargando: false,
+		// null, o el texto del último fallo (403 de soporte, 500, corte de red) para mostrar «Reintentar».
+		consumo_detalle_error: null,
+		// true cuando el API es viejo y no tiene la ruta (404): las secciones dicen «Tu sistema todavía no
+		// tiene esta función» sin tirar el toast de error.
+		consumo_detalle_no_disponible: false,
+		// Período elegido en el selector («AAAA-MM»), o null = el mes actual.
+		consumo_periodo: null,
 	},
 	getters: {
 		/**
@@ -647,6 +662,11 @@ export default {
 			state.seleccion_sin_recarga = false
 			state.fichas_de_articulos = {}
 			state.mencion_cuenta_corriente = null
+			// El consumo en dólares es de una cuenta: al cambiar de sesión no puede quedar el de la anterior.
+			state.consumo_detalle = null
+			state.consumo_detalle_cargando = false
+			state.consumo_detalle_error = null
+			state.consumo_periodo = null
 		},
 		setConversations(state, value) {
 			state.conversations = value || []
@@ -860,6 +880,21 @@ export default {
 		},
 		setMcpConexionNoDisponible(state, value) {
 			state.mcp_conexion_no_disponible = Boolean(value)
+		},
+		setConsumoDetalle(state, value) {
+			state.consumo_detalle = value || null
+		},
+		setConsumoDetalleCargando(state, value) {
+			state.consumo_detalle_cargando = Boolean(value)
+		},
+		setConsumoDetalleError(state, value) {
+			state.consumo_detalle_error = value || null
+		},
+		setConsumoDetalleNoDisponible(state, value) {
+			state.consumo_detalle_no_disponible = Boolean(value)
+		},
+		setConsumoPeriodo(state, value) {
+			state.consumo_periodo = value || null
 		},
 	},
 	actions: {
@@ -1846,6 +1881,59 @@ export default {
 					if (state.revision_sesion !== revision) return
 					commit('setMiConsumo', null)
 					console.log(err)
+				})
+		},
+		/**
+		 * Trae el detalle del consumo del plan en dólares (GET api/mi-consumo-ia/detalle): saldo, gastado,
+		 * rubros, tokens por agente, búsquedas de Serper (paginadas), imágenes y embeddings de un período.
+		 *
+		 * 🔴 skip_global_error_event y skip_navigation_cancel por el mismo motivo que fetchMcpConexion: el
+		 * modal vive en el anfitrión global y el fallo se muestra en la sección con «Reintentar», sin el
+		 * toast genérico. Un 404 (API viejo sin la ruta) NO es un error para mostrar: se marca
+		 * `consumo_detalle_no_disponible` y se RESUELVE. Cualquier otro fallo se marca y se rechaza.
+		 * Una respuesta que llega después de un cambio de sesión se descarta (revision_sesion).
+		 *
+		 * @param {Object} [payload] { periodo: 'AAAA-MM' (opcional), pagina: N (opcional) }
+		 * @returns {Promise} resuelve con el detalle (o null si el API no tiene la función).
+		 */
+		fetchConsumoDetalle({ commit, state }, { periodo, pagina } = {}) {
+			const revision = state.revision_sesion
+			const params = {}
+			if (periodo) {
+				params.periodo = periodo
+			}
+			if (pagina) {
+				params.pagina = pagina
+			}
+			commit('setConsumoDetalleCargando', true)
+			commit('setConsumoDetalleError', null)
+			return axios.get('/api/mi-consumo-ia/detalle', {
+				params,
+				skip_global_error_event: true,
+				skip_navigation_cancel: true,
+			})
+				.then(res => {
+					if (state.revision_sesion !== revision) return null
+					commit('setConsumoDetalleCargando', false)
+					commit('setConsumoDetalleNoDisponible', false)
+					commit('setConsumoDetalle', res.data)
+					return res.data
+				})
+				.catch(err => {
+					if (state.revision_sesion !== revision) return null
+					commit('setConsumoDetalleCargando', false)
+					const status = err && err.response ? err.response.status : 0
+					if (status == 404) {
+						commit('setConsumoDetalleNoDisponible', true)
+						commit('setConsumoDetalle', null)
+						return null
+					}
+					const mensaje = err && err.response && err.response.data && err.response.data.message
+						? err.response.data.message
+						: 'No pudimos cargar el uso de tu plan.'
+					commit('setConsumoDetalleError', mensaje)
+					console.log(err)
+					return Promise.reject(err)
 				})
 		},
 		/**
