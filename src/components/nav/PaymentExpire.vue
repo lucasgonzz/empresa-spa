@@ -80,14 +80,10 @@ export default {
 				}
 				return debe_abrir_aviso_vencido(this.user, this.owner, hoy)
 			},
-			open: () => {
-				// Con el texto ya recalculado: se abre después de que Vue actualice el prop `text`.
-				if (typeof this.$nextTick === 'function') {
-					this.$nextTick(() => this.$bvModal.show('aviso-vencido'))
-				} else {
-					this.$bvModal.show('aviso-vencido')
-				}
-			},
+			// El reloj reactivo ya se refrescó en should_open dentro del mismo tick, y Vue dibuja
+			// el texto nuevo y el modal en la misma pasada de render: no hace falta $nextTick.
+			// Además evita abrir el modal después de un cierre de sesión.
+			open: () => this.$bvModal.show('aviso-vencido'),
 			close: () => this.$bvModal.hide('aviso-vencido'),
 		})
 	},

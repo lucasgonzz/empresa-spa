@@ -85,16 +85,12 @@ test('la pestaña abierta el 14/12 recalcula al cruzar la medianoche: texto de h
 		assert.equal(ctx.vm.now.getDate(), 15, 'now se refresca en cada vuelta')
 		assert.equal(ctx.vm.payment_notice.status, 'due_today')
 		assert.equal(ctx.vm.days_before_expire, 0)
-		// El modal se abre en el siguiente ciclo de Vue, con el texto ya recalculado.
-		return Vue.nextTick().then(() => {
-			assert.equal(ctx.modal.show.length, 1, 'el tick abre el modal')
-			assert.equal(ctx.modal.show[0].id, 'aviso-vencido')
-			assert.ok(ctx.modal.show[0].texto.length > 0, 'nunca un modal en blanco')
-			assert.ok(ctx.modal.show[0].texto.includes('15/12/2026'))
-		}).then(() => ctx.restaurar(), error => { ctx.restaurar(); throw error })
-	} catch (error) {
+		assert.equal(ctx.modal.show.length, 1, 'el tick abre el modal')
+		assert.equal(ctx.modal.show[0].id, 'aviso-vencido')
+		assert.ok(ctx.modal.show[0].texto.length > 0, 'nunca un modal en blanco')
+		assert.ok(ctx.modal.show[0].texto.includes('15/12/2026'))
+	} finally {
 		ctx.restaurar()
-		throw error
 	}
 })
 
@@ -117,11 +113,8 @@ test('should_open no abre si el texto del modal quedaría vacío', () => {
 	const ctx = armar([2026, 11, 14, 13, 33], '2027-03-01')
 	try {
 		ctx.tick()
-		return Vue.nextTick().then(() => {
-			assert.equal(ctx.modal.show.length, 0)
-		}).then(() => ctx.restaurar(), error => { ctx.restaurar(); throw error })
-	} catch (error) {
+		assert.equal(ctx.modal.show.length, 0)
+	} finally {
 		ctx.restaurar()
-		throw error
 	}
 })
