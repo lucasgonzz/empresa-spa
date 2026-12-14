@@ -96,13 +96,35 @@ export function third_party_search_params() {
 }
 
 /**
- * Pasa la lista [{key, value}] de propiedades de cliente a un objeto {key: value} para el POST.
+ * Cuerpo de un cliente nuevo con los valores por defecto de las propiedades del modelo (lo mismo que arma
+ * el formulario de clientes al crear: cada propiedad con su `value`). Se omiten las propiedades sin valor
+ * y las de texto vacío: la API convierte '' en null, así que no cambian lo que se guarda. Quedan las que
+ * tienen un default real (0, 1), imprescindibles para columnas NOT NULL como
+ * pasar_ventas_a_la_cuenta_corriente_sin_esperar_a_facturar.
  *
- * @param {Array} properties Salida de propiedades_de_cliente_desde_arca.
+ * @param {Array} model_properties Propiedades del modelo (src/models/client.js, `properties`).
  * @returns {Object}
  */
-export function client_body_from_properties(properties) {
+export function client_default_body(model_properties) {
 	let body = {}
+	;(model_properties || []).forEach(property => {
+		if (typeof property.value !== 'undefined' && property.value !== '') {
+			body[property.key] = property.value
+		}
+	})
+	return body
+}
+
+/**
+ * Pasa la lista [{key, value}] de propiedades de cliente a un objeto {key: value} para el POST. Si se
+ * pasan las propiedades del modelo, parte de sus defaults y las de la lista los pisan.
+ *
+ * @param {Array} properties Salida de propiedades_de_cliente_desde_arca.
+ * @param {Array} [model_properties] Propiedades del modelo cliente (para los defaults del formulario).
+ * @returns {Object}
+ */
+export function client_body_from_properties(properties, model_properties) {
+	let body = client_default_body(model_properties)
 	;(properties || []).forEach(property => {
 		body[property.key] = property.value
 	})

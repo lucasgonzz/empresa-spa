@@ -73,6 +73,7 @@ import {
 	client_body_from_properties,
 	third_party_search_params,
 } from '@/utils/third_party_payment'
+import client_model from '@/models/client'
 
 export default {
 	name: 'ThirdPartyPayer',
@@ -250,7 +251,7 @@ export default {
 
 			return propiedades_de_cliente_desde_arca(this, propuesta.afip_data)
 			.then(propiedades => {
-				let cuerpo = client_body_from_properties(propiedades)
+				let cuerpo = client_body_from_properties(propiedades, client_model.properties)
 				// ARCA no informa el DNI en la consulta por DNI: se guarda el que se escribió.
 				if (!cuerpo.dni && document_digits_kind(propuesta.digitos) == 'dni') {
 					cuerpo.dni = propuesta.digitos
