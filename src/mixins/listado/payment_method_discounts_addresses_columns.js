@@ -89,7 +89,9 @@ export default {
 		},
 		get_price_type_price(article, price_type) {
 
-			if (this.hasExtencion('ventas_en_dolares')) {
+			// Con «Vendo en dólares» prendido pero el artículo sin ninguna fila por moneda (cuenta recién
+			// activada, sin sembrar), se cae al precio de la pivot, y nunca se lee price_type_monedas undefined.
+			if (this.hasExtencion('ventas_en_dolares') && (article.price_type_monedas || []).length) {
 
 				let price_type_monedas = article.price_type_monedas.filter(_price_type => {
 					return _price_type.price_type_id == price_type.id
