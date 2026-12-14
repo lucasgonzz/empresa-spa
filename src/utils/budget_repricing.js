@@ -229,6 +229,8 @@ export function apply_repricing(items, response_rows) {
 		rows.push({
 			index: index,
 			name: item.name,
+			// Nombre de la variante del renglón (vacío si no tiene), para distinguirla en la tabla del resultado.
+			variant_description: item.variant_description || '',
 			amount: item.amount,
 			kind: kind,
 			status: status,

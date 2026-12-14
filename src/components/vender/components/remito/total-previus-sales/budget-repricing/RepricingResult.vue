@@ -24,6 +24,13 @@
 		:fields="fields"
 		:items="summary.rows"
 		:tbody-tr-class="row_class">
+			<!-- Artículo con su variante (si la tiene), para distinguir dos variantes del mismo artículo. -->
+			<template #cell(name)="data">
+				{{ data.item.name }}
+				<span v-if="data.item.variant_description">
+					{{ data.item.variant_description }}
+				</span>
+			</template>
 			<template #cell(precio_antes)="data">
 				{{ price(data.item.precio_antes) }}
 			</template>
@@ -48,7 +55,7 @@
 				</b-badge>
 				<div
 				v-if="data.item.reason"
-				class="small text-muted">
+				class="small text-muted text-break text-wrap">
 					{{ data.item.reason }}
 				</div>
 			</template>
@@ -78,7 +85,8 @@ export default {
 				{ key: 'amount', label: 'Cantidad' },
 				{ key: 'precio_antes', label: 'Antes' },
 				{ key: 'precio_ahora', label: 'Ahora' },
-				{ key: 'status', label: 'Estado' },
+				// El estado puede traer un motivo largo: la celda parte el texto en vez de desbordar el modal.
+				{ key: 'status', label: 'Estado', tdClass: 'text-break' },
 			],
 		}
 	},
