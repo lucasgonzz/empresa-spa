@@ -411,7 +411,7 @@ test('CA33: el computed `estado` distingue los cuatro estados excluyentes', () =
 	assert.equal(estado_de({ mcp_chatgpt: FICHA_CONECTADA, mcp_chatgpt_no_disponible: true }), 'no_disponible')
 })
 
-test('CA33: sin conectar → URL, Copiar, cinco pasos con chatgpt.com / servidor MCP personalizado / OAuth, estado «Sin conectar», sin Desconectar', () => {
+test('CA33: sin conectar → URL, Copiar, seis pasos con chatgpt.com / servidor MCP personalizado / OAuth, estado «Sin conectar», sin Desconectar', () => {
 	const { raiz } = dibujar_chatgpt({ mcp_chatgpt: FICHA_SIN_CONECTAR })
 	const ids = testids_de(raiz)
 
@@ -435,11 +435,13 @@ test('CA33: sin conectar → URL, Copiar, cinco pasos con chatgpt.com / servidor
 			items.push(nodo)
 		}
 	})
-	assert.equal(items.length, 5, 'son cinco pasos')
+	assert.equal(items.length, 6, 'son seis pasos')
 	const texto_pasos = texto_de(pasos)
 	assert.match(texto_pasos, /chatgpt\.com/)
 	assert.match(texto_pasos, /Agregar servidor MCP personalizado/)
 	assert.match(texto_pasos, /OAuth/)
+	assert.match(texto_pasos, /Create as a plugin/)
+	assert.match(texto_pasos, /@/)
 
 	assert.match(texto_de(nodo_con_testid(raiz, 'config-asistente-chatgpt-estado')), /Sin conectar/)
 	assert.doesNotMatch(texto_de(raiz), /Invalid date/)
