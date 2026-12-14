@@ -1,5 +1,6 @@
 import { inicializar_cotizacion, convertir_importe } from '@/utils/cotizacion_por_articulo'
 import { trae_precios_propios_por_moneda } from '@/utils/lista_precio_final'
+import { vende_en_dolares } from '@/utils/vende_en_dolares'
 import moment from 'moment'
 import { env } from '@/runtime_config'
 import { cajas_para_el_selector } from '@/utils/sucursales_de_caja'
@@ -635,6 +636,18 @@ export default {
             */
             if (slug === 'articulo_margen_de_ganancia_segun_lista_de_precios') {
                 return this.muestra_listas
+            }
+            /*
+                «Vendo en dólares» (misión venta-en-dolares): la pregunta por la extensión contesta la
+                configuración del dueño (users.vende_en_dolares); con null o API vieja, la extensión cruda.
+                Va inline con el util para que funcione también con el contexto sin computeds de
+                column_preferences_helper (sólo trae authenticated, owner y owner_extencions).
+            */
+            if (slug === 'ventas_en_dolares') {
+                if (!this.authenticated) {
+                    return false
+                }
+                return vende_en_dolares(this.owner, this.owner_extencions)
             }
             if (
                 this.authenticated 
@@ -1724,7 +1737,14 @@ export default {
 
                 if (price_vender_id) {
 
-                    if (this.hasExtencion('ventas_en_dolares')) {
+                    /*
+                        Con la configuración prendida pero el renglón SIN ninguna fila por moneda (cuenta que
+                        recién la activó y todavía no se sembró), se usa el precio de la pivot como en un
+                        negocio sin dólares; check_moneda convierte con la cotización de la venta.
+                    */
+                    let tiene_filas_por_moneda = Array.isArray(item.price_type_monedas) && item.price_type_monedas.length > 0
+
+                    if (this.hasExtencion('ventas_en_dolares') && tiene_filas_por_moneda) {
 
                         let moneda_id = this.$store.state.vender.moneda_id
 

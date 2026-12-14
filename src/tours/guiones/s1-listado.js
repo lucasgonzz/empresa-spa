@@ -49,7 +49,7 @@
  *
  * - Con listas de precio prendidas, `percentage_gain`, `price` y el checkbox de margen del
  *   proveedor tienen `if_has_not_extencions` y NO se dibujan (clips 1.1 y 1.2).
- * - Con `ventas_en_dolares` prendida, `OptionsPriceType` no se monta (clip 1.3).
+ * - Con la configuración «Vendo en dólares» prendida, `OptionsPriceType` no se monta (clip 1.3).
  * - Sin la extensión `costo_en_dolares` no existe el checkbox de costo en dólares (clip 1.4).
  * - `listado.campo_nombre` vive en la rama `v-else` de `NameInput.vue`: en un artículo sin código
  *   de barras ni código de proveedor lo que se dibuja es el buscador, no el textarea (clip 1.1).
@@ -441,7 +441,8 @@ export default {
 	 *
 	 * Arranca en el Listado y salta al ABM de listas de precio.
 	 * Precondición: extensión de listas prendida, al menos DOS `price_type`, y un cliente con
-	 * `price_type_id` para que la lista signifique algo.
+	 * `price_type_id` para que la lista signifique algo. Con «Vendo en dólares» prendida
+	 * (Configuración) la ficha de lista cambia, ver la nota de PASOS QUE PUEDEN NO EXISTIR.
 	 */
 	'1.3': {
 		ruta: RUTA_LISTADO,
@@ -627,7 +628,7 @@ export default {
 	 * CLIP 1.5 — Costos en dólares sobre listas, y cambio de cotización.
 	 *
 	 * Arranca en el Listado y salta a Configuración. Precondición: `costo_en_dolares` Y
-	 * `ventas_en_dolares`, listas de precio prendidas, y USUARIO ADMINISTRADOR — el modal de
+	 * «Vendo en dólares» prendida (Configuración), listas de precio prendidas, y USUARIO ADMINISTRADOR — el modal de
 	 * cotización tiene `v-if` sobre extensión e `is_admin`, así que para un empleado no existe en
 	 * el DOM y los últimos pasos se saltean solos.
 	 *
