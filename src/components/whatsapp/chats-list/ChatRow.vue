@@ -12,16 +12,20 @@
 		// chip de abajo avisa del seguimiento igual, siempre.
 		'whatsapp-chat-row--seguimiento': chat.follow_up && !chat.estado_pendiente,
 	}"
-	@click="$emit('select', chat)">
+	@click="$emit('select', chat)"
+	@contextmenu.prevent="$emit('contextmenu', { chat: chat, event: $event })">
 		<span class="whatsapp-chat-row__main">
 			<span class="whatsapp-chat-row__name">
-				<!-- Puntito indicando que la IA está apagada para este chat -->
-				<i
-				v-if="chat.ai_mode ? chat.ai_mode === 'manual' : !chat.ai_enabled"
-				title="Modo manual"
-				class="whatsapp-chat-row__ai-off-dot"></i>
-				<!-- El nombre en un <span> propio: el contenedor es flex (por el puntito de la
-				IA) y ahí `text-overflow: ellipsis` no dibuja los puntos, corta a filo. -->
+				<!-- Badge con el modo de la IA en este chat (Auto / Semi / Manual). Reemplaza al puntito
+				que sólo avisaba del modo manual: ahora se ve el modo de todos los chats. -->
+				<span
+				class="whatsapp-chat-row__modo"
+				:class="'whatsapp-chat-row__modo--' + modo_ia"
+				:title="modo_ia_titulo">
+					{{ modo_ia_etiqueta }}
+				</span>
+				<!-- El nombre en un <span> propio: el contenedor es flex (por el badge del
+				modo) y ahí `text-overflow: ellipsis` no dibuja los puntos, corta a filo. -->
 				<span class="whatsapp-chat-row__name-texto">
 					{{ chat_name }}
 				</span>
@@ -97,6 +101,46 @@ export default {
 				return this.chat.display_name
 			}
 			return this.chat.is_test ? 'Cliente de prueba' : this.chat.phone
+		},
+		/**
+		 * Modo de la IA del chat: `ai_mode` si viene; si falta (API anterior), lo deriva del booleano
+		 * `ai_enabled` con la misma regla que tenía el puntito (true -> automatic, false -> manual).
+		 *
+		 * @returns {string} 'automatic' | 'semi_automatic' | 'manual'
+		 */
+		modo_ia() {
+			if (this.chat.ai_mode) {
+				return this.chat.ai_mode
+			}
+			return this.chat.ai_enabled ? 'automatic' : 'manual'
+		},
+		/**
+		 * Texto corto del badge del modo.
+		 *
+		 * @returns {string} 'Auto' | 'Semi' | 'Manual'
+		 */
+		modo_ia_etiqueta() {
+			if (this.modo_ia === 'automatic') {
+				return 'Auto'
+			}
+			if (this.modo_ia === 'semi_automatic') {
+				return 'Semi'
+			}
+			return 'Manual'
+		},
+		/**
+		 * Tooltip del badge del modo: nombre completo del modo.
+		 *
+		 * @returns {string}
+		 */
+		modo_ia_titulo() {
+			if (this.modo_ia === 'automatic') {
+				return 'Modo Automático: la IA responde sola'
+			}
+			if (this.modo_ia === 'semi_automatic') {
+				return 'Modo Semiautomático: la IA deja la respuesta para confirmar'
+			}
+			return 'Modo Manual: la IA no responde'
 		},
 		/**
 		 * Texto del tooltip del chip de seguimiento: qué dejó el agente y, si lo escribió, el detalle.
@@ -211,14 +255,33 @@ export default {
 		overflow: hidden
 		text-overflow: ellipsis
 		white-space: nowrap
-	&__ai-off-dot
-		display: inline-block
-		width: 7px
-		height: 7px
-		border-radius: 50%
-		background: var(--color-text-secondary)
-		margin-right: 6px
+	// Badge del modo de la IA (Auto / Semi / Manual): mismo formato que el chip SIM, con los tokens
+	// del módulo. Auto en verde de la marca, Semi en el ámbar de «pendiente» y Manual neutro.
+	&__modo
 		flex-shrink: 0
+		font-size: .62rem
+		font-weight: 700
+		letter-spacing: .03em
+		line-height: 1.5
+		border: 1px solid transparent
+		border-radius: 4px
+		padding: 0 4px
+		margin-right: 6px
+		&--automatic
+			color: var(--wa-verde-texto)
+			border-color: var(--wa-verde)
+			// Velo del verde de la marca; el rgba es respaldo para navegadores sin color-mix.
+			background: rgba(37, 211, 102, .18)
+			background: color-mix(in srgb, var(--wa-verde) 22%, transparent)
+		&--semi_automatic
+			color: var(--wa-pendiente-texto)
+			background: var(--wa-pendiente-bg)
+			border-color: var(--wa-pendiente-borde)
+		&--manual
+			color: var(--wa-texto)
+			opacity: var(--wa-texto-tenue-op)
+			background: var(--wa-hover)
+			border-color: var(--wa-borde)
 	&__time
 		font-size: .75rem
 		opacity: var(--wa-texto-muy-tenue-op)
