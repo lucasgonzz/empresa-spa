@@ -173,6 +173,10 @@ export default {
             // Cuenta híbrida (flag «Vendo en dólares» sin la extensión): los pesos de la lista son los del
             // motor de siempre (la pivot) y los dólares nacen cotizados desde pesos.
             const hibrida = es_cuenta_hibrida(this.owner, this.owner_extencions)
+            // Moneda nativa del precio (mismo criterio que PriceTypeHelper::moneda_nativa_del_precio de la API):
+            // dólares si el artículo tiene costo en dólares y el dueño no cotiza a pesos; si no, pesos. La pivot
+            // de la lista está expresada en esa moneda.
+            const moneda_nativa = (this.article && Number(this.article.cost_in_dollars) && !cotiza_a_pesos) ? 2 : 1
             const pivot = (this.article_price_type && this.article_price_type.pivot) || {}
             const filas = {}
 
@@ -185,7 +189,7 @@ export default {
                     setear_precio_final: 0,
                     cotizar_desde_otra_moneda: Number((cotiza_a_pesos && moneda.id == 2) || (!cotiza_a_pesos && moneda.id == 1)),
                 }
-                if (hibrida && moneda.id == 1) {
+                if (hibrida && moneda.id == moneda_nativa) {
                     por_defecto = {
                         percentage: typeof pivot.percentage == 'undefined' || pivot.percentage === null ? '' : pivot.percentage,
                         final_price: typeof pivot.final_price == 'undefined' || pivot.final_price === null ? '' : pivot.final_price,
