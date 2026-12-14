@@ -140,3 +140,30 @@ test('el modal recibe el origen automático y busca aunque Enter elegiría un re
 	assert.equal(instancia_modal.query, 'martillo')
 	assert.deepEqual(busquedas, [[false, 'automatico']])
 })
+
+test('una búsqueda automática del modal reemplaza la solicitud pendiente y no roba el foco', async () => {
+	const consultas = []
+	const instancia = Object.assign(modal.data(), modal.methods, {
+		model_name: 'article',
+		searchFromApi: () => true,
+		get_global_search_info_param: () => ({ query_value: instancia.query }),
+		foco_en_input: () => assert.fail('el temporizador no debe cambiar el foco'),
+		$toast: { error: mensaje => assert.fail(mensaje) },
+		$api: {
+			post: (_ruta, { query_value }) => new Promise(resolve => consultas.push({ query_value, resolve })),
+		},
+		finishSearch() { this.loading = false },
+	})
+	Object.defineProperty(instancia, 'search_text', { get: () => instancia.query })
+
+	instancia.onBuscarDesdeBuscadorGeneral({ origen: 'automatico', query_value: 'mar' })
+	instancia.onBuscarDesdeBuscadorGeneral({ origen: 'automatico', query_value: 'martillo' })
+	assert.deepEqual(consultas.map(consulta => consulta.query_value), ['mar', 'martillo'])
+
+	const resultado = nombre => ({ data: { data: [{ name: nombre }], total: 1, last_page: 1 } })
+	consultas[1].resolve(resultado('Martillo'))
+	await Promise.resolve()
+	consultas[0].resolve(resultado('Marca'))
+	await Promise.resolve()
+	assert.deepEqual(instancia.results, [{ name: 'Martillo' }])
+})
