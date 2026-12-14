@@ -29,6 +29,16 @@ export default {
 				'Al elegir este medio de pago en Vender, la venta se factura con este punto de venta. Si la venta se reparte entre medios con puntos distintos, Vender no elige ninguno y te avisa.',
 			],
 		},
+		{
+			// Editor propio (una fila por sucursal); mismo contrato y opción del dueño que el punto global.
+			text: 'Punto de venta por sucursal',
+			key: 'branch_afip_information_ids',
+			form_component: () => import('@/components/abm/payment-methods/BranchAfipInformations'),
+			v_if_function: 'punto_fiscal_por_medio_de_pago_v_if_function',
+			not_show_on_table: true,
+			full_cols: true,
+			not_show: true,
+		},
 	],
 	abm_descripcion: {
 		para_que_sirve: 'Define los métodos de pago con los que cobrás las ventas y los pagos de cuenta corriente: efectivo, transferencia, cheque, tarjeta, etc.',

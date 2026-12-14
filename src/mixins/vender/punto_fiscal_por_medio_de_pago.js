@@ -1,4 +1,5 @@
 import { filas_de_pago_de_vender, fila_lleva_plata, resolver_punto_fiscal, MENSAJES_PUNTO_FISCAL } from '@/utils/punto_fiscal_por_medio_de_pago'
+import { firma_del_reparto } from '@/utils/punto_fiscal_por_sucursal'
 
 /**
  * Mixin de SelectAfipInformation.vue: elige solo el punto de venta fiscal según el medio de pago
@@ -44,7 +45,15 @@ export default {
 			this.afip_information_filtered.forEach(punto => {
 				ids_permitidos.push(punto.id)
 			})
-			return resolver_punto_fiscal(filas, this.$store.state.current_acount_payment_method.models, this.afip_informations, ids_permitidos)
+			// Modalidad por sucursal (branch_afip_information_ids): la sucursal de la venta, el medio que eligió el cajero
+			// y si confirmó el reparto con «Listo». Los medios precargados o restaurados no cuentan como gesto.
+			let reparto = vender.selected_payment_methods || []
+			let contexto = {
+				address_id: vender.address_id,
+				medio_expreso_id: vender.medio_de_pago_expreso_id,
+				reparto_confirmado: reparto.length > 0 && vender.reparto_confirmado_firma !== '' && vender.reparto_confirmado_firma === firma_del_reparto(reparto),
+			}
+			return resolver_punto_fiscal(filas, this.$store.state.current_acount_payment_method.models, this.afip_informations, ids_permitidos, contexto)
 		},
 
 		/**
@@ -120,7 +129,8 @@ export default {
 				}
 				return
 			}
-			// Otro estado: si el punto lo había puesto la automática, vuelve a «sin factura».
+			// Otro estado (incluido 'sin_confirmar': falta el gesto del cajero o el «Listo» del modal): si el punto
+			// lo había puesto la automática, vuelve a «sin factura».
 			if (vender.afip_information_origen == 'auto') {
 				this.$store.commit('vender/setAfipInformationId', 0)
 				this.$store.commit('vender/set_afip_information_origen', '')

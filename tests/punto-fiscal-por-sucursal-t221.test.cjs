@@ -99,7 +99,7 @@ test('sin ningún mapa en el negocio sigue el comportamiento legado', () => {
 		address_id: 1, medio_expreso_id: 0, reparto_confirmado: false,
 	})
 	assert.deepEqual(resultado, { estado: 'unico', afip_information_id: 10 })
-	assert.equal(sucursal().resolver_punto_fiscal_por_sucursal(filas(1), sin_mapa, PUNTOS, null, { address_id: 1 }), null)
+	assert.equal(sucursal().resolver_punto_por_sucursal(filas(1), sin_mapa, PUNTOS, null, { address_id: 1 }), null)
 })
 
 test('un medio con punto global y sin mapa sigue legado aunque otros tengan mapa', () => {

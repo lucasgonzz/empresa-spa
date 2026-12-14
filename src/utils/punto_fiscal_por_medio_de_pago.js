@@ -7,7 +7,7 @@
  * resuelven al mismo punto; ante puntos distintos o un medio sin punto no se elige nada.
  */
 
-import { resolver_punto_fiscal_por_sucursal } from '@/utils/punto_fiscal_por_sucursal'
+import { resolver_punto_por_sucursal } from '@/utils/punto_fiscal_por_sucursal'
 
 /**
  * Textos del aviso que se muestra debajo del select «Factura» de Vender, por estado de la resolución.
@@ -104,7 +104,7 @@ export function filas_de_pago_de_la_venta(sale) {
 export function resolver_punto_fiscal(filas, payment_methods, afip_informations_del_negocio, ids_permitidos, contexto) {
 	// Modalidad por sucursal: si aplica decide ella; si no (null) sigue el comportamiento legado.
 	if (contexto) {
-		let por_sucursal = resolver_punto_fiscal_por_sucursal(filas, payment_methods, afip_informations_del_negocio, ids_permitidos, contexto)
+		let por_sucursal = resolver_punto_por_sucursal(filas, payment_methods, afip_informations_del_negocio, ids_permitidos, contexto)
 		if (por_sucursal) {
 			return por_sucursal
 		}

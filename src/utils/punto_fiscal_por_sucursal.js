@@ -4,7 +4,7 @@
  * Utilidad pura (sin Vue ni store). Cada medio de pago puede traer `branch_afip_information_ids`, un mapa
  * {address_id: afip_information_id}: con mapa, la sucursal de la venta identifica el punto de ese medio.
  * Sin mapa en el negocio (o sin entrada para la sucursal) se conserva el comportamiento legado, que es el
- * punto global `afip_information_id` del medio y lo resuelve punto_fiscal_por_medio_de_pago.js.
+ * punto global `afip_information_id` del medio (lo resuelve la utilidad de punto fiscal por medio de pago).
  *
  * Reglas de Vender cuando la modalidad por sucursal está configurada para la sucursal elegida:
  *  - Pago único: sólo se elige el punto si el cajero eligió el medio expresamente (o confirmó el precargado).
@@ -63,7 +63,7 @@ export function firma_del_reparto(filas) {
 /**
  * Resuelve el punto de una venta con la modalidad por sucursal.
  *
- * @param {Array} filas Filas de pago (ver filas_de_pago_de_vender).
+ * @param {Array} filas Filas de pago (las arma Vender desde el pago en curso).
  * @param {Array} payment_methods Catálogo de medios.
  * @param {Array} afip_informations_del_negocio Puntos del negocio [{id, address_id}].
  * @param {Array|null} ids_permitidos Ids que ofrece el select (sucursal/unidad); null = todos.
@@ -71,7 +71,7 @@ export function firma_del_reparto(filas) {
  * @returns {object|null} {estado, afip_information_id}, o null si la modalidad no aplica y rige el comportamiento legado.
  *   Estados nuevos: 'sin_confirmar' (falta el gesto expreso o el «Listo» del modal).
  */
-export function resolver_punto_fiscal_por_sucursal(filas, payment_methods, afip_informations_del_negocio, ids_permitidos, contexto) {
+export function resolver_punto_por_sucursal(filas, payment_methods, afip_informations_del_negocio, ids_permitidos, contexto) {
 	let address_id = contexto && Number(contexto.address_id)
 	if (!address_id) {
 		return null
