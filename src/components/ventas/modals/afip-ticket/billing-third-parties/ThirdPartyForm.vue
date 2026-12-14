@@ -350,3 +350,4 @@ export default {
 		font-weight: 600
 		color: var(--color-text-secondary)
 		margin-bottom: 4px
+</style>
