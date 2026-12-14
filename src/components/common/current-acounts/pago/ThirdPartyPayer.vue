@@ -29,6 +29,7 @@
 		:prop="{text: 'Cliente', key: 'client_id'}"
 		:model="null"
 		:props_to_filter="['num', 'name', 'dni', 'cuit']"
+		:props_to_send_to_api="props_de_busqueda"
 		search_from_api
 		:show_btn_create="false"
 		:save_if_not_exist="false"
@@ -70,6 +71,7 @@ import {
 	third_party_label,
 	document_digits_kind,
 	client_body_from_properties,
+	third_party_search_params,
 } from '@/utils/third_party_payment'
 
 export default {
@@ -99,6 +101,9 @@ export default {
 			consultando: false,
 			// true mientras corre el POST que crea el cliente.
 			creando: false,
+			// Props de búsqueda que pisan las del buscador general embebido (nombre, CUIT, DNI...), para que
+			// un cliente ya cargado se encuentre sin importar la preferencia de búsqueda guardada del usuario.
+			props_de_busqueda: third_party_search_params(),
 		}
 	},
 	computed: {

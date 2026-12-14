@@ -81,6 +81,21 @@ export function document_digits_kind(text) {
 }
 
 /**
+ * Valores que el buscador de clientes del tercero manda a global-search en lugar de los del buscador
+ * general embebido (props_to_send_to_api pisa las claves del cuerpo ya armado). Así encontrar a un cliente
+ * por nombre, CUIT, DNI, razón social o número no depende de la preferencia de búsqueda guardada del usuario.
+ *
+ * @returns {Array<{key: String, value: *}>}
+ */
+export function third_party_search_params() {
+	return [
+		{ key: 'props', value: ['num', 'name', 'dni', 'cuit', 'razon_social'] },
+		{ key: 'relation_props', value: [] },
+		{ key: 'extra_filters', value: [] },
+	]
+}
+
+/**
  * Pasa la lista [{key, value}] de propiedades de cliente a un objeto {key: value} para el POST.
  *
  * @param {Array} properties Salida de propiedades_de_cliente_desde_arca.
