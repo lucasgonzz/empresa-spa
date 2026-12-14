@@ -58,7 +58,6 @@
 	</div>
 </template>
 <script>
-import vender from '@/mixins/vender'
 import budget_repricing from '@/mixins/vender/budget_repricing'
 import { repricing_available } from '@/utils/budget_repricing'
 import PriceListStep from '@/components/vender/components/remito/total-previus-sales/budget-repricing/PriceListStep'
@@ -69,7 +68,7 @@ import RepricingResult from '@/components/vender/components/remito/total-previus
  * utils/budget_repricing.js.
  */
 export default {
-	mixins: [vender, budget_repricing],
+	mixins: [budget_repricing],
 	components: {
 		PriceListStep,
 		RepricingResult,
@@ -81,6 +80,22 @@ export default {
 		}
 	},
 	computed: {
+		/**
+		 * Presupuesto abierto en VENDER (null si es una venta nueva).
+		 *
+		 * @returns {Object|null}
+		 */
+		budget() {
+			return this.$store.state.vender.budget
+		},
+		/**
+		 * true mientras se edita una venta ya guardada (no un presupuesto).
+		 *
+		 * @returns {boolean}
+		 */
+		editando_venta_previa() {
+			return this.$store.getters['vender/previus_sales/editando_venta_previa']
+		},
 		/**
 		 * La acción existe sólo editando un presupuesto sin confirmar (misma regla que «Actualizar en VENDER»).
 		 *
