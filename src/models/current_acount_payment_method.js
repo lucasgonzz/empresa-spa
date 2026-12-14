@@ -26,7 +26,7 @@ export default {
 			dynamic_options_function: 'get_payment_method_afip_information_options',
 			v_if_function: 'punto_fiscal_por_medio_de_pago_v_if_function',
 			descriptions: [
-				'Al elegir este medio de pago en Vender, la venta se factura con este punto de venta. Si la venta se reparte entre medios con puntos distintos, Vender no elige ninguno y te avisa.',
+				'Punto general para este medio de pago. Usá Punto de venta por sucursal si necesitás una asignación distinta para cada sucursal.',
 			],
 		},
 		{
