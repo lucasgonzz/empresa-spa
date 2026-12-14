@@ -586,6 +586,39 @@ export default {
 			type: 'text',
 			description: 'Si lo dejas vacio, se usa el mismo correo de arriba.',
 		},
+
+		{
+			// Misión meta-campanas-agente (etapa E2, 14/12/2026): píxel de Meta y API de conversiones de la tienda.
+			// Es de cada comercio: el id y el token los saca el dueño de su propio Administrador de eventos de Meta.
+			// Arranca apagado; el dueño lo prende tildando «Mandar eventos a Meta».
+			group_title: 'Píxel de Meta'
+		},
+		{
+			text: 'Id del píxel de Meta',
+			key: 'meta_pixel_id',
+			type: 'text',
+			description: 'Con el píxel, Meta sabe quién vio un producto, quién agregó algo al carrito y quién compró en tu tienda.',
+			descripcion_visible: 'Sólo números (entre 8 y 20). Lo ves en el Administrador de eventos de Meta, en Orígenes de datos.',
+		},
+		{
+			text: 'Mandar eventos a Meta',
+			key: 'meta_eventos_activos',
+			type: 'checkbox',
+			description: 'Si lo destildas, la tienda deja de mandar eventos a Meta. El píxel y el token quedan guardados.',
+		},
+		{
+			text: 'Token de la API de conversiones',
+			key: 'meta_capi_token',
+			type: 'password',
+			description: 'Por seguridad no se muestra el token guardado. Dejalo vacio si no queres cambiarlo.',
+			descripcion_visible: 'Sale del Administrador de eventos de Meta: elegí tu píxel, Configuración, API de conversiones y Generar token de acceso.',
+		},
+		{
+			text: 'Código de eventos de prueba (opcional)',
+			key: 'meta_capi_test_event_code',
+			type: 'text',
+			description: 'Sólo para probar: con el código de prueba (por ejemplo TEST12345), Meta muestra los eventos en la pestaña Probar eventos y no los cuenta. Dejalo vacio en uso normal.',
+		},
 	],
 	singular_model_name_spanish: 'Configuracion Online',
 	plural_model_name_spanish: 'Configuraciones Online',
