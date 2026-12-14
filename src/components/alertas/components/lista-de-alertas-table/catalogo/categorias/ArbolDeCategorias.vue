@@ -15,7 +15,7 @@ class="cat-arbol"
 				Una categoría con subcategorías es un botón que las despliega (chevron + nombre,
 				con aria-expanded); una sin hijos es solo texto, con un espaciador del ancho del
 				chevron para que todos los nombres queden alineados. Es el molde accesible de
-				asistente-ia/ConfiguracionAgente.vue (botón con aria-expanded y aria-controls).
+				asistente-ia/config/Connections.vue (botón con aria-expanded y aria-controls).
 			-->
 			<button
 			v-if="categoria.subcategorias.length"

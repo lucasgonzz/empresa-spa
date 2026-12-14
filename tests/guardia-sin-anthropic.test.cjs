@@ -36,7 +36,7 @@ const PATRONES_PROHIBIDOS = {
 // LISTA BLANCA explícita y mínima: cada entrada se prueba abajo y no puede quedar muerta.
 const LISTA_BLANCA = [
 	{
-		ruta: 'src/components/asistente-ia/ConfiguracionAgente.vue',
+		ruta: 'src/components/asistente-ia/config/Connections.vue',
 		patron: 'bloque MCP anthropic_api',
 		motivo: 'Ejemplo de conexión MCP «API de Anthropic»: es ENTRADA (el Claude del cliente nos llama), no un egreso nuestro.',
 	},
@@ -144,7 +144,8 @@ test('CA4a: el escáner recorre los archivos que importan (no pasa en vacío)', 
 		return path.relative(raiz, a).split(path.sep).join('/')
 	})
 	assert.ok(rutas.includes('src/components/asistente-ia/PanelFooter.vue'))
-	assert.ok(rutas.includes('src/components/asistente-ia/ConfiguracionAgente.vue'))
+	assert.ok(rutas.includes('src/components/asistente-ia/config/Connections.vue'))
+	assert.ok(rutas.includes('src/components/asistente-ia/config/WorkSettings.vue'))
 	assert.ok(rutas.includes('src/store/ai_chat.js'))
 	assert.ok(rutas.length > 500)
 })
@@ -172,7 +173,7 @@ test('CA4a: el footer nombra DeepSeek y deja «Claude» sólo como etiqueta del 
 })
 
 test('CA4a: el modal del agente guarda sólo confianza y pensamiento: nunca manda `proveedor`', () => {
-	const ConfiguracionAgente = cargar('components/asistente-ia/ConfiguracionAgente.vue', { moment: () => ({}) }).default
+	const ConfiguracionAgente = cargar('components/asistente-ia/config/WorkSettings.vue', { moment: () => ({}) }).default
 	const enviados = []
 	const contexto = {
 		confianza: 'resuelto',

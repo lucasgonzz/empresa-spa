@@ -4,7 +4,7 @@
  *
  * `navigator.clipboard` no existe fuera de HTTPS (un sistema abierto por IP en la red del local) y
  * puede estar bloqueado por permisos, así que queda el camino viejo del textarea temporal, el mismo
- * criterio que la clave de conexión de ConfiguracionAgente.vue. Acá el textarea va a <body>: el
+ * criterio que la clave de conexión de asistente-ia/config/Connections.vue. Acá el textarea va a <body>: el
  * panel del chat no es un b-modal y no le roba el foco.
  */
 
