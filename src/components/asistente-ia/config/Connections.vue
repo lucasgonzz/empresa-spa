@@ -10,8 +10,8 @@
 		Desktop o la API de Anthropic, y puede revocarla. Contra un API viejo (404 en el GET) la tarjeta dice
 		"Tu sistema todavía no tiene esta función" y el resto del modal sigue andando.
 
-		ChatGPT todavía no se puede conectar: pide otro tipo de conexión (OAuth) que no está construida. La
-		tarjeta lo dice con «Disponible próximamente» y no tiene botón ni acción.
+		ChatGPT es el componente ChatgptConnection (misión mcp-chatgpt-oauth, 14/12/2026): se conecta por OAuth
+		desde la app de ChatGPT, sin clave. Contra un API viejo (404) su tarjeta dice «Disponible próximamente».
 
 		Seis estados de la tarjeta de Claude, excluyentes, en este orden de prioridad (ver el computed
 		`mcp_estado`): clave recién generada (se ve UNA vez, con los tres ejemplos para pegar) > API viejo sin
@@ -294,20 +294,8 @@
 			</div>
 		</div>
 
-		<!-- ChatGPT: todavía no se puede conectar. Tarjeta informativa, sin botón. -->
-		<div
-		class="connections__chatgpt"
-		data-testid="config-asistente-chatgpt-proximamente">
-			<div class="connections__titulo">
-				<span class="connections__logo"><i class="bi bi-robot" aria-hidden="true"></i></span>
-				<div>
-					<h6>ChatGPT <span class="connections__etiqueta-proximamente">Disponible próximamente</span></h6>
-					<p class="connections__intro">
-						ChatGPT pide otro tipo de conexión que estamos preparando.
-					</p>
-				</div>
-			</div>
-		</div>
+		<!-- ChatGPT: su propia tarjeta (misión mcp-chatgpt-oauth). La copia de la URL la resuelve copiar() de acá. -->
+		<chatgpt-connection @copiar="copiar"></chatgpt-connection>
 	</div>
 </template>
 <script>
@@ -317,6 +305,7 @@ import moment from 'moment'
 export default {
 	components: {
 		BtnLoader: () => import('@/common-vue/components/BtnLoader'),
+		ChatgptConnection: () => import('@/components/asistente-ia/config/ChatgptConnection'),
 	},
 	data() {
 		return {
@@ -666,7 +655,7 @@ export default {
 </script>
 <style lang="sass">
 // Las dos tarjetas de «Conexiones»: Claude (con su ficha MCP, que tiene estado y acciones) y ChatGPT
-// (informativa). Mismo molde visual: borde, radio y fondo de tarjeta, todo con tokens del tema, así
+// (con su propio componente). Mismo molde visual: borde, radio y fondo de tarjeta, todo con tokens del tema, así
 // el modo oscuro sale solo.
 .connections
 	display: flex
@@ -684,8 +673,8 @@ export default {
 		border: 1.5px solid var(--color-border)
 		background: var(--bg-card)
 
-	// ChatGPT todavía no se puede conectar: la tarjeta se ve atenuada, sin hover ni acción.
-	&__chatgpt
+	// ChatGPT con el API viejo («Disponible próximamente»): la tarjeta se ve atenuada, sin hover ni acción.
+	&__chatgpt--proximamente
 		background: var(--bg-section)
 
 	// Encabezado de cada tarjeta: el ícono y, al lado, el nombre con su frase.
@@ -825,6 +814,21 @@ export default {
 
 		&--peligro
 			color: var(--btn-peligro-texto)
+
+		// Un link que va alineado a la izquierda de una columna (no se estira) y no se parte.
+		&--izquierda
+			align-self: flex-start
+
+	// Los pasos para conectar en ChatGPT: lista ordenada, con la sangría justa para que el número no se corte a 375 px.
+	&__pasos
+		margin: 0
+		padding-left: 20px
+		font-size: .85rem
+		line-height: 1.45
+		color: var(--color-text-primary)
+
+		li + li
+			margin-top: 4px
 
 	// El segundo clic de Revocar: la pregunta y los dos botones, en una caja atenuada.
 	&__confirmacion

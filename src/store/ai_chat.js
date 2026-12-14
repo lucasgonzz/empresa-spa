@@ -614,6 +614,16 @@ export default {
 		// modal sigue andando. Los dos repos no llegan a producción a la vez.
 		mcp_conexion_no_disponible: false,
 
+		// La conexión de ChatGPT del dueño (misión mcp-chatgpt-oauth, 14/12/2026): ChatGPT se conecta por OAuth
+		// desde su propia app, así que acá no hay clave: vive la FICHA que devuelve GET api/mcp/conexion/chatgpt
+		// { disponible, conectada, conectada_at: ISO|null, ultimo_uso_at: ISO|null, url, puede_importar_excel }.
+		// null = todavía no se pidió. Nunca guarda tokens: el API no los devuelve.
+		mcp_chatgpt: null,
+
+		// true cuando el API es viejo y no tiene la ruta (404/405 en el GET): la tarjeta de ChatGPT sigue
+		// diciendo «Disponible próximamente».
+		mcp_chatgpt_no_disponible: false,
+
 		// Detalle del consumo del plan en dólares (misión config-asistente-consumo-plan, 14/12/2026): lo que
 		// devuelve GET api/mi-consumo-ia/detalle para el período elegido (saldo, gastado, rubros, tokens por
 		// agente, búsquedas de Serper, imágenes y embeddings). null = todavía no se pidió. Lo leen las cinco
@@ -880,6 +890,12 @@ export default {
 		},
 		setMcpConexionNoDisponible(state, value) {
 			state.mcp_conexion_no_disponible = Boolean(value)
+		},
+		setMcpChatgpt(state, value) {
+			state.mcp_chatgpt = value || null
+		},
+		setMcpChatgptNoDisponible(state, value) {
+			state.mcp_chatgpt_no_disponible = Boolean(value)
 		},
 		setConsumoDetalle(state, value) {
 			state.consumo_detalle = value || null
@@ -2101,6 +2117,77 @@ export default {
 				.then(res => {
 					commit('setMcpConexion', res.data)
 					return res.data
+				})
+		},
+		/**
+		 * Trae la ficha de la conexión de ChatGPT del dueño (misión mcp-chatgpt-oauth): si está conectada, desde
+		 * cuándo, el último uso, la URL del servidor MCP y el permiso de importar Excel.
+		 *
+		 * Un 404 o 405 (API viejo sin la ruta) NO es un error para mostrar: se marca
+		 * `mcp_chatgpt_no_disponible`, se deja la ficha en null y se RESUELVE, así la tarjeta dice «Disponible
+		 * próximamente». Cualquier otro fallo (403, 500, corte de red) se propaga.
+		 *
+		 * @returns {Promise} resuelve con la ficha (o null si el API no tiene la función).
+		 */
+		fetchMcpChatgpt({ commit }) {
+			return axios.get('/api/mcp/conexion/chatgpt', {
+				skip_global_error_event: true,
+				// Mismo motivo que fetchMcpConexion: el modal es global y no debe cancelarse al navegar.
+				skip_navigation_cancel: true,
+			})
+				.then(res => {
+					commit('setMcpChatgptNoDisponible', false)
+					commit('setMcpChatgpt', res.data)
+					return res.data
+				})
+				.catch(err => {
+					let status = err && err.response ? err.response.status : 0
+					if (status == 404 || status == 405) {
+						commit('setMcpChatgptNoDisponible', true)
+						commit('setMcpChatgpt', null)
+						return null
+					}
+					console.log(err)
+					return Promise.reject(err)
+				})
+		},
+		/**
+		 * Prende o apaga el permiso «Puede importar Excel» de la conexión de ChatGPT (PUT). Viaja siempre como
+		 * booleano real. Si el pedido falla (409 sin conexión, 403, corte de red) la promesa se rechaza SIN
+		 * tocar la ficha: la tarjeta vuelve el switch atrás y avisa con un toast propio.
+		 *
+		 * @param {Boolean} puede true prende el permiso; false lo apaga.
+		 * @returns {Promise} resuelve con la ficha actualizada.
+		 */
+		cambiarPermisoImportarExcelChatgpt({ commit }, puede) {
+			return axios.put('/api/mcp/conexion/chatgpt/permisos', { puede_importar_excel: Boolean(puede) }, {
+				skip_global_error_event: true,
+				skip_navigation_cancel: true,
+			})
+				.then(res => {
+					commit('setMcpChatgpt', res.data)
+					return res.data
+				})
+		},
+		/**
+		 * Desconecta ChatGPT (DELETE): los tokens se revocan en el API y ChatGPT tiene que autorizar de nuevo.
+		 * El API devuelve la ficha con `conectada: false`, que pasa a ser la del store. El error se propaga
+		 * para que la tarjeta avise con un toast propio.
+		 *
+		 * @returns {Promise} resuelve con la ficha ya desconectada.
+		 */
+		desconectarMcpChatgpt({ commit }) {
+			return axios.delete('/api/mcp/conexion/chatgpt', {
+				skip_global_error_event: true,
+				skip_navigation_cancel: true,
+			})
+				.then(res => {
+					let ficha = res.data && typeof res.data == 'object' ? res.data : {}
+					if (typeof ficha.conectada == 'undefined') {
+						ficha.conectada = false
+					}
+					commit('setMcpChatgpt', ficha)
+					return ficha
 				})
 		},
 	},
