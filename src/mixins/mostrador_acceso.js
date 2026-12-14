@@ -3,7 +3,7 @@
  *
  * Es UN solo lugar a propósito. La ruta /ia exige dos cosas a la vez —la extensión
  * `agentes_ia` (la misma que gatea el botón flotante del chat y las rutas
- * mostrador/* del backend) y tener permiso para el asistente personal— y antes cada punto de entrada miraba una
+ * mostrador/* del backend) y tener permiso para el agente personal— y antes cada punto de entrada miraba una
  * cosa distinta: DepositButtons mandaba a /ia a cualquiera con la extensión de
  * sugerencias (hoy unificada en `agentes_ia`), las notificaciones de sugerencias a cualquiera que
  * las recibiera, y los dos terminaban en el cartel de "solo para el dueño" o en el
@@ -37,7 +37,7 @@ export default {
 			return !!this.hasExtencion('agentes_ia')
 		},
 		/**
-		 * El maestro que entró como el dueño audita como él (ve el asistente personal y Soporte).
+		 * El maestro que entró como el dueño audita como él (ve el agente personal y Soporte).
 		 * Si entró con el documento de un empleado, ve lo que ve ese empleado: el chat privado
 		 * no es suyo. Una API anterior manda asistente_personal_autorizado=false y la nueva true;
 		 * si falta el campo se decide por ser el dueño. El soporte firmado conserva su restricción.

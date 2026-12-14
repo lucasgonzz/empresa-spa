@@ -522,10 +522,10 @@ export default {
 			group_title: 'Avisos por WhatsApp'
 		},
 		{
-			text: 'Recibir por WhatsApp el aviso de pedido nuevo de tu asistente personal',
+			text: 'Recibir por WhatsApp el aviso de pedido nuevo de tu agente personal',
 			key: 'notificar_pedido_por_whatsapp',
 			type: 'checkbox',
-			description: 'Cada pedido nuevo de la tienda te llega al WhatsApp de tu asistente personal, con el número, el comprador, el total, la entrega, el pago y los artículos.',
+			description: 'Cada pedido nuevo de la tienda te llega al WhatsApp de tu agente personal, con el número, el comprador, el total, la entrega, el pago y los artículos.',
 			v_if_function: 'mostrar_aviso_pedido_por_whatsapp',
 		},
 

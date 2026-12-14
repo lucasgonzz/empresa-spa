@@ -110,60 +110,32 @@ export default {
 		},
 
 
-		/*
-			Condiciones comerciales del cliente (misión descuentos-recargos-por-cliente, 23/9/2026).
-			Se guardan en `client_discount` / `client_surchage`: Vender los prende solos al elegir
-			el cliente, y la tienda ajusta con ellos los precios del comprador vinculado.
-			`not_show` para que no ocupen columnas en el listado; igual el listado genérico los lee
-			(`model[prop.key].length`), por eso el back los manda en el withAll del cliente.
-		*/
+		/* El editor comparte controles con Vender y guarda todo con la ficha del cliente. */
 		{
 			group_title: 'Descuentos y recargos',
 		},
 		{
-			text: 'Descuentos para vender',
-			key: 'discounts',
-			type: 'search',
-			store: 'discount',
-			search_on_models_by: 'name',
+			text: 'Descuentos y recargos',
+			key: 'ajustes_comerciales',
+			form_component: () => import('@/components/client/components/clients/AjustesComerciales'),
+			if_has_extencion: 'descuentos_recargos_por_cliente',
+			full_cols: true,
 			not_show: true,
-			description: 'Se aplican solos en Vender al elegir este cliente (se pueden sacar en esa venta), y en la tienda online los precios de su comprador aparecen con estos descuentos.',
-			belongs_to_many: {
-				model_name: 'discount',
-				props_to_show: [
-					{
-						text: 'Nombre',
-						key: 'name',
-					},
-					{
-						text: 'Porcentaje',
-						key: 'percentage',
-					},
-				],
-			}
 		},
-		{
-			text: 'Recargos para vender',
-			key: 'surchages',
-			type: 'search',
-			store: 'surchage',
-			search_on_models_by: 'name',
+
+		/* Campos de la API que el editor maneja conjuntamente en la misma solapa. */
+		...[
+			'discounts',
+			'surchages',
+			'discounts_in_services',
+			'surchages_in_services',
+			'discounts_in_article_prices',
+			'surchages_in_article_prices',
+		].map(key => ({
+			key,
+			not_show_on_form: true,
 			not_show: true,
-			description: 'Se aplican solos en Vender al elegir este cliente (se pueden sacar en esa venta), y en la tienda online los precios de su comprador aparecen con estos recargos.',
-			belongs_to_many: {
-				model_name: 'surchage',
-				props_to_show: [
-					{
-						text: 'Nombre',
-						key: 'name',
-					},
-					{
-						text: 'Porcentaje',
-						key: 'percentage',
-					},
-				],
-			}
-		},
+		})),
 
 
 		{

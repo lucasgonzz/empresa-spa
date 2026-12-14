@@ -76,7 +76,13 @@ export default {
 				return
 			}
 
-			let caja_id = this.get_caja_por_defecto(payment_method_id, address_id)
+			/*
+				🔴 get_caja_por_defecto no es siempre el mismo: con mixins/caja_por_defecto (CobrarConQr) devuelve
+				el OBJETO caja, y sin él cae en el global de mixins/generals.js, que devuelve el id. Al store va
+				siempre el id. La moneda la usa sólo el del mixin, igual que Caja.vue.
+			*/
+			let por_defecto = this.get_caja_por_defecto(payment_method_id, address_id, this.$store.state.vender.moneda_id)
+			let caja_id = por_defecto && typeof por_defecto == 'object' ? por_defecto.id : por_defecto
 
 			/*
 				El catalogo se lee del store y no de `this.cajas`: este mixin nunca declaro ese

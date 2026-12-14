@@ -4,12 +4,12 @@
 		<template v-if="vinculado">
 			<p role="status">
 				Navegador vinculado. En Documento escribí <strong>login</strong>, completá Contraseña con
-				cualquier valor y abrí <strong>Agentes → Asistente personal</strong>.
+				cualquier valor y abrí <strong>Agentes → Agente personal</strong>.
 			</p>
 		</template>
 		<template v-else>
 			<p v-if="!codigo && !no_disponible">
-				Generá un código para solicitar acceso al Asistente personal desde este navegador.
+				Generá un código para solicitar acceso al Agente personal desde este navegador.
 			</p>
 			<div v-if="codigo">
 				<p>Pasale este código a quien está verificando tu acceso y dejá abierta esta pestaña.</p>

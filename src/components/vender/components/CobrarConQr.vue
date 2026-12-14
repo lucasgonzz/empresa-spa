@@ -145,6 +145,7 @@
 </template>
 <script>
 import moment from 'moment'
+import { resolver_qr_de_la_venta } from '@/utils/punto_de_venta_del_qr'
 /*
 	Foto y restauración del cobro de la venta, método único y pagos QR sin venta (trae adentro los
 	pedidos de mixins/mercado_pago_qr.js y setTotal()).
@@ -377,7 +378,11 @@ export default {
 		 */
 		'$store.state.vender.sale'(venta) {
 			if (venta && venta.id && this.config) {
-				this.qr_refrescar_pagados_sin_venta()
+				/*
+					Se vuelve a pedir toda la configuración (que refresca también los pagos sin venta): así un
+					punto de venta cambiado en otra pestaña o equipo entra en la venta siguiente.
+				*/
+				this.cargar_configuracion(true)
 			}
 		},
 		/**
@@ -424,9 +429,11 @@ export default {
 		 * avisa nada: el botón simplemente no aparece. Sin indicador global de carga: es un pedido de
 		 * fondo y no tiene por qué tapar Vender.
 		 *
+		 * @param {Boolean} [conservar_si_falla] true = un error deja la configuración que ya había (el
+		 *        refresco después de una venta no puede hacer desaparecer el botón).
 		 * @returns {void}
 		 */
-		cargar_configuracion() {
+		cargar_configuracion(conservar_si_falla) {
 			let self = this
 			this.qr_pedir_configuracion()
 			.then(res => {
@@ -440,7 +447,9 @@ export default {
 			})
 			.catch(err => {
 				console.log('Cobro con QR no disponible', err)
-				self.$store.commit('vender/set_mercado_pago_qr_config', null)
+				if (conservar_si_falla !== true) {
+					self.$store.commit('vender/set_mercado_pago_qr_config', null)
+				}
 			})
 		},
 
@@ -499,13 +508,23 @@ export default {
 					this.set_caja_por_defecto()
 				}
 
+				/*
+					El punto de venta del QR va después de la caja (de ella depende qué QR se usa) y antes de
+					los chequeos y del total que se manda a cobrar.
+				*/
+				let vender = this.$store.state.vender
+				let qr = resolver_qr_de_la_venta(this.qrs_activos, vender.caja_id, vender.address_id)
+				if (qr) {
+					this.qr_aplicar_punto_del_qr(qr.afip_information_id)
+				}
+
 				/* Si la venta no se puede guardar, no se cobra y la venta vuelve a como estaba */
 				if (!this.checkear_vender()) {
 					this.qr_restaurar_foto_del_pago()
 					return
 				}
 
-				this.crear_cobro()
+				this.crear_cobro(qr)
 			})
 		},
 
@@ -513,9 +532,10 @@ export default {
 		 * Carga el total de la venta en el QR del mostrador y abre el modal "Esperando el pago". Si
 		 * el cobro no se crea, la venta vuelve a la foto.
 		 *
+		 * @param {Object|null} qr QR que se espera usar (null = lo decide la API, sin verificar).
 		 * @returns {void}
 		 */
-		crear_cobro() {
+		crear_cobro(qr) {
 			let self = this
 			let vender = this.$store.state.vender
 
@@ -528,6 +548,7 @@ export default {
 				caja_id: vender.caja_id || null,
 				address_id: vender.address_id || null,
 				description: 'Venta en el mostrador',
+				qr_id: qr ? qr.id : null,
 			})
 			.then(res => {
 				self.creando = false
@@ -550,6 +571,10 @@ export default {
 				self.$store.commit('auth/setMessage', '')
 				console.log(err)
 				self.qr_restaurar_foto_del_pago()
+				/* La configuración que tenía Vender quedó vieja: se pide de nuevo */
+				if (err && err.response && err.response.data && err.response.data.qr_cambio) {
+					self.cargar_configuracion()
+				}
 				self.$toast.error(self.qr_mensaje_de_error(err, 'No se pudo cargar el total en el QR de Mercado Pago. Probá de nuevo en un rato.'), {
 					duration: 10000,
 				})
@@ -625,6 +650,9 @@ export default {
 				if (cambio_el_metodo) {
 					this.set_caja_por_defecto()
 				}
+
+				/* El punto del QR que recibió la plata (no el de la caja actual), antes de comparar totales */
+				this.qr_aplicar_punto_del_qr(cobro.qr ? cobro.qr.afip_information_id : null)
 
 				/* El total se mira después de poner el método: puede tener descuento o recargo */
 				if (this.totales_coinciden(cobro)) {

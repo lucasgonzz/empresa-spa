@@ -120,6 +120,37 @@ function esperar_modal(contexto, paso) {
 	})
 }
 
+/**
+ * Abre la configuración general, que es el modal del botón «General» de la barra (no tiene pantalla
+ * propia). Antes cierra el modal del artículo, que el recorrido deja abierto y quedaría abajo.
+ *
+ * El modal `user` lo monta la barra sólo para el dueño o un admin; a otro usuario no se le abre y el
+ * motor saltea los pasos porque el ancla no aparece.
+ *
+ * @param {Object} contexto
+ * @param {Object} paso
+ * @returns {Promise}
+ */
+function abrir_configuracion_general(contexto, paso) {
+	if (!contexto || !contexto.root) {
+		return Promise.resolve()
+	}
+
+	/* «Anterior» vuelve a correr el gancho con el modal ya abierto: no habrá evento `shown` que esperar. */
+	if (typeof document !== 'undefined' && document.getElementById('user')) {
+		return Promise.resolve()
+	}
+
+	contexto.root.$bvModal.hide('article')
+
+	/* La escucha se engancha antes de mostrar, para no perder el `shown`. */
+	const mostrado = esperar_modal(contexto, paso)
+
+	contexto.root.$bvModal.show('user')
+
+	return mostrado
+}
+
 /*
 	Los nombres `abrir_etapa_1_*` son los de siempre y NO se cambian: los guiones
 	(guiones/s2-vender.js) los referencian por nombre en `antes`. Desde los diseños de Vender ya no
@@ -191,6 +222,8 @@ export default {
 	},
 
 	esperar_modal: esperar_modal,
+
+	abrir_configuracion_general: abrir_configuracion_general,
 
 	/**
 	 * Espera larga, para los pasos que dependen de algo que corre afuera del navegador.

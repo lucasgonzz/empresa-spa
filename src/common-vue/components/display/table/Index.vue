@@ -1411,6 +1411,8 @@ export default {
 						is_image: this.isImageProp(prop),
 						// Acción opcional del encabezado (opt-in): null si la prop no la declara.
 						header_action: prop.header_action || null,
+						// Opt-in: pide la opción «Ver todas» en el buscador del filtro de esta columna.
+						ver_todas_en_filtro: prop.ver_todas_en_filtro === true,
 					})
 				}
 			})

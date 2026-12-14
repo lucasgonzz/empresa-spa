@@ -77,6 +77,10 @@
 						Eliminar
 					</b-button>
 				</div>
+
+				<punto-de-venta-del-qr
+				:qr="qr"
+				@actualizado="$emit('actualizado', $event)"></punto-de-venta-del-qr>
 			</li>
 		</ul>
 	</div>
@@ -95,6 +99,9 @@ import mercado_pago_qr from '@/mixins/mercado_pago_qr'
 export default {
 	name: 'MercadoPagoQrListaDeQrs',
 	mixins: [mercado_pago_qr],
+	components: {
+		PuntoDeVentaDelQr: () => import('@/components/abm/integraciones/mercado-pago-qr/PuntoDeVentaDelQr'),
+	},
 	props: {
 		// QRs con la forma `QrCaja` del contrato
 		qrs: {

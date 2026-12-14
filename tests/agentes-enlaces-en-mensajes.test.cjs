@@ -1,5 +1,5 @@
 // E10 (prueba con cliente gruñón, ronda 5, 14/11/2026): las direcciones web de un mensaje del panel de
-// Agentes (Soporte y Asistente personal) se pueden tocar y abren en otra pestaña, sin v-html (D43).
+// Agentes (Soporte y Agente personal) se pueden tocar y abren en otra pestaña, sin v-html (D43).
 //
 // Cubre la función pura (common-vue/components/support-chat/enlaces.js), la capa de enlaces de
 // formato.js (negrita y menciones intactas), el camino de Soporte (Conversation.vue) y que las dos

@@ -149,7 +149,7 @@
         <!--
             La prueba gratuita ya no monta su propio chat (misión prueba-ayuda-unificada-en-soporte,
             10/11/2026): toda la guía la da Soporte, así que en una prueba ya no hay «Tu guía». Sin
-            asistente unificado el lead ve solo Soporte; con él, Asistente personal y Soporte.
+            asistente unificado el lead ve solo Soporte; con él, Agente personal y Soporte.
         -->
         <panel-demo v-if="$store.getters['demo/panel_visible']" v-show="$route.name !== 'agentes'"></panel-demo>
 

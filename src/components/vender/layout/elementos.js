@@ -127,6 +127,22 @@ function tiene_extencion(vm, extencion) {
 }
 
 /**
+ * Los ajustes que Vender aplicó por cliente deben poder desactivarse aun si el diseño quitó el panel.
+ *
+ * @param {Object} vm Contexto de Vender.
+ * @param {string} campo Selección automática de descuentos o recargos.
+ * @returns {boolean}
+ */
+function tiene_ajustes_auto_del_cliente(vm, campo) {
+	if (!tiene_extencion(vm, 'descuentos_recargos_por_cliente') || !vm.$store) {
+		return false
+	}
+	const vender = vm.$store.state.vender
+	const ajustes = vender && vender.ajustes_auto_del_cliente
+	return !!(ajustes && ajustes[campo].length)
+}
+
+/**
  * can() tolerante, mismo criterio que tiene_extencion().
  *
  * @param {Object} vm
@@ -603,6 +619,8 @@ export const ELEMENTOS = [
 		*/
 		disponible: function () { return true },
 		aparece_cuando: 'Si podés aplicar descuentos o el cliente elegido tiene descuentos vinculados',
+		se_fuerza_si: function (vm) { return tiene_ajustes_auto_del_cliente(vm, 'discounts_id') },
+		motivo_forzado: 'Si se aplicaron descuentos automáticos del cliente, aparece en Vender para que se puedan desactivar.',
 	},
 	{
 		key: 'recargos',
@@ -614,6 +632,8 @@ export const ELEMENTOS = [
 		entrada_de_articulos: false,
 		disponible: function () { return true },
 		aparece_cuando: 'Si podés aplicar recargos o el cliente elegido tiene recargos vinculados',
+		se_fuerza_si: function (vm) { return tiene_ajustes_auto_del_cliente(vm, 'surchages_id') },
+		motivo_forzado: 'Si se aplicaron recargos automáticos del cliente, aparece en Vender para que se puedan desactivar.',
 	},
 	{
 		key: 'puntos',

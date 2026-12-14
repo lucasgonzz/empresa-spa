@@ -1,5 +1,7 @@
 import mercado_pago_qr from '@/mixins/mercado_pago_qr'
 import vender_set_total from '@/mixins/vender_set_total'
+import set_afip_tipo_comprobante from '@/mixins/vender/set_afip_tipo_comprobante'
+import { decidir_punto_del_qr, ids_de_puntos_permitidos, MENSAJES_PUNTO_DEL_QR } from '@/utils/punto_de_venta_del_qr'
 
 /**
  * Lo que comparten el botón "Cobrar con QR" (components/vender/components/CobrarConQr.vue) y el
@@ -7,17 +9,23 @@ import vender_set_total from '@/mixins/vender_set_total'
  * curso (misión cobro-qr-mercado-pago, 26/10/2026):
  *
  * - La FOTO del cobro de la venta antes de que el QR ponga su método: método único, reparto en
- *   varios métodos, cuotas y caja. Si el cobro no se llega a crear, el cajero lo cancela, lo cierra
+ *   varios métodos, cuotas, caja y punto de venta (con su origen y tipo de comprobante). Si el cobro no se llega a crear, el cajero lo cancela, lo cierra
  *   sin pago o quita el cobro QR de la venta, la venta vuelve a como estaba. Sin esto, cancelar un
  *   QR dejaba la venta con el método de Mercado Pago puesto y el reparto que había armado perdido.
  * - Poner un método de pago como método único (lo que hace el QR).
+ * - Poner el punto de venta de ARCA propio del QR.
  * - Refrescar la lista de pagos QR sin venta (`GET /api/mercado-pago/qr/cobros?pagados_sin_venta=1`).
  *
  * La foto vive en el store (`vender.mercado_pago_qr_foto_del_pago`) porque la saca el botón y la
  * puede restaurar el modal; limpiar_vender() la borra.
  */
 export default {
-	mixins: [mercado_pago_qr, vender_set_total],
+	/*
+		set_afip_tipo_comprobante declara `afip_information_id` de sólo lectura. Los dos componentes que
+		usan este mixin lo listan ANTES de vender_presupuestos, que trae mixins/vender.js con la versión con
+		setter, y esa es la que queda.
+	*/
+	mixins: [mercado_pago_qr, vender_set_total, set_afip_tipo_comprobante],
 	methods: {
 		/**
 		 * Saca la foto del cobro de la venta, si todavía no hay una. Si ya hay, se conserva la primera:
@@ -54,6 +62,9 @@ export default {
 				cuota_monto_descuento: vender.cuota_monto_descuento,
 				cuota_monto_recargo: vender.cuota_monto_recargo,
 				caja_id: vender.caja_id,
+				afip_information_id: vender.afip_information_id,
+				afip_information_origen: vender.afip_information_origen,
+				afip_tipo_comprobante_id: vender.afip_tipo_comprobante_id,
 			})
 		},
 
@@ -85,6 +96,13 @@ export default {
 			this.$store.commit('vender/set_cuota_monto_recargo', foto.cuota_monto_recargo)
 
 			this.$store.commit('vender/set_mercado_pago_qr_foto_del_pago', null)
+
+			/* Antes del total: el punto de venta cambia los precios en blanco */
+			if (typeof foto.afip_information_id != 'undefined') {
+				this.$store.commit('vender/setAfipInformationId', foto.afip_information_id)
+				this.$store.commit('vender/set_afip_information_origen', foto.afip_information_origen)
+				this.$store.commit('vender/set_afip_tipo_comprobante_id', foto.afip_tipo_comprobante_id)
+			}
 
 			this.setTotal()
 
@@ -127,6 +145,37 @@ export default {
 			this.setTotal()
 
 			return cambio
+		},
+
+		/**
+		 * Pone en la venta el punto de venta de ARCA del QR, si corresponde (el elegido a mano manda).
+		 * Queda con origen 'qr' para que la elección automática por método de pago no lo toque.
+		 *
+		 * @param {Number|null} afip_information_id_del_qr Punto del QR (null = no tiene).
+		 * @returns {{aplicar: Boolean, afip_information_id: Number, motivo: String}} La decisión.
+		 */
+		qr_aplicar_punto_del_qr(afip_information_id_del_qr) {
+			let state = this.$store.state
+			let getters = this.$store.getters
+
+			let decision = decidir_punto_del_qr({
+				afip_information_id_del_qr: afip_information_id_del_qr,
+				origen_actual: state.vender.afip_information_origen,
+				afip_informations: state.afip_information.models,
+				ids_permitidos: ids_de_puntos_permitidos(state.afip_information.models, state.vender.address_id, state.address.models, !!this.hasExtencion('multiempresa')),
+				bloqueado: !!(getters['vender/previus_sales/editando_venta_previa'] || getters['vender/en_modo_presupuesto']),
+			})
+
+			if (decision.aplicar) {
+				this.$store.commit('vender/setAfipInformationId', decision.afip_information_id)
+				this.$store.commit('vender/set_afip_information_origen', 'qr')
+				this.setTotal()
+				this.set_afip_tipo_comprobante()
+			} else if (decision.motivo == 'fuera_de_la_sucursal') {
+				this.$toast.info(MENSAJES_PUNTO_DEL_QR.fuera_de_la_sucursal, { duration: 8000 })
+			}
+
+			return decision
 		},
 
 		/**

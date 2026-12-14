@@ -34,6 +34,7 @@
 		:no_exist_message="no_exist_message"
 		:contexto="contexto"
 		:preference_scope="preference_scope"
+		:mostrar_ver_todas="mostrar_ver_todas"
 		@callSearchModal="callSearchModal"
 		@setQuery="setQuery"
 		@setNotShowModel="setNotShowModel"
@@ -104,6 +105,7 @@
 <script>
 import SearchModal from '@/common-vue/components/search/Modal'
 import { criterio_para_el_modal } from '@/common-vue/components/search/criterio_al_abrir_modal'
+import { CANTIDAD_DE_SUGERENCIAS } from '@/common-vue/components/search/paginado_del_modal'
 
 export default {
 	components: {
@@ -127,6 +129,12 @@ export default {
 		prop: {
 			type: Object,
 			default: null,
+		},
+		// Si el modal ofrece el boton «Ver todas» (lista completa paginada). Opt-in: lo prende hoy sólo
+		// el filtro de columna del Listado (display/table/filter/Search.vue); el resto queda igual.
+		mostrar_ver_todas: {
+			type: Boolean,
+			default: false,
 		},
 		str_limint: {
 			type: Number,
@@ -564,7 +572,7 @@ export default {
 				this.preview_results = []
 				return
 			}
-			this.preview_results = (this.models_to_search || []).slice(0, 10)
+			this.preview_results = (this.models_to_search || []).slice(0, CANTIDAD_DE_SUGERENCIAS)
 		},
 		async setModelsToSearch() {
 			let models = []		

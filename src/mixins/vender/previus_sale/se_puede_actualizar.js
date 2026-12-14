@@ -1,3 +1,5 @@
+import { se_puede_cambiar_cliente_de_venta } from '@/utils/cambio_de_cliente_de_venta'
+
 export default {
 	methods: {
 		se_puede_actualizar_venta(sale = null) {
@@ -81,6 +83,36 @@ export default {
 			}
 
 			return !this.tiene_multiples_metodos_de_pago(sale)
+		},
+
+		/**
+		 * Indica si se muestra el boton "Cambiar cliente" / "Agregar cliente" de una venta ya cobrada.
+		 *
+		 * Es el camino acotado (PUT sale/{id}/client): cambia SOLO el cliente, sin tocar renglones,
+		 * importes, cobro, caja ni factura. Se ofrece unicamente cuando la venta NO se puede editar
+		 * entera (si se puede, el cliente se cambia por "Actualizar venta" como siempre), el usuario
+		 * puede actualizar ventas y la venta cumple la regla de datos (sin factura, de contado,
+		 * no cerrada ni consolidada). El servidor revalida todo y es la autoridad.
+		 *
+		 * Metodo APARTE y sin tocar los dos de arriba: se_puede_actualizar_venta() tambien decide el
+		 * boton "Cerrar" (ver el comentario de se_puede_editar_venta()).
+		 *
+		 * @param {Object} sale
+		 * @returns {boolean}
+		 */
+		se_puede_cambiar_cliente(sale = null) {
+
+			if (!this.hasPermissionTo('sale.update')) {
+
+				return false
+			}
+
+			if (this.se_puede_editar_venta(sale)) {
+
+				return false
+			}
+
+			return se_puede_cambiar_cliente_de_venta(sale)
 		},
 	}
 }

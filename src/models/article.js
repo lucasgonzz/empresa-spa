@@ -630,6 +630,10 @@ export default {
 			use_store_models: true,
 			use_to_update: true,
 			not_show: true,
+			// Opt-in: el filtro de columna del Listado (display/table/filter/Search.vue) ofrece el boton
+			// «Ver todas» en el buscador, que lista todas las categorias por paginas. Sirve igual para
+			// otro modelo con store (marca, proveedor) si otro cliente lo pide: alcanza con esta clave.
+			ver_todas_en_filtro: true,
 			filter_modal_position: 5,
 			keep_after_create: true,
 			data_tour: 'listado.campo_categoria',

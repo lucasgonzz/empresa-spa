@@ -35,6 +35,15 @@
 				{{ mensaje_error }}
 			</b-alert>
 
+			<!-- Vista lista: arriba el buscador de clientes del sistema, debajo los terceros ya cargados. -->
+			<client-search
+			v-if="!sin_soporte && vista == 'lista'"
+			:key="'buscador-' + version_formulario"
+			:sale_client="sale_client"
+			:terceros="terceros"
+			@elegir="elegir"
+			@completar="completar"></client-search>
+
 			<third-party-list
 			v-if="!sin_soporte && vista == 'lista'"
 			:terceros="terceros"
@@ -49,7 +58,8 @@
 			:key="'form-' + version_formulario"
 			:sale_client="sale_client"
 			:tercero="tercero_en_edicion"
-			:puede_volver="terceros.length > 0"
+			:precarga="precarga_formulario"
+			:puede_volver="true"
 			@guardado="elegir"
 			@volver="volver_a_la_lista"></third-party-form>
 
@@ -61,6 +71,7 @@
 <script>
 export default {
 	components: {
+		ClientSearch: () => import('@/components/ventas/modals/afip-ticket/billing-third-parties/ClientSearch'),
 		ThirdPartyList: () => import('@/components/ventas/modals/afip-ticket/billing-third-parties/ThirdPartyList'),
 		ThirdPartyForm: () => import('@/components/ventas/modals/afip-ticket/billing-third-parties/ThirdPartyForm'),
 	},
@@ -87,6 +98,9 @@ export default {
 			sin_soporte: false,
 			// Texto de un error de red o del servidor.
 			mensaje_error: '',
+			// Datos con los que abre el formulario un alta que viene del buscador (cliente del sistema o
+			// ARCA); null = alta vacía o edición.
+			precarga_formulario: null,
 			// Se incrementa cada vez que se abre el formulario para que arranque con datos nuevos.
 			version_formulario: 0,
 		}
@@ -110,11 +124,15 @@ export default {
 			this.sin_soporte = false
 			this.mensaje_error = ''
 			this.tercero_en_edicion = null
+			this.precarga_formulario = null
 			this.cargar_terceros()
 		},
 		/**
-		 * Trae los terceros del cliente. Con la lista vacía abre directo el formulario. Un 404 es una
-		 * API vieja sin la función: se muestra el aviso y el modal no se rompe.
+		 * Trae los terceros del cliente. La vista queda siempre en la lista: arriba está el buscador de
+		 * clientes y abajo «Cargar los datos a mano». Un 404 es una API vieja sin la función: se muestra
+		 * el aviso y el modal no se rompe.
+		 *
+		 * @returns {Promise|undefined} El pedido, para poder esperarlo en los tests.
 		 */
 		cargar_terceros() {
 			let self = this
@@ -131,14 +149,14 @@ export default {
 			this.$store.commit('auth/setMessage', 'Buscando los terceros del cliente')
 			this.$store.commit('auth/setLoading', true)
 
-			this.$api.get('client/' + this.sale_client.id + '/billing-third-parties')
+			return this.$api.get('client/' + this.sale_client.id + '/billing-third-parties')
 			.then(res => {
 				self.$store.commit('auth/setLoading', false)
 				self.$store.commit('auth/setMessage', '')
 				self.cargando = false
 
 				self.terceros = res.data.models || []
-				self.vista = self.terceros.length ? 'lista' : 'formulario'
+				self.vista = 'lista'
 			})
 			.catch(err => {
 				self.$store.commit('auth/setLoading', false)
@@ -166,6 +184,21 @@ export default {
 		nuevo() {
 			this.version_formulario++
 			this.tercero_en_edicion = null
+			this.precarga_formulario = null
+			this.mensaje_error = ''
+			this.vista = 'formulario'
+		},
+		/**
+		 * Abre el formulario precargado con los datos que mandó el buscador (un cliente incompleto, el
+		 * resultado de ARCA o un guardado rechazado por la API) para que el usuario los confirme.
+		 *
+		 * @param {Object} pedido {datos, mensaje}: campos del tercero y mensaje a mostrar ('' si no hay).
+		 */
+		completar(pedido) {
+			this.version_formulario++
+			this.tercero_en_edicion = null
+			this.precarga_formulario = pedido.datos
+			this.mensaje_error = pedido.mensaje || ''
 			this.vista = 'formulario'
 		},
 		/**
@@ -176,11 +209,15 @@ export default {
 		editar(tercero) {
 			this.version_formulario++
 			this.tercero_en_edicion = tercero
+			this.precarga_formulario = null
+			this.mensaje_error = ''
 			this.vista = 'formulario'
 		},
 		/** Vuelve del formulario a la lista. */
 		volver_a_la_lista() {
 			this.tercero_en_edicion = null
+			this.precarga_formulario = null
+			this.mensaje_error = ''
 			this.vista = 'lista'
 		},
 		/**
@@ -212,9 +249,6 @@ export default {
 					self.$store.commit('auth/setMessage', '')
 
 					self.terceros = self.terceros.filter(item => item.id != tercero.id)
-					if (!self.terceros.length) {
-						self.vista = 'formulario'
-					}
 				})
 				.catch(() => {
 					self.$store.commit('auth/setLoading', false)

@@ -245,7 +245,7 @@ export default {
 			descuentos del cliente en Discounts.vue.
 		*/
 		ids_de_recargos_del_cliente() {
-			if (!this.client || !Array.isArray(this.client.surchages)) {
+			if (!this.hasExtencion('descuentos_recargos_por_cliente') || !this.client || !Array.isArray(this.client.surchages)) {
 				return []
 			}
 			return this.client.surchages.map(surchage => surchage.id)

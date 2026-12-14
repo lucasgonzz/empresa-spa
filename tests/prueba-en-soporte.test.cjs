@@ -172,7 +172,7 @@ test('J: desde la barra, la prueba vigente abre en Soporte', () => {
 	assert.deepEqual(vm.commits[vm.commits.length - 1], ['ai_chat/setPanelAbierto', true])
 })
 
-test('J: prueba vencida, negocio que contrató y cliente común abren en el Asistente personal, como hoy', () => {
+test('J: prueba vencida, negocio que contrató y cliente común abren en el Agente personal, como hoy', () => {
 	;[VENCIDA, CONTRATO, CLIENTE, DEMO].forEach(user => {
 		const vm = anfitrion({ user })
 		sin_guia_de_robotito(() => vm.abrir_desde_navegacion('lateral'))
@@ -250,7 +250,7 @@ test('J: la apertura explícita del asistente (una notificación) sigue yendo al
 	])
 })
 
-test('J: en la prueba el selector sigue dejando pasar al Asistente personal (agente_activo no cambió)', () => {
+test('J: en la prueba el selector sigue dejando pasar al Agente personal (agente_activo no cambió)', () => {
 	const con_agente = agente => Panel.computed.agente_activo.call({
 		puede_asistente: true, puede_soporte: true, puede_guia: false,
 		$store: { state: { ai_chat: { agente } } },
@@ -442,7 +442,7 @@ test('K: en una sesión de soporte firmado o de acceso maestro no se abre nada s
 	})
 })
 
-test('K: el aviso de traspaso de Soporte dice qué pasa con las respuestas; el del Asistente personal no cambió', () => {
+test('K: el aviso de traspaso de Soporte dice qué pasa con las respuestas; el del Agente personal no cambió', () => {
 	const traspaso = cargar('components/asistente-ia/traspaso.js')
 	const pedidos = []
 	const componente = { $bvModal: { msgBoxConfirm: (cuerpo, opciones) => { pedidos.push([cuerpo, opciones]); return Promise.resolve(true) } } }
@@ -459,7 +459,7 @@ test('K: el aviso de traspaso de Soporte dice qué pasa con las respuestas; el d
 		{ id: 'agentes-confirmar-traspaso', title: '¿Seguir esta conversación en el sistema?', okTitle: 'Continuar y enviar', cancelTitle: 'Cancelar', centered: true },
 	])
 
-	// Soporte pide el suyo; el panel del Asistente personal sigue pidiendo el de siempre.
+	// Soporte pide el suyo; el panel del Agente personal sigue pidiendo el de siempre.
 	assert.match(fuente('components/asistente-ia/Soporte.vue'), /confirmar_traspaso\(this, 'soporte'\)/)
 	assert.match(fuente('components/asistente-ia/Panel.vue'), /confirmar_traspaso\(this\)/)
 })

@@ -137,6 +137,84 @@ export function criterio_para_buscar(datos) {
 }
 
 /**
+ * Cuantas sugerencias se precargan al abrir el buscador (setPreviewResults en search/Index.vue).
+ * Es la unica fuente de ese numero: tambien decide si vale la pena ofrecer «Ver todas».
+ */
+export const CANTIDAD_DE_SUGERENCIAS = 10
+
+/**
+ * Si el buscador tiene que ofrecer el boton «Ver todas».
+ *
+ * Con CANTIDAD_DE_SUGERENCIAS o menos modelos las sugerencias ya muestran todo, asi que el boton
+ * seria la misma lista. Sin la opcion habilitada por el consumidor nunca se ofrece.
+ *
+ * @param {Object} datos
+ * @param {Boolean} datos.habilitado Valor de la prop mostrar_ver_todas (sólo true la prende).
+ * @param {Number} datos.cantidad_modelos Cuantos modelos hay en models_to_search.
+ * @returns {Boolean}
+ */
+export function debe_ofrecer_ver_todas(datos) {
+	return datos.habilitado === true && datos.cantidad_modelos > CANTIDAD_DE_SUGERENCIAS
+}
+
+/**
+ * Lista completa para «Ver todas»: sin repetidos por id (queda la primera aparicion), ordenada por
+ * el valor de `clave` y con desempate por id numerico ascendente, para que el orden sea estable.
+ * Devuelve un array NUEVO: no muta la entrada.
+ *
+ * @param {Array|null} modelos Modelos a listar (models_to_search).
+ * @param {String} clave Propiedad por la que se ordena (p. ej. 'name'). Null/undefined cuentan como ''.
+ * @returns {Array} Lista nueva; [] si `modelos` no es un array.
+ */
+export function lista_para_ver_todas(modelos, clave) {
+	if (!Array.isArray(modelos)) {
+		return []
+	}
+	// Ids ya vistos, para descartar repetidos.
+	const ids_vistos = new Set()
+	const sin_repetidos = []
+	modelos.forEach(function (modelo) {
+		if (ids_vistos.has(modelo.id)) {
+			return
+		}
+		ids_vistos.add(modelo.id)
+		sin_repetidos.push(modelo)
+	})
+	return sin_repetidos.sort(function (a, b) {
+		const valor_a = '' + (a[clave] === null || a[clave] === undefined ? '' : a[clave])
+		const valor_b = '' + (b[clave] === null || b[clave] === undefined ? '' : b[clave])
+		const comparacion = valor_a.localeCompare(valor_b)
+		if (comparacion !== 0) {
+			return comparacion
+		}
+		return Number(a.id) - Number(b.id)
+	})
+}
+
+/**
+ * Titulo de la lista de resultados del modal.
+ *
+ * @param {Object} datos
+ * @param {Boolean} datos.loading Si hay una consulta en vuelo.
+ * @param {Boolean} datos.viendo_todas Si se esta viendo la lista completa de «Ver todas».
+ * @param {Boolean} datos.busqueda_realizada Si ya se hizo una busqueda.
+ * @param {Boolean} datos.conserva_resultados Si el consumidor conserva la lista entre aperturas (Vender/Compras).
+ * @returns {String} 'Buscando' | 'Todas' | 'Resultados' | 'Sugerencias'
+ */
+export function titulo_de_resultados(datos) {
+	if (datos.loading) {
+		return 'Buscando'
+	}
+	if (datos.viendo_todas) {
+		return 'Todas'
+	}
+	if (datos.busqueda_realizada || datos.conserva_resultados) {
+		return 'Resultados'
+	}
+	return 'Sugerencias'
+}
+
+/**
  * Formatea un entero con punto como separador de miles.
  *
  * @param {Number} numero

@@ -111,6 +111,14 @@ body-class="search-modal-body"
 						class="search-modal-resultados__tiempo">
 							{{ duracion_busqueda_texto }}
 						</span>
+						<button
+						v-if="ofrecer_ver_todas && !viendo_todas && !loading"
+						type="button"
+						class="search-modal-ver-todas"
+						data-testid="search-modal-ver-todas"
+						@click="ver_todas">
+							Ver todas
+						</button>
 					</div>
 
 					<pagination
@@ -155,6 +163,14 @@ body-class="search-modal-body"
 				<p class="search-modal-estado__detalle">
 					{{ estado_detalle }}
 				</p>
+				<button
+				v-if="ofrecer_ver_todas"
+				type="button"
+				class="search-modal-ver-todas"
+				data-testid="search-modal-ver-todas"
+				@click="ver_todas">
+					Ver todas
+				</button>
 				<div
 				v-if="estado_hint"
 				class="search-modal-estado__hint">
@@ -209,9 +225,12 @@ import TableComponent from '@/common-vue/components/display/TableComponent'
 import { aviso_busqueda_pendiente, TEXTO_BUSCADOR_VACIO } from '@/utils/textos_busqueda'
 import {
 	criterio_para_buscar,
+	debe_ofrecer_ver_todas,
 	estado_de_paginado_al_abrir,
+	lista_para_ver_todas,
 	pagina_de_resultados,
 	texto_de_cantidad,
+	titulo_de_resultados,
 	total_de_paginas,
 } from '@/common-vue/components/search/paginado_del_modal'
 import ColumnsPreferencesConfigModal from '@/common-vue/components/view/header/props-to-show/ColumnsPreferencesConfigModal.vue'
@@ -340,6 +359,12 @@ export default {
 			type: String,
 			default: null,
 		},
+		// Si se ofrece el boton «Ver todas» (lista completa de models_to_search, paginada en memoria).
+		// Opt-in: sólo lo prende el filtro de columna del Listado; con false el modal no cambia.
+		mostrar_ver_todas: {
+			type: Boolean,
+			default: false,
+		},
 	},
 	data() {
 		return {
@@ -355,6 +380,9 @@ export default {
 			// Si el b-modal esta en pantalla. Lo llevan onModalShow/onModalHidden y lo usa
 			// emitSetSelected para no levantar una guarda que despues nadie podria bajar.
 			modal_visible: false,
+
+			// Si la lista en pantalla es la completa de «Ver todas» (no sugerencias ni una busqueda).
+			viendo_todas: false,
 
 			per_page: 50,
 			current_page: null,
@@ -620,13 +648,22 @@ export default {
 		 * seria mentir en los dos modales mas usados del sistema.
 		 */
 		resultados_titulo() {
-			if (this.loading) {
-				return 'Buscando'
-			}
-			if (this.busqueda_realizada || !this.limpiar_resultados_de_busqueda) {
-				return 'Resultados'
-			}
-			return 'Sugerencias'
+			return titulo_de_resultados({
+				loading: this.loading,
+				viendo_todas: this.viendo_todas,
+				busqueda_realizada: this.busqueda_realizada,
+				conserva_resultados: !this.limpiar_resultados_de_busqueda,
+			})
+		},
+		/**
+		 * Si hay que mostrar el boton «Ver todas»: prop prendida y mas modelos que las sugerencias.
+		 * Se recalcula solo cuando cambia models_to_search (en cada apertura).
+		 */
+		ofrecer_ver_todas() {
+			return debe_ofrecer_ver_todas({
+				habilitado: this.mostrar_ver_todas,
+				cantidad_modelos: (this.models_to_search || []).length,
+			})
 		},
 		/**
 		 * Cantidad, siempre visible. Con una busqueda hecha manda total_results, que es el total de
@@ -640,6 +677,10 @@ export default {
 		 * consumidor con route_to_search propio que no devuelva esa clave imprimiria "undefined".
 		 */
 		resultados_cantidad() {
+			// «Ver todas»: el total es el de la lista completa (112), no lo que entra en la pagina (50).
+			if (this.viendo_todas) {
+				return texto_de_cantidad(this.total_results, false)
+			}
 			// Tambien cuenta como "hay total" la lista conservada entre aperturas (Vender/Compras):
 			// onModalShow() baja busqueda_realizada pero el total y el paginado siguen siendo los de
 			// esa lista, y mostrar 50 (lo que entra en la pagina) contradeciria al paginador.
@@ -756,6 +797,8 @@ export default {
 		 */
 		onModalShow() {
 			this.modal_visible = true
+			// Al reabrir se vuelve a las sugerencias iniciales.
+			this.viendo_todas = false
 			this.busqueda_realizada = false
 			// El buscador embebido nace de nuevo en esta apertura y vuelve a avisar su estado.
 			this.estado_criterio = { texto: '', pendiente: false }
@@ -849,6 +892,7 @@ export default {
 		 * vacio su input y sus filtros; acá se limpia lo del modal y se vuelve al estado inicial.
 		 */
 		onLimpiarDesdeBuscadorGeneral() {
+			this.viendo_todas = false
 			// Invalida respuestas y autoselecciones que siguen en curso al limpiar.
 			this.generacion_busqueda++
 			this.loading = false
@@ -868,6 +912,37 @@ export default {
 			this.duracion_busqueda_ms = null
 			this.busqueda_inicio_ms = null
 			this.ultima_busqueda_buscador_general = null
+			this.foco_en_input()
+		},
+		/**
+		 * Boton «Ver todas»: muestra todos los models_to_search ordenados (nombre, desempate por id) y
+		 * paginados en memoria. La pagina siguiente la resuelve setCurrentPage, que ya re-corta
+		 * resultados_sin_conexion_completos sin ir a la API.
+		 *
+		 * No recibe parametros ni devuelve nada; no muta models_to_search.
+		 */
+		ver_todas() {
+			// Invalida busquedas y autoselecciones en vuelo (mismo criterio que onLimpiarDesdeBuscadorGeneral).
+			this.generacion_busqueda++
+			this.loading = false
+			this.searching = false
+			this.viendo_todas = true
+			this.busqueda_realizada = false
+			this.ya_se_busco = false
+			this.seleccion_manual = false
+			this.total_es_minimo = false
+			this.duracion_busqueda_ms = null
+			// Lista completa ya ordenada y sin repetidos.
+			let lista_completa = lista_para_ver_todas(
+				this.models_to_search,
+				(this.prop_to_filter && this.prop_to_filter.key) || 'name'
+			)
+			this.resultados_sin_conexion_completos = lista_completa
+			this.total_results = lista_completa.length
+			this.total_pages = total_de_paginas(lista_completa.length, this.per_page)
+			this.current_page = 1
+			this.results = pagina_de_resultados(lista_completa, 1, this.per_page)
+			this.setFirstSelectedRow()
 			this.foco_en_input()
 		},
 		getModelSearchProperties() {
@@ -1355,6 +1430,8 @@ export default {
 			}
 		},
 		search(from_pagination = false) {
+			// Una busqueda por nombre sale de «Ver todas» y sigue el flujo de siempre.
+			this.viendo_todas = false
 			console.log('BUSCANDO, str_limint: '+this.str_limint)
 			this.results = []
 
@@ -2300,6 +2377,19 @@ export default {
 			color: var(--color-text-secondary)
 			opacity: 0.85
 			white-space: nowrap
+
+	// Boton de texto discreto «Ver todas». Colores por token (sirve en modo claro y oscuro); no es un
+	// control de formulario, asi que no lleva altura ni radio de input.
+	.search-modal-ver-todas
+		flex: 0 0 auto
+		padding: 0
+		border: 0
+		background: transparent
+		font-size: 0.85rem
+		color: var(--color-primary)
+		cursor: pointer
+		&:hover, &:focus
+			text-decoration: underline
 
 	// Estado vacio del modal (antes de buscar, o busqueda sin resultados). No usa la clase
 	// global .text-with-icon a proposito: esa clase pone el icono en 4em y la usan ~30

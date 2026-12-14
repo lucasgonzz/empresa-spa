@@ -75,7 +75,7 @@ export default {
 		/**
 		 * Con la prueba gratuita vigente, Agentes abre en Soporte: ahí están la bienvenida, los videos y
 		 * quien lo acompaña en la prueba (misión prueba-e2e-campana-imperio, 11/11/2026). Vencida la
-		 * prueba, o contratado el sistema, vuelve a abrir en el Asistente personal como cualquier cliente.
+		 * prueba, o contratado el sistema, vuelve a abrir en el Agente personal como cualquier cliente.
 		 *
 		 * @returns {Boolean}
 		 */

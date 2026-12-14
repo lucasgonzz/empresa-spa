@@ -59,7 +59,14 @@ export default {
 				}
 			}
 		},
-		redirect() {
+		/**
+		 * Manda al usuario a la primera pantalla del menú que puede ver (la de inicio).
+		 *
+		 * @param {Boolean} [reemplazar] Con true no deja la ruta actual en el historial (para rutas a
+		 * las que no se debe poder volver con «Atrás»). Sólo cuenta el booleano true.
+		 * @returns {void}
+		 */
+		redirect(reemplazar) {
 			// console.log('entro a redirect')
 			let route 
 			let route_to_redirect = null
@@ -98,10 +105,14 @@ export default {
 				} 
 			}
 			if (route_to_redirect) {
+				let destino = {name: this.getRouteName(route_to_redirect)}
 				if (route_to_redirect.params) {
-					this.$router.push({name: this.getRouteName(route_to_redirect), params: route_to_redirect.params})
+					destino.params = route_to_redirect.params
+				}
+				if (reemplazar === true) {
+					this.$router.replace(destino)
 				} else {
-					this.$router.push({name: this.getRouteName(route_to_redirect)})
+					this.$router.push(destino)
 				}
 			} else {
 				// console.log('NO TIENE PERMISO PARA NINGUNA RUTA')

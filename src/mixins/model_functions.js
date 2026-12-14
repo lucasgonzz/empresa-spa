@@ -1334,7 +1334,7 @@ export default {
             return !!model && typeof model[prop.key] != 'undefined'
         },
         /**
-         * `v_if_function` de la casilla «Recibir por WhatsApp el aviso de pedido nuevo de tu asistente personal»
+         * `v_if_function` de la casilla «Recibir por WhatsApp el aviso de pedido nuevo de tu agente personal»
          * (src/models/online_configuration.js, misión whatsapp-aviso-pedido, 25/11/2026). Se ve sólo con la
          * extensión Agentes de IA y si la API ya devuelve el campo (una API anterior no lo guarda: evita ofrecer
          * una casilla sin efecto).

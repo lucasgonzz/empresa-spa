@@ -245,7 +245,7 @@ test('en la guía: texto propio, sin teléfono y sin cargar la bandeja personal'
 
 test('un cliente sigue viendo su texto y su teléfono', () => {
 	const vm = lateral()
-	assert.equal(vm.texto_canal, 'Esta conversación es privada entre vos y tu asistente personal.')
+	assert.equal(vm.texto_canal, 'Esta conversación es privada entre vos y tu agente personal.')
 	assert.equal(vm.telefono, '5493411234567')
 })
 

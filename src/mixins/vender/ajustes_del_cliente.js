@@ -55,6 +55,14 @@ function recargo_usable(percentage) {
 	return percentage > 0
 }
 
+/* Las opciones se heredan por tipo de ajuste y se pueden cambiar en la venta. */
+const opciones_comerciales = [
+	{ cliente: 'discounts_in_services', venta: 'discounts_in_services', mutation: 'setDiscountsInServices', relacion: 'discounts' },
+	{ cliente: 'surchages_in_services', venta: 'surchages_in_services', mutation: 'setSurchagesInServices', relacion: 'surchages' },
+	{ cliente: 'discounts_in_article_prices', venta: 'aplicar_descuentos_directo_a_items', mutation: 'set_aplicar_descuentos_directo_a_items', relacion: 'discounts' },
+	{ cliente: 'surchages_in_article_prices', venta: 'aplicar_recargos_directo_a_items', mutation: 'set_aplicar_recargos_directo_a_items', relacion: 'surchages' },
+]
+
 export default {
 	mixins: [vender_set_total, diseno_de_vender],
 	watch: {
@@ -88,13 +96,14 @@ export default {
 				return
 			}
 
+			const cliente_habilitado = this.hasExtencion('descuentos_recargos_por_cliente') ? client : null
 			let vender = this.$store.state.vender
 			let auto = vender.ajustes_auto_del_cliente || { discounts_id: [], surchages_id: [] }
 
 			let resultado_descuentos = this.recalcular_ajustes_del_cliente(
 				vender.discounts_id,
 				auto.discounts_id,
-				client ? client.discounts : null,
+				cliente_habilitado ? cliente_habilitado.discounts : null,
 				this.$store.state.discount.models,
 				descuento_usable
 			)
@@ -102,15 +111,15 @@ export default {
 			let resultado_recargos = this.recalcular_ajustes_del_cliente(
 				vender.surchages_id,
 				auto.surchages_id,
-				client ? client.surchages : null,
+				cliente_habilitado ? cliente_habilitado.surchages : null,
 				this.$store.state.surchage.models,
 				recargo_usable
 			)
 
-			this.guardar_ajustes_del_cliente(resultado_descuentos, resultado_recargos)
+			this.guardar_ajustes_del_cliente(resultado_descuentos, resultado_recargos, cliente_habilitado, true)
 
 			/* Los pendientes del cliente anterior se descartan siempre: el cliente cambió. */
-			this.$store.commit('vender/set_ajustes_pendientes_del_cliente', this.pendientes_de(client, resultado_descuentos, resultado_recargos))
+			this.$store.commit('vender/set_ajustes_pendientes_del_cliente', this.pendientes_de(cliente_habilitado, resultado_descuentos, resultado_recargos))
 
 			this.avisar_ajustes_del_cliente(client, resultado_descuentos, resultado_recargos)
 		},
@@ -134,6 +143,7 @@ export default {
 			*/
 			if (
 				this.editando_con_ajustes_guardados()
+				|| !this.hasExtencion('descuentos_recargos_por_cliente')
 				|| vender.descuentos_en_precios_sin_registro
 				|| !vender.client
 				|| vender.client.id != pendientes.client_id
@@ -164,7 +174,7 @@ export default {
 				return
 			}
 
-			this.guardar_ajustes_del_cliente(resultado_descuentos, resultado_recargos)
+			this.guardar_ajustes_del_cliente(resultado_descuentos, resultado_recargos, vender.client)
 
 			this.$store.commit('vender/set_ajustes_pendientes_del_cliente', this.pendientes_de(vender.client, resultado_descuentos, resultado_recargos))
 
@@ -177,10 +187,17 @@ export default {
 		 *
 		 * @param {Object} resultado_descuentos
 		 * @param {Object} resultado_recargos
+		 * @param {Object|null} cliente Cliente habilitado que aporta las preferencias.
+		 * @param {boolean} reemplazar_opciones Si es una nueva selección, restablece las anteriores.
 		 */
-		guardar_ajustes_del_cliente(resultado_descuentos, resultado_recargos) {
+		guardar_ajustes_del_cliente(resultado_descuentos, resultado_recargos, cliente, reemplazar_opciones = false) {
 
 			let vender = this.$store.state.vender
+
+			const preferencias = this.heredar_opciones_del_cliente(cliente, {
+				discounts: resultado_descuentos,
+				surchages: resultado_recargos,
+			}, reemplazar_opciones)
 
 			if (resultado_descuentos.cambio) {
 				this.$store.commit('vender/setDiscountsId', resultado_descuentos.ids)
@@ -212,11 +229,54 @@ export default {
 			this.$store.commit('vender/set_ajustes_auto_del_cliente', {
 				discounts_id: resultado_descuentos.auto,
 				surchages_id: resultado_recargos.auto,
+				opciones: preferencias.opciones,
 			})
 
-			if (resultado_descuentos.cambio || resultado_recargos.cambio) {
+			if (resultado_descuentos.cambio || resultado_recargos.cambio || preferencias.cambio) {
 				this.setTotal()
 			}
+		},
+
+		/**
+		 * Aplica cada preferencia sobre los ajustes vinculados activos. Si cambia el cliente,
+		 * restaura el valor anterior cuando el vendedor no modificó esa opción.
+		 *
+		 * @param {Object|null} cliente Cliente con las preferencias de la ficha.
+		 * @param {Object} resultados Selección resultante y ajustes pendientes por relación.
+		 * @param {boolean} reemplazar Al resolver pendientes sólo actualiza el tipo que llegó.
+		 * @returns {{opciones: Object, cambio: boolean}}
+		 */
+		heredar_opciones_del_cliente(cliente, resultados, reemplazar) {
+			const vender = this.$store.state.vender
+			const anteriores = (vender.ajustes_auto_del_cliente || {}).opciones || {}
+			const opciones = reemplazar ? {} : { ...anteriores }
+			let cambio = false
+
+			opciones_comerciales.forEach(opcion => {
+				const anterior = anteriores[opcion.venta]
+				const actual = Number(vender[opcion.venta]) || 0
+				const resultado = resultados[opcion.relacion]
+				const vinculados = (cliente && cliente[opcion.relacion]) || []
+				const tiene_vinculado = vinculados.some(ajuste => resultado.ids.some(id => id == ajuste.id))
+				let valor = actual
+
+				if (reemplazar && anterior && actual === anterior.aplicado) {
+					valor = anterior.previo
+				}
+
+				if ((reemplazar || resultado.resolvio) && tiene_vinculado && cliente[opcion.cliente] != null) {
+					const aplicado = Number(cliente[opcion.cliente]) === 1 ? 1 : 0
+					opciones[opcion.venta] = { previo: valor, aplicado }
+					valor = aplicado
+				}
+
+				if (valor !== actual) {
+					this.$store.commit('vender/' + opcion.mutation, valor)
+					cambio = true
+				}
+			})
+
+			return { opciones, cambio }
 		},
 
 		/**
@@ -457,9 +517,19 @@ export default {
 			let lineas = []
 
 			if (client && (descuentos.sumados.length || recargos.sumados.length)) {
+				const cantidades = []
+				if (descuentos.sumados.length) {
+					cantidades.push(descuentos.sumados.length + (descuentos.sumados.length === 1 ? ' descuento' : ' descuentos'))
+				}
+				if (recargos.sumados.length) {
+					cantidades.push(recargos.sumados.length + (recargos.sumados.length === 1 ? ' recargo' : ' recargos'))
+				}
 				let activados = describir(descuentos.sumados, recargos.sumados)
 				lineas.push(
-					'Se activaron automáticamente ' + activados.que + ' del cliente ' + client.name + ': ' + activados.detalle + '.'
+					(cantidades.length === 1 && descuentos.sumados.length + recargos.sumados.length === 1
+						? 'Se activó automáticamente '
+						: 'Se activaron automáticamente ')
+					+ cantidades.join(' y ') + ' del cliente ' + client.name + ': ' + activados.detalle + '.'
 					+ this.texto_de_donde_desactivar_ajustes(descuentos.sumados.length > 0, recargos.sumados.length > 0)
 				)
 			}

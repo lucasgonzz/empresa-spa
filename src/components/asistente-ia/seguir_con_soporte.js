@@ -1,5 +1,5 @@
 /**
- * «Seguir con Soporte» desde el asistente personal (misión prueba-ayuda-unificada-en-soporte, S2,
+ * «Seguir con Soporte» desde el agente personal (misión prueba-ayuda-unificada-en-soporte, S2,
  * 10/11/2026).
  *
  * En la prueba gratuita, ante una duda de uso, el asistente deja en su respuesta un adjunto
