@@ -128,7 +128,8 @@ export default {
 			this.abandonado = false
 			if (video) {
 				this.etapa = video.etapa || ''
-				this.guion = typeof video.guion === 'string' ? video.guion : ''
+				// El guion de la fila puede ser un objeto asociado ({ titulo, texto }): se toma su texto.
+				this.guion = typeof video.guion === 'string' ? video.guion : (video.guion && video.guion.texto) || ''
 			}
 		},
 	},

@@ -88,6 +88,7 @@ export default {
 					self.cargando = false
 					self.error = ''
 					self.videos = self.normalizar_lista(res.data)
+					self.completar_avance_de_subidas()
 					self.programar_refresco()
 				})
 				.catch(error => {
@@ -113,6 +114,26 @@ export default {
 			if (datos && Array.isArray(datos.videos)) return datos.videos
 			if (datos && Array.isArray(datos.data)) return datos.data
 			return []
+		},
+		/**
+		 * La lista no trae las partes que ya recibió el servidor: para los videos que siguen `subiendo` se pide el
+		 * detalle (GET api/meta-videos/{uuid}) y se completa la fila, así la barra muestra el avance real.
+		 *
+		 * @returns {void}
+		 */
+		completar_avance_de_subidas() {
+			let self = this
+			this.videos.forEach((video, posicion) => {
+				if (video.estado !== 'subiendo') return
+				this.$axios.get('/api/meta-videos/' + video.uuid, { skip_global_error_event: true, skip_navigation_cancel: true })
+					.then(res => {
+						const detalle = res.data || {}
+						const fila_actual = self.videos[posicion]
+						if (!fila_actual || fila_actual.uuid !== video.uuid || !Array.isArray(detalle.partes_recibidas)) return
+						self.$set(self.videos, posicion, Object.assign({}, fila_actual, { partes_recibidas: detalle.partes_recibidas, partes_totales: detalle.partes_totales || fila_actual.partes_totales }))
+					})
+					.catch(() => {})
+			})
 		},
 		/**
 		 * Vuelve a pedir la lista en 30 segundos si algún video sigue en el circuito de edición.

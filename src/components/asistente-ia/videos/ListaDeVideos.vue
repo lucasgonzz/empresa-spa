@@ -26,7 +26,7 @@
 						<template v-if="video.etapa && video.bytes"> · </template>
 						<template v-if="video.bytes">{{ megas(video.bytes) }} MB</template>
 					</small>
-					<p v-if="video.guion" class="lista-de-videos__guion">{{ video.guion }}</p>
+					<p v-if="texto_del_guion(video)" class="lista-de-videos__guion">{{ texto_del_guion(video) }}</p>
 					<p v-if="video.estado === 'rechazado' && video.nota" class="lista-de-videos__nota">Motivo: {{ video.nota }}</p>
 
 					<!-- Barra de progreso de lo que ya llegó al servidor, mientras el video está en la subida. -->
@@ -104,6 +104,19 @@ export default {
 		 */
 		etiqueta_de(estado) {
 			return ETIQUETAS[estado] || estado
+		},
+		/**
+		 * El guion de la fila: empresa-api lo manda como objeto `{ id, titulo, texto, etapa }` (o null si no hay uno
+		 * asociado); también se acepta un texto suelto.
+		 *
+		 * @param {Object} video Fila de la lista.
+		 * @returns {String} Título del guion y su texto, o '' si no tiene.
+		 */
+		texto_del_guion(video) {
+			const guion = video.guion
+			if (!guion) return ''
+			if (typeof guion === 'string') return guion
+			return [guion.titulo, guion.texto].filter(parte => !!parte).join('\n')
 		},
 		/**
 		 * Tamaño en MB con un decimal.
