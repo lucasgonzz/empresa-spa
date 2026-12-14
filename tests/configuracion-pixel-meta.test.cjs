@@ -51,7 +51,12 @@ test('el grupo «Píxel de Meta» tiene los cuatro campos, en orden y con su tip
 	assert.deepEqual(propias.map(prop => prop.key), CLAVES_DEL_GRUPO)
 	assert.equal(campo(configuracion, 'meta_pixel_id').type, 'text')
 	assert.equal(campo(configuracion, 'meta_eventos_activos').type, 'checkbox')
-	assert.equal(campo(configuracion, 'meta_capi_test_event_code').type, 'text')
+	// Enmienda 17: el código de prueba también es de sólo escritura (vive en la tabla de credenciales): mismo patrón que el token,
+	// y ModelForm.passwordPlaceholder avisa «ya hay uno» con `has_meta_capi_test_event_code`.
+	const codigo = campo(configuracion, 'meta_capi_test_event_code')
+	assert.equal(codigo.type, 'password')
+	assert.ok(!codigo.value, 'el código de prueba no se precarga')
+	assert.match(codigo.description, /no se muestra/i)
 })
 
 test('el token es un campo de contraseña, sin valor precargado y sin condiciones que lo escondan', () => {
