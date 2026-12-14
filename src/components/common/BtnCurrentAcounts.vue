@@ -37,6 +37,8 @@
 	</div>
 </template>
 <script>
+// Regla de qué cuenta corriente se muestra según «Vendo en dólares».
+import { mostrar_cuenta_en_moneda } from '@/utils/vende_en_dolares'
 export default {
 	props: {
 		model_name: String,
@@ -91,9 +93,9 @@ export default {
 			return null
 		},
 		show(credit_account) {
-			// Un botón por moneda para todo negocio (misión prueba-listas-siempre, 3/11/2026: las
-			// cuentas en dólares dejaron de depender de la extensión `ventas_en_dolares`).
-			return true
+			// Misión venta-en-dolares: pesos siempre; la cuenta en dólares sólo si el negocio vende en
+			// dólares o si ya tiene saldo (apagar la configuración nunca esconde plata).
+			return mostrar_cuenta_en_moneda(credit_account, this.hasExtencion('ventas_en_dolares'))
 		},
 		showCurrentAcounts(credit_account) {
 			this.$store.commit('current_acount/setFromModelName', this.model_name)

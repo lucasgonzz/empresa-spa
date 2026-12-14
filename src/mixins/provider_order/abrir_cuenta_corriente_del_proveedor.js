@@ -1,3 +1,6 @@
+// Regla de qué cuenta corriente se muestra según «Vendo en dólares».
+import { mostrar_cuenta_en_moneda } from '@/utils/vende_en_dolares'
+
 /**
  * Abre la cuenta corriente de un proveedor desde Compras (mision
  * cuenta-corriente-proveedor-en-compras, 30/9/2026).
@@ -78,9 +81,13 @@ export default {
 		 * @returns {Object|null}
 		 */
 		cuenta_corriente_a_abrir(provider, moneda_id) {
-			// Las dos cuentas (pesos y dólares) para todo negocio, como las ofrece BtnCurrentAcounts
-			// desde la misión prueba-listas-siempre (3/11/2026).
+			// Misión venta-en-dolares: las mismas cuentas que ofrece BtnCurrentAcounts (pesos siempre;
+			// dólares con la configuración o con saldo).
+			let vende = this.hasExtencion('ventas_en_dolares')
 			let cuentas = provider && Array.isArray(provider.credit_accounts) ? provider.credit_accounts : []
+			cuentas = cuentas.filter(function (cuenta) {
+				return mostrar_cuenta_en_moneda(cuenta, vende)
+			})
 			if (!cuentas.length) {
 				return null
 			}
