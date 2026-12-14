@@ -24,12 +24,13 @@
 		:fields="fields"
 		:items="summary.rows"
 		:tbody-tr-class="row_class">
-			<!-- Artículo con su variante (si la tiene), para distinguir dos variantes del mismo artículo. -->
+			<!--
+				Artículo con su variante (si la tiene), para distinguir dos variantes del mismo artículo.
+				Usa getItemDisplayName (mixin global generals): suma variant_description sólo si el nombre
+				no la trae ya (los renglones de variante que arma el back vienen como "<artículo> <variante>").
+			-->
 			<template #cell(name)="data">
-				{{ data.item.name }}
-				<span v-if="data.item.variant_description">
-					{{ data.item.variant_description }}
-				</span>
+				{{ getItemDisplayName(data.item) }}
 			</template>
 			<template #cell(precio_antes)="data">
 				{{ price(data.item.precio_antes) }}
