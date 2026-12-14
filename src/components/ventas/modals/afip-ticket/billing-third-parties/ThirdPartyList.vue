@@ -4,7 +4,13 @@
 	<p
 	v-if="!cargando && !terceros.length"
 	class="third-party-list__vacio">
-		Este cliente todavía no tiene terceros cargados.
+		Este cliente todavía no tiene terceros cargados. Buscá un cliente arriba o cargá los datos a mano.
+	</p>
+
+	<p
+	v-if="terceros.length"
+	class="third-party-list__titulo">
+		Terceros de este cliente
 	</p>
 
 	<!-- Un clic en la fila elige al tercero; el lápiz edita y el tacho borra. -->
@@ -44,7 +50,7 @@
 	class="third-party-list__nuevo"
 	data-testid="tercero-nuevo"
 	@click="$emit('nuevo')">
-		Cargar otro tercero
+		{{ terceros.length ? 'Cargar otro tercero' : 'Cargar los datos a mano' }}
 	</b-button>
 
 </div>
@@ -87,6 +93,13 @@ export default {
 .third-party-list
 	&__vacio
 		font-size: 0.9rem
+		color: var(--color-text-secondary)
+
+	// Subtítulo que separa el buscador de la lista de terceros.
+	&__titulo
+		margin: 0 0 6px
+		font-size: 0.8rem
+		font-weight: 600
 		color: var(--color-text-secondary)
 
 	&__fila
