@@ -21,7 +21,7 @@
 		data-testid="tercero-doc-type"></b-form-select>
 	</b-form-group>
 
-	<!-- El número de documento y, sólo con CUIT, la búsqueda en ARCA (debajo del número en teléfono). -->
+	<!-- El número de documento y, a su lado en la misma fila, la búsqueda en ARCA (CUIT, CUIL o DNI). Enter también busca. -->
 	<b-form-group
 	label="Número de documento"
 	:state="estado('doc_number')"
@@ -32,14 +32,15 @@
 			inputmode="numeric"
 			placeholder="Sin guiones"
 			:state="estado('doc_number')"
-			data-testid="tercero-doc-number"></b-form-input>
+			data-testid="tercero-doc-number"
+			@keydown.enter.prevent="buscar_en_arca"></b-form-input>
 			<b-button
-			v-if="es_cuit"
 			variant="outline-primary"
-			class="third-party-form__buscar"
+			class="btn-modulo third-party-form__buscar"
 			:disabled="buscando"
 			data-testid="tercero-buscar-arca"
 			@click="buscar_en_arca">
+				<i class="bi bi-search"></i>
 				Buscar en ARCA
 			</b-button>
 		</div>
@@ -88,7 +89,7 @@
 		v-if="puede_volver"
 		variant="outline-secondary"
 		@click="$emit('volver')">
-			Volver a la lista
+			Volver
 		</b-button>
 		<btn-loader
 		class="third-party-form__guardar"
@@ -102,7 +103,13 @@
 </template>
 <script>
 import BtnLoader from '@/common-vue/components/BtnLoader'
-import { TIPOS_DE_DOCUMENTO, validar_tercero, tercero_desde_arca } from '@/utils/billing_third_party'
+import {
+	TIPOS_DE_DOCUMENTO,
+	validar_tercero,
+	tipo_de_documento_por_digitos,
+	aplicar_arca_al_formulario,
+	cuerpo_para_guardar_tercero,
+} from '@/utils/billing_third_party'
 
 export default {
 	components: {
@@ -121,10 +128,16 @@ export default {
 			type: Object,
 			default: null,
 		},
-		// true si hay una lista a la que volver (con la lista vacía el formulario es lo único).
+		// true si hay una pantalla a la que volver (la lista con el buscador de clientes).
 		puede_volver: {
 			type: Boolean,
 			default: false,
+		},
+		// Datos iniciales de un ALTA que vienen del buscador de clientes o de ARCA
+		// ({doc_type, doc_number, name, iva_condition_id, address, email}); null = alta vacía.
+		precarga: {
+			type: Object,
+			default: null,
 		},
 	},
 	data() {
@@ -152,18 +165,11 @@ export default {
 		tipos_de_documento() {
 			return [{ value: null, text: 'Seleccione tipo de documento' }].concat(TIPOS_DE_DOCUMENTO)
 		},
-		/**
-		 * La búsqueda en ARCA sólo existe para CUIT.
-		 *
-		 * @returns {Boolean}
-		 */
-		es_cuit() {
-			return Number(this.datos.doc_type) == 80
-		},
 	},
 	methods: {
 		/**
-		 * Campos iniciales: los del tercero que se edita o vacíos para un alta.
+		 * Campos iniciales: los del tercero que se edita, los de la precarga de un alta (cliente del
+		 * sistema o ARCA) o vacíos para un alta a mano.
 		 *
 		 * @returns {Object}
 		 */
@@ -178,7 +184,11 @@ export default {
 					email: this.tercero.email || '',
 				}
 			}
-			return { doc_type: 80, doc_number: '', name: '', iva_condition_id: 0, address: '', email: '' }
+			let vacios = { doc_type: 80, doc_number: '', name: '', iva_condition_id: 0, address: '', email: '' }
+			if (this.precarga) {
+				return Object.assign(vacios, this.precarga)
+			}
+			return vacios
 		},
 		/**
 		 * Estado de validación de un campo para Bootstrap: false con error (sólo tras intentar
@@ -194,15 +204,25 @@ export default {
 			return null
 		},
 		/**
-		 * Consulta el padrón de ARCA por CUIT (la misma consulta que usa el alta de clientes) y
-		 * precarga razón social, condición IVA y domicilio.
+		 * Consulta el padrón de ARCA con el número escrito, sea CUIT, CUIL (11 números) o DNI (7 u 8), y
+		 * precarga el documento, la razón social, la condición IVA y el domicilio. Se dispara con el botón
+		 * y con Enter en el número. Si ya hay una búsqueda en curso no hace nada (Enter repetido).
+		 *
+		 * @returns {Promise|undefined} La consulta, para poder esperarla en los tests.
 		 */
 		buscar_en_arca() {
 			let self = this
+
+			// Un Enter repetido no dispara una segunda consulta mientras corre la primera.
+			if (this.buscando) {
+				return
+			}
+
+			// Sólo los dígitos: el usuario puede escribir el CUIT con guiones.
 			let digitos = String(this.datos.doc_number || '').replace(/\D/g, '')
 
-			if (digitos.length != 11) {
-				this.$toast.error('Escribí el CUIT completo (11 números) para buscarlo en ARCA')
+			if (!tipo_de_documento_por_digitos(digitos)) {
+				this.$toast.error('Escribí un CUIT o CUIL (11 números) o un DNI (7 u 8 números) para buscarlo en ARCA')
 				return
 			}
 
@@ -210,7 +230,7 @@ export default {
 			this.$store.commit('auth/setMessage', 'Consultando a ARCA')
 			this.$store.commit('auth/setLoading', true)
 
-			this.$api.get('client/get-afip-information-by-cuit/' + encodeURIComponent(digitos))
+			return this.$api.get('client/get-afip-information-by-cuit/' + encodeURIComponent(digitos))
 			.then(res => {
 				self.$store.commit('auth/setLoading', false)
 				self.$store.commit('auth/setMessage', '')
@@ -221,10 +241,8 @@ export default {
 					return
 				}
 
-				let desde_arca = tercero_desde_arca(res.data.afip_data)
-				self.datos.name = desde_arca.name
-				self.datos.iva_condition_id = desde_arca.iva_condition_id
-				self.datos.address = desde_arca.address || ''
+				// Con un DNI, ARCA devuelve el CUIT real: el tercero pasa a CUIT.
+				self.datos = aplicar_arca_al_formulario(self.datos, res.data.afip_data, digitos)
 			})
 			.catch(() => {
 				self.$store.commit('auth/setLoading', false)
@@ -250,14 +268,7 @@ export default {
 			}
 
 			// El documento va sin guiones ni espacios; los opcionales vacíos van como null.
-			let cuerpo = {
-				doc_type: Number(this.datos.doc_type),
-				doc_number: String(this.datos.doc_number).replace(/\D/g, ''),
-				name: String(this.datos.name).trim(),
-				iva_condition_id: Number(this.datos.iva_condition_id),
-				address: this.datos.address ? String(this.datos.address).trim() : null,
-				email: this.datos.email ? String(this.datos.email).trim() : null,
-			}
+			let cuerpo = cuerpo_para_guardar_tercero(this.datos)
 
 			// Guarda temprana: un alta sin cliente no hace el pedido ni prende el indicador global.
 			if (!this.tercero && (!this.sale_client || !this.sale_client.id)) {
@@ -304,9 +315,16 @@ export default {
 	&__aviso
 		font-size: 0.85rem
 
+	// Número y botón siempre en la misma fila (también en teléfono). La forma del botón la da
+	// btn-modulo y la del input src/sass/_inputs.sass: acá sólo se reparte el ancho.
 	&__documento
 		display: flex
+		align-items: center
 		gap: 8px
+
+		.form-control
+			flex: 1 1 auto
+			min-width: 0
 
 	&__buscar
 		flex-shrink: 0
@@ -332,11 +350,4 @@ export default {
 		font-weight: 600
 		color: var(--color-text-secondary)
 		margin-bottom: 4px
-
-// En teléfono «Buscar en ARCA» baja debajo del número y el formulario queda en una columna.
-@media (max-width: 576px)
-	.third-party-form__documento
-		flex-direction: column
-
-	.third-party-form__buscar
-		width: 100%
+</style>
