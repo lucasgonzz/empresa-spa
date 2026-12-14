@@ -101,6 +101,10 @@ export default {
 
 			this.$store.commit('vender/set_modal_payment_methods', [])
 
+			// La nueva venta empieza sin medio ni reparto confirmados por el cajero.
+			this.$store.commit('vender/set_medio_de_pago_expreso_id', 0)
+			this.$store.commit('vender/set_reparto_confirmado_firma', '')
+
 			/*
 				🔴 El cobro de un presupuesto (mision presupuesto-contado-o-cuenta-corriente,
 				1/10/2026) tambien se limpia ACA, no solo cuando el guardado sale bien.

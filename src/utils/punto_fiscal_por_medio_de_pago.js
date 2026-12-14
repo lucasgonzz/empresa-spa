@@ -7,6 +7,8 @@
  * resuelven al mismo punto; ante puntos distintos o un medio sin punto no se elige nada.
  */
 
+import { resolver_punto_por_sucursal } from '@/utils/punto_fiscal_por_sucursal'
+
 /**
  * Textos del aviso que se muestra debajo del select «Factura» de Vender, por estado de la resolución.
  * El estado precios_en_blanco_con_reparto lo decide el mixin (no esta utilidad).
@@ -15,6 +17,7 @@ export const MENSAJES_PUNTO_FISCAL = {
 	distintos: 'Los medios de pago de esta venta tienen puntos de venta distintos: elegí el punto de venta a mano.',
 	incompleto: 'Algún medio de pago de esta venta no tiene punto de venta asignado: elegí el punto de venta a mano.',
 	fuera_de_la_sucursal: 'El punto de venta del medio de pago no está disponible en esta sucursal: elegí el punto de venta a mano.',
+	sin_confirmar: 'Elegí el medio de pago (o confirmalo) para que el punto de venta de la sucursal se seleccione solo.',
 	precios_en_blanco_con_reparto: 'Con precios en blanco, elegí el punto de venta antes de repartir el pago.',
 }
 
@@ -93,9 +96,19 @@ export function filas_de_pago_de_la_venta(sale) {
  * @param {Array} payment_methods Catálogo de medios [{id, name, afip_information_id}].
  * @param {Array} afip_informations_del_negocio Puntos de venta del negocio [{id, ...}].
  * @param {Array|null} ids_permitidos Ids que ofrece el select (sucursal/unidad); null = todos.
+ * @param {object} [contexto] {address_id, medio_expreso_id, reparto_confirmado}: activa la modalidad por sucursal
+ *   (branch_afip_information_ids de los medios) cuando está configurada para esa sucursal; sin contexto o sin
+ *   mapa rige el punto global de cada medio, como siempre.
  * @returns {object} {estado, afip_information_id}; el id sólo viene con estado 'unico'.
  */
-export function resolver_punto_fiscal(filas, payment_methods, afip_informations_del_negocio, ids_permitidos) {
+export function resolver_punto_fiscal(filas, payment_methods, afip_informations_del_negocio, ids_permitidos, contexto) {
+	// Modalidad por sucursal: si aplica decide ella; si no (null) sigue el comportamiento legado.
+	if (contexto) {
+		let por_sucursal = resolver_punto_por_sucursal(filas, payment_methods, afip_informations_del_negocio, ids_permitidos, contexto)
+		if (por_sucursal) {
+			return por_sucursal
+		}
+	}
 	// Sólo cuentan las filas que llevan plata.
 	let filas_con_plata = (filas || []).filter(fila_lleva_plata)
 	if (!filas_con_plata.length) {

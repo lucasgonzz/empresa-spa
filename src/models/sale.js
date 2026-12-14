@@ -43,6 +43,8 @@ export default {
 			text: 'Moneda',
 			type: 'select',
 			key: 'moneda_id',
+			// Misión venta-en-dolares: moneda y cotización sólo si el negocio vende en dólares.
+			if_has_extencion: 'ventas_en_dolares',
 			only_show: true,
 			use_store_models: true,
 		},
@@ -50,6 +52,7 @@ export default {
 			text: 'Cotizacion USD',
 			type: 'number',
 			key: 'valor_dolar',
+			if_has_extencion: 'ventas_en_dolares',
 			only_show: true,
 			is_price: true,
 		},
@@ -165,6 +168,22 @@ export default {
 			key: 'met_pago',
 			function: 'get_sale_payment_methods',
 			no_usar_en_filtros: true,
+		},
+		/*
+			Condición de venta (ticket #205): «Contado» o «Cuenta corriente», calculada con la regla de
+			utils/condicion_de_venta.js a partir de client_id, omitir_en_cuenta_corriente y save_current_acount.
+			No mira el débito ni su estado: describe cómo se hizo la venta aunque la deuda se pague después.
+			Arranca oculta, sólo en el listado, sin filtro ni búsqueda.
+		*/
+		{
+			text: 'Condición de venta',
+			key: 'condicion_de_venta',
+			function: 'get_sale_condicion_de_venta',
+			only_show: true,
+			not_show: true,
+			not_show_on_form: true,
+			no_usar_en_filtros: true,
+			not_use_in_global_search: true,
 		},
 		{
 			text: 'Cuotas',

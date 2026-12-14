@@ -427,6 +427,10 @@ export default {
 		afip_information_id: 0,
 		// Quién eligió el punto de venta: '' (nadie), 'auto' (medio de pago), 'qr' (el QR de Mercado Pago) o 'manual' (el cajero).
 		afip_information_origen: '',
+		// Medio de pago único que el cajero eligió o confirmó expresamente (0 = ninguno): la selección automática del punto por sucursal no toma como gesto un medio precargado.
+		medio_de_pago_expreso_id: 0,
+		// Firma (medios e importes) del reparto que el cajero confirmó con «Listo» en el modal de varios medios de pago ('' = ninguno).
+		reparto_confirmado_firma: '',
 		employee_id: 0,
 		address_id: 0,
 		sale_type_id: 0,
@@ -1093,6 +1097,14 @@ export default {
 		// Origen de la elección del punto de venta ('', 'auto' o 'manual').
 		set_afip_information_origen(state, value) {
 			state.afip_information_origen = value
+		},
+		// Medio de pago único elegido o confirmado por el cajero (0 lo borra).
+		set_medio_de_pago_expreso_id(state, value) {
+			state.medio_de_pago_expreso_id = Number(value) || 0
+		},
+		// Firma del reparto confirmado con «Listo» en el modal ('' lo borra).
+		set_reparto_confirmado_firma(state, value) {
+			state.reparto_confirmado_firma = value || ''
 		},
 		setEmployeeId(state, value) {
 			state.employee_id = value

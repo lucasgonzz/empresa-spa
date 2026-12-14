@@ -53,6 +53,8 @@ import metodos_de_pago_validacion from '@/mixins/metodos_de_pago_validacion'
 import { ajustes_del_cobro_de_filas } from '@/mixins/vender/previus_sale/index'
 /* Reglas puras del reparto: arma las opciones del segundo paso sin dejar pasar metodos inexistentes. */
 import { armar_opciones_del_segundo_paso } from '@/mixins/metodos_de_pago_reglas'
+/* Firma del reparto confirmado, para que Vender sepa que este reparto lo confirmó el cajero. */
+import { firma_del_reparto } from '@/utils/punto_fiscal_por_sucursal'
 export default {
 	mixins: [metodos_de_pago_validacion],
 	props: {
@@ -105,6 +107,9 @@ export default {
 			})
 
 			this.$store.commit('vender/setSelectedPaymentMethods', metodos)
+
+			// «Listo» es la confirmación del reparto: habilita la selección automática del punto por sucursal para ese reparto.
+			this.$store.commit('vender/set_reparto_confirmado_firma', firma_del_reparto(metodos))
 
 			this.$bvModal.hide('payment-method-modal')
 		},
