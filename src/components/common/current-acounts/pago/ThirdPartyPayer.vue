@@ -24,6 +24,7 @@
 			modales de pago montados.
 		-->
 		<search-component
+		:key="buscador_clave"
 		:id="buscador_id"
 		model_name="client"
 		:prop="{text: 'Cliente', key: 'client_id'}"
@@ -105,6 +106,8 @@ export default {
 			// Props de búsqueda que pisan las del buscador general embebido (nombre, CUIT, DNI...), para que
 			// un cliente ya cargado se encuentre sin importar la preferencia de búsqueda guardada del usuario.
 			props_de_busqueda: third_party_search_params(),
+			// Clave del search-component: al cambiar se vuelve a montar y se limpia su chip interno.
+			buscador_clave: 0,
 		}
 	},
 	computed: {
@@ -156,6 +159,8 @@ export default {
 			let motivo = third_party_error(true, cliente, this.account_client_id)
 			if (motivo) {
 				this.$toast.error(motivo)
+				// El search-component dejó su chip con el cliente rechazado: se lo vuelve a montar limpio.
+				this.buscador_clave++
 				return
 			}
 			this.propuesta_de_arca = null
