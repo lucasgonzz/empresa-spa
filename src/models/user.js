@@ -382,8 +382,8 @@ export default {
 			value: 0,
 			v_if_function: 'is_owner_v_if_function',
 			descriptions: [
-				'Vender elige solo el punto de venta de ARCA según el punto asignado a cada medio de pago (se asigna en Métodos de pago). Al elegir un medio con punto asignado, la venta se factura con ese punto.',
-				'Si el pago se reparte entre medios con puntos distintos o alguno no tiene punto, no se elige ninguno y se avisa: el punto de venta se elige a mano.',
+				'Configurá el punto de venta de ARCA de cada medio en Métodos de pago. Podés asignar un punto distinto para cada sucursal.',
+				'Vender completa el punto al elegir el medio o confirmar un reparto por el total. Si quedan varios puntos posibles, elegilo a mano.',
 			],
 		},
 		{
@@ -443,6 +443,24 @@ export default {
 			text: 'Mostrar el nombre del empleado que realizo la venta en los PDF de las ventas',
 			key: 'mostrar_vendedor_en_venta_pdf',
 			type: 'checkbox',
+		},
+		{
+			text: 'Incluir cliente y número de venta en el nombre del PDF de cuenta corriente',
+			key: 'current_acount_sale_pdf_name_with_client_and_num',
+			type: 'checkbox',
+			value: 0,
+			// Solo lo ve el dueño (ticket 205): es una preferencia del comercio y vive en la fila
+			// del dueño. El empleado tiene su propia columna, que nadie escribe, asi que el tilde
+			// le mostraria siempre 0. Ojo: esto es para que no vea un control que le miente, NO es
+			// la proteccion. ModelForm postea el modelo entero; quien impide que un empleado le
+			// pise la preferencia al dueño es el guard de UserController::update().
+			v_if_function: 'is_owner_v_if_function',
+			descriptions:
+			[
+				'Al abrir el PDF de una venta a cuenta corriente, el archivo se sugiere como «Nombre del cliente - Venta 223.pdf», listo para guardarlo o reenviarlo sin renombrarlo.',
+				'No cambia el contenido del PDF ni el nombre de las facturas, las ventas de contado, los presupuestos o los recibos.',
+				'Apagada, el PDF sale con el nombre de siempre.',
+			],
 		},
 		{
 			text: 'PDF a imprimir al presionar "Imprimir" en la factura ARCA de la venta',
