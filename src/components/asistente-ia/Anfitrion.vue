@@ -55,7 +55,8 @@ export default {
 		FichaArticuloPopover,
 		CuentaCorrienteDeMencion,
 		GuiaDeVenta,
-		ConfiguracionAgente: () => import('@/components/asistente-ia/ConfiguracionAgente'),
+		// El modal de configuración del asistente (carpeta config/): se registra con el nombre en kebab-case, que es el del tag.
+		'configuracion-agente': () => import('@/components/asistente-ia/config/Index'),
 	},
 	data() {
 		return {

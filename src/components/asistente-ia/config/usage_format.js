@@ -137,3 +137,78 @@ export function fecha_con_hora(valor) {
 	}
 	return coincidencia[3] + '/' + coincidencia[2] + '/' + coincidencia[1] + ' ' + coincidencia[4] + ':' + coincidencia[5]
 }
+
+/**
+ * Mixin común de las cinco secciones de uso del modal (Uso del plan, Tokens de agentes, Búsquedas,
+ * Imágenes generadas y Embeddings). Vive acá, junto al formateo, porque las secciones importan este
+ * archivo y así los tests pueden cargar una sección sin armar el resto del modal.
+ *
+ * Lee el detalle del consumo del store (`ai_chat.consumo_detalle`, lo que devuelve GET
+ * api/mi-consumo-ia/detalle), expone en qué estado está y lo pide al montarse la sección si todavía no
+ * está. Todas las secciones comparten el mismo detalle y el mismo período: se pide una sola vez por
+ * apertura del modal.
+ */
+export const usage_section_mixin = {
+	computed: {
+		/**
+		 * El detalle del consumo que hay en el store (o null si todavía no llegó).
+		 *
+		 * @returns {Object|null}
+		 */
+		detalle() {
+			return this.$store.state.ai_chat.consumo_detalle
+		},
+		/**
+		 * El estado de la sección, uno solo por vez: 'no_disponible' (API viejo sin la ruta), 'listo' (hay
+		 * detalle: se muestra aunque se esté refrescando por detrás), 'error' o 'cargando'.
+		 *
+		 * @returns {string}
+		 */
+		estado_detalle() {
+			const estado = this.$store.state.ai_chat
+			if (estado.consumo_detalle_no_disponible) {
+				return 'no_disponible'
+			}
+			if (estado.consumo_detalle) {
+				return 'listo'
+			}
+			if (estado.consumo_detalle_error && !estado.consumo_detalle_cargando) {
+				return 'error'
+			}
+			return 'cargando'
+		},
+		/**
+		 * El texto del último error del detalle (el mensaje del API si lo mandó) o null.
+		 *
+		 * @returns {string|null}
+		 */
+		error_detalle() {
+			return this.$store.state.ai_chat.consumo_detalle_error
+		},
+	},
+	/**
+	 * Al montarse la sección: si el detalle todavía no está y no se está pidiendo, lo pide.
+	 */
+	mounted() {
+		const estado = this.$store.state.ai_chat
+		if (!estado.consumo_detalle && !estado.consumo_detalle_cargando && !estado.consumo_detalle_no_disponible) {
+			this.cargar_detalle()
+		}
+	},
+	methods: {
+		/**
+		 * Pide el detalle del período elegido (el mes actual si no se eligió otro). El fallo ya queda
+		 * marcado en el store (`consumo_detalle_error`) y la sección lo muestra con «Reintentar».
+		 *
+		 * @param {number} [pagina] Página de la lista de búsquedas (sólo la usa la sección de Serper).
+		 * @returns {Promise}
+		 */
+		cargar_detalle(pagina) {
+			const datos = { periodo: this.$store.state.ai_chat.consumo_periodo }
+			if (pagina) {
+				datos.pagina = pagina
+			}
+			return this.$store.dispatch('ai_chat/fetchConsumoDetalle', datos).catch(function () {})
+		},
+	},
+}

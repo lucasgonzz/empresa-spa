@@ -644,7 +644,7 @@ export default {
 
 // 🔴 El cuadro de "¿Borrás esta conversación?" se abre desde ADENTRO del panel del chat, así que
 // tiene que ganarle al overlay (1055). Mismo escalón que el modal de cuenta corriente y la
-// configuración del agente (1066, ver CuentaCorrienteDeMencion.vue y ConfiguracionAgente.vue): los
+// configuración del asistente (1066, ver CuentaCorrienteDeMencion.vue y asistente-ia/config/Index.vue): los
 // tres no se abren a la vez, porque el telón de cualquiera tapa el botón que abriría otro, y los
 // toasts (1067) siguen arriba. El id lo arma BootstrapVue a partir del `id` del msgBoxConfirm.
 #asistente-ia-borrar-conversacion___BV_modal_outer_
