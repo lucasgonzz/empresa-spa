@@ -616,8 +616,10 @@ export default {
 		{
 			text: 'Código de eventos de prueba (opcional)',
 			key: 'meta_capi_test_event_code',
-			type: 'text',
-			description: 'Sólo para probar: con el código de prueba (por ejemplo TEST12345), Meta muestra los eventos en la pestaña Probar eventos y no los cuenta. Dejalo vacio en uso normal.',
+			// De sólo escritura como el token (vive en una tabla aparte): no se muestra y el formulario avisa «ya hay uno» con
+			// `has_meta_capi_test_event_code` (ModelForm.passwordPlaceholder).
+			type: 'password',
+			description: 'Por seguridad no se muestra el código guardado. Es el código de eventos de prueba (por ejemplo TEST12345): sólo para probar, Meta muestra los eventos en la pestaña Probar eventos y no los cuenta. Para borrarlo, guardá el campo vacio despues de tocarlo; dejalo como esta si no queres cambiarlo.',
 		},
 	],
 	singular_model_name_spanish: 'Configuracion Online',
