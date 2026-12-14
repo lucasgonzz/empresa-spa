@@ -147,8 +147,8 @@
 				mostrar. Por eso la extensión la reemplaza en vez de sumarse a ella: no había nada que
 				conservar.
 			-->
-			<!-- Para todo negocio desde la misión prueba-listas-siempre (3/11/2026): la extensión ya no los esconde. -->
-			<template>
+			<!-- Misión venta-en-dolares: los chips en dólares con la configuración prendida, o apagada pero con ventas en dólares (no se esconde plata). -->
+			<template v-if="mostrar_chips_dolares">
 				<explicacion-de-numero
 				class="totales-chip totales-chip--usd"
 				v-if="mostrar_total_ventas"
@@ -255,6 +255,21 @@
 	</div>
 </template>
 <script>
+/**
+ * Regla de los chips en dólares de Ventas (misión venta-en-dolares): con «Vendo en dólares» prendido, o
+ * apagado pero con algún total en dólares distinto de cero (ventas viejas en dólares: no se esconde plata).
+ * Función suelta (recibe el `this` del componente) para usarla igual en el computed y en `explicaciones`.
+ *
+ * @param {Object} contexto Instancia del componente (hasExtencion y los totales en dólares).
+ * @returns {boolean}
+ */
+function es_visible_en_dolares(contexto) {
+	if (contexto.hasExtencion('ventas_en_dolares')) {
+		return true
+	}
+	let totales = [contexto.total_usd, contexto.total_cost_usd, contexto.total_ganancia_usd, contexto.total_cuenta_corriente_dolar]
+	return totales.filter(total => Number(total) != 0 && !isNaN(Number(total))).length > 0
+}
 import sale from '@/mixins/sale'
 import explicacion_de_tarjeta from '@/components/ventas/components/explicaciones_totales'
 // Import ESTATICO a proposito: este componente es la RAIZ de cada tarjeta de totales. Si fuera un
@@ -267,6 +282,15 @@ export default {
 		ExplicacionDeNumero,
 	},
 	computed: {
+		/**
+		 * ¿Se dibujan los chips y las explicaciones en dólares? Con «Vendo en dólares» prendido, o apagado
+		 * pero con algún total en dólares distinto de cero (ventas viejas en dólares).
+		 *
+		 * @returns {boolean}
+		 */
+		mostrar_chips_dolares() {
+			return es_visible_en_dolares(this)
+		},
 		mostrar_total_ventas() {
 			// can() concede todos los permisos al dueño/admin: invertirlo sin
 			// esta excepción les escondería el total aunque no tengan el tilde.
@@ -495,7 +519,7 @@ export default {
 				sin_medir: this.ventas_con_iva_sin_medir,
 				mostrar_consolidadas: !!this.$store.state.sale.mostrar_consolidadas,
 				desde: this.from_date,
-				tiene_dolares: true,
+				tiene_dolares: es_visible_en_dolares(this),
 				metodo_de_pago: metodo_de_pago,
 			}
 			let tarjetas = ['total', 'costos', 'ganancia', 'cuenta_corriente', 'ventas', 'total_usd', 'costos_usd', 'ganancia_usd', 'cuenta_corriente_usd']
