@@ -433,6 +433,24 @@ export default {
 			type: 'checkbox',
 		},
 		{
+			text: 'Incluir cliente y número de venta en el nombre del PDF de cuenta corriente',
+			key: 'current_acount_sale_pdf_name_with_client_and_num',
+			type: 'checkbox',
+			value: 0,
+			// Solo lo ve el dueño (ticket 205): es una preferencia del comercio y vive en la fila
+			// del dueño. El empleado tiene su propia columna, que nadie escribe, asi que el tilde
+			// le mostraria siempre 0. Ojo: esto es para que no vea un control que le miente, NO es
+			// la proteccion. ModelForm postea el modelo entero; quien impide que un empleado le
+			// pise la preferencia al dueño es el guard de UserController::update().
+			v_if_function: 'is_owner_v_if_function',
+			descriptions:
+			[
+				'Al abrir el PDF de una venta a cuenta corriente, el archivo se sugiere como «Nombre del cliente - Venta 223.pdf», listo para guardarlo o reenviarlo sin renombrarlo.',
+				'No cambia el contenido del PDF ni el nombre de las facturas, las ventas de contado, los presupuestos o los recibos.',
+				'Apagada, el PDF sale con el nombre de siempre.',
+			],
+		},
+		{
 			text: 'PDF a imprimir al presionar "Imprimir" en la factura ARCA de la venta',
 			key: 'sale_factura_print_option',
 			type: 'select',
