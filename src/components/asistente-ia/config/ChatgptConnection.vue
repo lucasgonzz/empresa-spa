@@ -129,12 +129,13 @@
 						<ol
 						class="connections__pasos"
 						data-testid="config-asistente-chatgpt-pasos">
-							<li>Entrá a chatgpt.com y abrí Aplicaciones (o Complementos).</li>
-							<li>Tocá «+» y elegí «Agregar servidor MCP personalizado».</li>
-							<li>Pegá la dirección de arriba y elegí autenticación OAuth.</li>
-							<li>Creá la conexión.</li>
-							<li>Autorizá con tu número de documento y tu contraseña del sistema.</li>
+							<li
+							v-for="paso in pasos"
+							:key="paso">{{ paso }}</li>
 						</ol>
+						<p class="connections__ayuda">
+							Puede depender de tu plan de ChatGPT y de que el administrador de tu espacio lo permita (Business o Enterprise).
+						</p>
 					</div>
 				</b-collapse>
 			</div>
@@ -211,12 +212,13 @@
 			<ol
 			class="connections__pasos"
 			data-testid="config-asistente-chatgpt-pasos">
-				<li>Entrá a chatgpt.com y abrí Aplicaciones (o Complementos).</li>
-				<li>Tocá «+» y elegí «Agregar servidor MCP personalizado».</li>
-				<li>Pegá la dirección de arriba y elegí autenticación OAuth.</li>
-				<li>Creá la conexión.</li>
-				<li>Autorizá con tu número de documento y tu contraseña del sistema.</li>
+				<li
+				v-for="paso in pasos"
+				:key="paso">{{ paso }}</li>
 			</ol>
+			<p class="connections__ayuda">
+				Puede depender de tu plan de ChatGPT y de que el administrador de tu espacio lo permita (Business o Enterprise).
+			</p>
 		</template>
 	</div>
 </template>
@@ -243,6 +245,22 @@ export default {
 		}
 	},
 	computed: {
+		/**
+		 * Los pasos para conectar ChatGPT (guía oficial de OpenAI para servidores MCP personalizados). Una sola
+		 * lista para las dos vistas (sin conectar y «Ver cómo conectar»).
+		 *
+		 * @returns {Array<String>}
+		 */
+		pasos() {
+			return [
+				'Entrá a chatgpt.com desde la computadora, en el navegador (desde la app del celular no se puede agregar).',
+				'Andá a Aplicaciones (chatgpt.com/plugins) y tocá «+» → «Add custom MCP server» (en español, «Agregar servidor MCP personalizado»).',
+				'Poné un nombre (por ejemplo «ComercioCity») y pegá la dirección de arriba.',
+				'En autenticación elegí OAuth, aceptá el aviso y tocá «Create as a plugin».',
+				'Instalá el plugin: se abre la pantalla de ComercioCity; poné tu documento y tu contraseña del sistema y tocá Permitir.',
+				'Para usarlo, abrí una conversación nueva, escribí «@» y elegí ComercioCity.',
+			]
+		},
 		/**
 		 * La ficha de ChatGPT del store o null si todavía no se pidió.
 		 *
