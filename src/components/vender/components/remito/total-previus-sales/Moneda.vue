@@ -2,7 +2,10 @@
 	<div
 	class="form-moneda"
 	v-if="show">
-		<b-input-group prepend="Moneda">
+		<!-- Misión venta-en-dolares: el selector de moneda sólo con «Vendo en dólares» (o con la venta ya en dólares). -->
+		<b-input-group
+		v-if="mostrar_selector_de_moneda()"
+		prepend="Moneda">
 			<!--
 				:value + @change y no v-model: al cambiar la moneda de un comprobante en edicion
 				(presupuesto o venta guardada) hace falta saber de cual venia (para convertir los
@@ -54,6 +57,7 @@ import { aplicar_cotizacion, cotizacion_valida } from '@/utils/cotizacion_por_ar
 import vender_set_total from '@/mixins/vender_set_total'
 import cotizacion_dolar_por_defecto from '@/mixins/vender/cotizacion_dolar_por_defecto'
 import reexpresar_comprobante from '@/mixins/vender/reexpresar_comprobante'
+import { mostrar_selector_de_moneda as regla_selector_de_moneda } from '@/utils/vende_en_dolares'
 export default {
 	mixins: [cotizacion_por_articulo, vender_set_total, cotizacion_dolar_por_defecto, reexpresar_comprobante],
 	computed: {
@@ -178,6 +182,15 @@ export default {
 		},
 	},
 	methods: {
+		/**
+		 * ¿Se dibuja el selector de moneda? Con «Vendo en dólares» prendido, o con la venta ya en dólares
+		 * (editar una venta vieja en USD no la puede dejar sin selector). El input USD queda siempre.
+		 *
+		 * @returns {Boolean}
+		 */
+		mostrar_selector_de_moneda() {
+			return regla_selector_de_moneda(this.hasExtencion('ventas_en_dolares'), this.moneda_id)
+		},
 		/**
 		 * Deja la cotizacion de la venta cargada: la que ya tiene (la de la venta que se edita, o la que
 		 * el vendedor tipeo) y, si no hay ninguna, el dolar del sistema.

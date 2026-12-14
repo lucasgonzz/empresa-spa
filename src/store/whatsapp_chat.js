@@ -1191,6 +1191,24 @@ export default {
 				})
 		},
 		/**
+		 * Marca el chat como no leído (vuelve a mostrar el badge verde con el contador en la fila).
+		 * Si el chat marcado es el abierto, queda no leído hasta que llegue un mensaje o se reabra.
+		 *
+		 * @param {Object} context
+		 * @param {number} chat_id
+		 * @returns {Promise<Object>} El chat actualizado.
+		 */
+		markUnread({ commit }, chat_id) {
+			return axios.put('/api/whatsapp-chats/' + chat_id + '/unread')
+				.then(res => {
+					commit('upsertChat', res.data.model)
+					return res.data.model
+				})
+				.catch(err => {
+					console.log(err)
+				})
+		},
+		/**
 		 * Pide a la IA una sugerencia de respuesta. Desde la misión sugerencia-ia-como-borrador
 		 * (29/9/2026) esto YA NO es un texto suelto: el backend la persiste como una respuesta
 		 * `a_confirmar` más (reemplazando cualquier pendiente anterior del mismo chat, D2 del

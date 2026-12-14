@@ -25,8 +25,9 @@
 			</div>
 		</div>
 
-		<!-- Chip de suma de saldos en dólares (para todo negocio desde la misión prueba-listas-siempre, 3/11/2026) -->
+		<!-- Chip de suma de saldos en dólares (misión venta-en-dolares: con la configuración o con plata en dólares) -->
 		<div
+		v-if="mostrar_chip_dolares"
 		class="saldos-filtrados__chip saldos-filtrados__chip--usd">
 			<div class="saldos-filtrados__icon-wrap">
 				<i
@@ -85,6 +86,20 @@ export default {
 				return '1 ' + this.singular(this.model_name).toLowerCase() + ' filtrado'
 			}
 			return this.filtered_count + ' ' + this.plural(this.model_name).toLowerCase() + ' filtrados'
+		},
+
+		/**
+		 * ¿Se dibuja el chip de saldos en dólares? Con «Vendo en dólares» prendido, o apagado pero con una
+		 * suma en dólares distinta de cero (apagar la configuración nunca esconde plata).
+		 *
+		 * @returns {boolean}
+		 */
+		mostrar_chip_dolares() {
+			if (this.hasExtencion('ventas_en_dolares')) {
+				return true
+			}
+			let suma = this.saldos_filtrados ? Number(this.saldos_filtrados.saldo_dolares) : 0
+			return !isNaN(suma) && suma != 0
 		},
 
 		/**

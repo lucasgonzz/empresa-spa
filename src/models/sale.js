@@ -43,6 +43,8 @@ export default {
 			text: 'Moneda',
 			type: 'select',
 			key: 'moneda_id',
+			// Misión venta-en-dolares: moneda y cotización sólo si el negocio vende en dólares.
+			if_has_extencion: 'ventas_en_dolares',
 			only_show: true,
 			use_store_models: true,
 		},
@@ -50,6 +52,7 @@ export default {
 			text: 'Cotizacion USD',
 			type: 'number',
 			key: 'valor_dolar',
+			if_has_extencion: 'ventas_en_dolares',
 			only_show: true,
 			is_price: true,
 		},
