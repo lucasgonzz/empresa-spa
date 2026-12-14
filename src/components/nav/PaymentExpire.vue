@@ -64,8 +64,30 @@ export default {
 		// Temporizador con dueño: un solo intervalo, cancelado al cerrar sesión o destruir el componente.
 		this.payment_notice_timer = create_payment_notice_timer({
 			// Abre sólo con sesión iniciada y usuario cargado, y si la regla lo pide con los datos actuales.
-			should_open: () => !!(this.authenticated && this.user) && debe_abrir_aviso_vencido(this.user, this.owner, new Date()),
-			open: () => this.$bvModal.show('aviso-vencido'),
+			should_open: () => {
+				// Primero se refresca el reloj reactivo: texto y apertura usan el mismo instante.
+				if (typeof this.refresh_now === 'function') {
+					this.refresh_now()
+				}
+				if (!(this.authenticated && this.user)) {
+					return false
+				}
+				// Instante de la evaluación (el reloj reactivo; sin él, el actual).
+				const hoy = this.now || new Date()
+				// Red de seguridad: nunca se abre un modal en blanco.
+				if (!payment_notice_texts(this.owner, hoy).modal) {
+					return false
+				}
+				return debe_abrir_aviso_vencido(this.user, this.owner, hoy)
+			},
+			open: () => {
+				// Con el texto ya recalculado: se abre después de que Vue actualice el prop `text`.
+				if (typeof this.$nextTick === 'function') {
+					this.$nextTick(() => this.$bvModal.show('aviso-vencido'))
+				} else {
+					this.$bvModal.show('aviso-vencido')
+				}
+			},
 			close: () => this.$bvModal.hide('aviso-vencido'),
 		})
 	},
@@ -106,7 +128,24 @@ export default {
 	components: {
 		Confirm: () => import('@/common-vue/components/Confirm'),
 	},
+	/**
+	 * Reloj reactivo del aviso: del que dependen los textos y el cartel (los computed no ven new Date()).
+	 *
+	 * @returns {{now: Date}}
+	 */
+	data() {
+		return {
+			// Instante actual; el temporizador lo refresca en cada vuelta.
+			now: new Date(),
+		}
+	},
 	methods: {
+		/**
+		 * Actualiza el reloj reactivo al instante actual (lo llama cada vuelta del temporizador).
+		 */
+		refresh_now() {
+			this.now = new Date()
+		},
 		update() {
 			location.reload()
 		},
@@ -116,7 +155,7 @@ export default {
 		 * ¿Se dibuja el cartel de pago? Falso durante la prueba gratuita vigente.
 		 */
 		mostrar_cartel() {
-			return debe_mostrar_cartel_de_pago(this.user, this.owner, new Date())
+			return debe_mostrar_cartel_de_pago(this.user, this.owner, this.now || new Date())
 		},
 		dolar() {
 			return this.$store.state.dolar.promedio 
@@ -134,13 +173,13 @@ export default {
 			return total 
 		},
 		days_before_expire() {
-			return dias_para_vencer(this.owner, new Date())
+			return dias_para_vencer(this.owner, this.now || new Date())
 		},
 		/**
 		 * Textos del aviso (línea del cartel y texto del modal) según los días calendario que faltan.
 		 */
 		payment_notice() {
-			return payment_notice_texts(this.owner, new Date())
+			return payment_notice_texts(this.owner, this.now || new Date())
 		},
 		total() {
 			let total = this.owner.plan.price 
