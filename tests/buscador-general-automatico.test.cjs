@@ -167,3 +167,45 @@ test('una búsqueda automática del modal reemplaza la solicitud pendiente y no 
 	await Promise.resolve()
 	assert.deepEqual(instancia.results, [{ name: 'Martillo' }])
 })
+
+test('si la búsqueda automática falla, Enter reintenta y no usa la selección de una respuesta anterior', async contexto => {
+	contexto.mock.timers.enable({ apis: ['setTimeout'] })
+	const consultas = []
+	const instancia = Object.assign(modal.data(), modal.methods, {
+		model_name: 'client',
+		searchFromApi: () => true,
+		get_global_search_info_param: () => ({ query_value: instancia.query }),
+		foco_en_input() {},
+		seleccionar_resultado: () => assert.fail('una búsqueda fallida no permite seleccionar, crear o consultar ARCA'),
+		$toast: { error() {} },
+		$api: {
+			post: (_ruta, { query_value }) => new Promise((resolve, reject) => consultas.push({ query_value, resolve, reject })),
+		},
+	})
+	Object.defineProperty(instancia, 'search_text', { get: () => instancia.query })
+	const { componente, escribir } = preparar_buscador({
+		modo: 'modal',
+		$emit: (evento, payload) => {
+			if (evento === 'buscar') {
+				instancia.onBuscarDesdeBuscadorGeneral(payload)
+			}
+		},
+	})
+
+	escribir('María')
+	componente.buscar('lupa')
+	escribir('Mariano')
+	instancia.al_cambiar_texto_sin_teclado()
+	contexto.mock.timers.tick(1999)
+	consultas[0].resolve({ data: { data: [{ name: 'María' }], total: 1, last_page: 1 } })
+	await Promise.resolve()
+	assert.equal(instancia.ya_se_busco, true)
+
+	contexto.mock.timers.tick(1)
+	consultas[1].reject(new Error('búsqueda sin respuesta'))
+	await Promise.resolve()
+	await Promise.resolve()
+	assert.equal(instancia.loading, false)
+	instancia.pulso_enter()
+	assert.deepEqual(consultas.map(consulta => consulta.query_value), ['María', 'Mariano', 'Mariano'])
+})

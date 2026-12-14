@@ -1458,7 +1458,14 @@ export default {
 			if (this.loading && !origen_nuevo_criterio) {
 				this.$toast.error('Espere a que finalice la busqueda, por favor')
 				return
-			} 
+			}
+
+			// Una respuesta anterior puede haber llegado mientras se esperaba el texto nuevo.
+			// Sólo una búsqueda exitosa de ese texto habilita elegir, crear o consultar por Enter.
+			if (origen_nuevo_criterio) {
+				this.ya_se_busco = false
+				this.seleccion_manual = false
+			}
 
 			// Comparar solo el proveedor no alcanza: A → B → A puede dejar una respuesta vieja de A en vuelo.
 			let generacion_de_esta_busqueda = ++this.generacion_busqueda
