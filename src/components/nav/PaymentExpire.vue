@@ -9,7 +9,7 @@
 	    emit="-"
 	    backdrop
 	    btn_text="Entendido"
-	    text="Realice el pago del sistema para continuar usando el servicio"
+	    :text="payment_notice.modal"
 	    id="aviso-vencido">
 	    	<template #footer>
 	    		<b-button
@@ -17,7 +17,7 @@
 	    		block 
 	    		class="m-t-15"
 	    		variant="outline-primary">
-	    			Ya pague
+	    			Ya pagué
 	    		</b-button>
 	    	</template>
 	    </confirm>
@@ -25,7 +25,7 @@
 		<div
 		class="p-l-15"
 		v-if="days_before_expire > 0">
-			Quedan {{ days_before_expire }} dias para que venza tu suscripcion. El total a pagar es de: <strong>{{ price(total_a_pagar) }}</strong>
+			{{ payment_notice.line }} El total a pagar es de: <strong>{{ price(total_a_pagar) }}</strong>
 		</div>
 		<div
 		class="payment-expire-card s-2"
@@ -36,19 +36,8 @@
 					<p>
 						El total a pagar es de: <strong>{{ price(total_a_pagar) }}</strong>
 					</p>
-					<p
-					v-if="days_before_expire < 0">
-						Tu licencia del sistema <strong>HA EXPIRADO</strong>, realiza tu pago para que podamos seguir <strong>respaldando la informacion</strong> de tu empresa
-					</p>
-					<p 
-					v-else-if="days_before_expire == 0">
-						<strong>
-							HOY ES EL ULTIMO DIA PARA PAGAR TU SUSCRIPCION
-						</strong>
-					</p>
-					<p
-					v-else-if="days_before_expire > 0">
-						Quedan {{ days_before_expire }} dias para que venza tu suscripcion
+					<p>
+						<strong>{{ payment_notice.line }}</strong>
 					</p>
 				</div>
 
@@ -58,45 +47,103 @@
 				</p>
 
 				<p>
-					Podes realizar el pago del sistema enviando una transferencia a nuestro alias: <strong>comerciocity</strong>
+					Podés hacer el pago con una transferencia a nuestro alias: <strong>comerciocity</strong>
 				</p>
 			</div>
 		</div>
 	</div>
 </template>
 <script>
-import moment from 'moment'
-import { debe_mostrar_cartel_de_pago, debe_abrir_aviso_vencido } from '@/components/nav/payment_expire_reglas'
+import { debe_mostrar_cartel_de_pago, debe_abrir_aviso_vencido, dias_para_vencer, payment_notice_texts } from '@/components/nav/payment_expire_reglas'
+import { create_payment_notice_timer } from '@/components/nav/payment_expire_timer'
 export default {
+	/**
+	 * Crea el temporizador del aviso (uno solo por componente; no reactivo a propósito).
+	 */
+	created() {
+		// Temporizador con dueño: un solo intervalo, cancelado al cerrar sesión o destruir el componente.
+		this.payment_notice_timer = create_payment_notice_timer({
+			// Abre sólo con sesión iniciada y usuario cargado, y si la regla lo pide con los datos actuales.
+			should_open: () => {
+				// Primero se refresca el reloj reactivo: texto y apertura usan el mismo instante.
+				if (typeof this.refresh_now === 'function') {
+					this.refresh_now()
+				}
+				if (!(this.authenticated && this.user)) {
+					return false
+				}
+				// Instante de la evaluación (el reloj reactivo; sin él, el actual).
+				const hoy = this.now || new Date()
+				// Red de seguridad: nunca se abre un modal en blanco.
+				if (!payment_notice_texts(this.owner, hoy).modal) {
+					return false
+				}
+				return debe_abrir_aviso_vencido(this.user, this.owner, hoy)
+			},
+			// El reloj reactivo ya se refrescó en should_open dentro del mismo tick, y Vue dibuja
+			// el texto nuevo y el modal en la misma pasada de render: no hace falta $nextTick.
+			// Además evita abrir el modal después de un cierre de sesión.
+			open: () => this.$bvModal.show('aviso-vencido'),
+			close: () => this.$bvModal.hide('aviso-vencido'),
+		})
+	},
+	/**
+	 * Cubre el remontaje ya autenticado (p. ej. al desbloquear la versión): el watch no dispara.
+	 */
+	mounted() {
+		this.payment_notice_timer.sync(!!this.authenticated)
+	},
+	/**
+	 * Cancela el temporizador al destruir el componente.
+	 */
+	beforeDestroy() {
+		this.payment_notice_timer.stop()
+	},
 	watch: {
-		authenticated() {
-			this.mostrar_alerta()
-		}
+		/**
+		 * Inicio o cierre de sesión: programa o cancela el temporizador.
+		 *
+		 * @param {Boolean} value Si hay sesión iniciada.
+		 */
+		authenticated(value) {
+			this.payment_notice_timer.sync(!!value)
+		},
+		/**
+		 * Cambió el vencimiento: si ya no corresponde el modal, se cierra.
+		 */
+		'owner.payment_expired_at'() {
+			this.payment_notice_timer.revalidate()
+		},
+		/**
+		 * Cambió el usuario (rotación de sesión): se revalida.
+		 */
+		'user.id'() {
+			this.payment_notice_timer.revalidate()
+		},
 	},
 	components: {
 		Confirm: () => import('@/common-vue/components/Confirm'),
 	},
+	/**
+	 * Reloj reactivo del aviso: del que dependen los textos y el cartel (los computed no ven new Date()).
+	 *
+	 * @returns {{now: Date}}
+	 */
+	data() {
+		return {
+			// Instante actual; el temporizador lo refresca en cada vuelta.
+			now: new Date(),
+		}
+	},
 	methods: {
+		/**
+		 * Actualiza el reloj reactivo al instante actual (lo llama cada vuelta del temporizador).
+		 */
+		refresh_now() {
+			this.now = new Date()
+		},
 		update() {
 			location.reload()
-		},
-		/**
-		 * Programa la apertura periódica del modal de aviso vencido. No hace nada en una prueba
-		 * gratuita vigente (la regla vive en payment_expire_reglas.js).
-		 */
-		mostrar_alerta() {
-			if (!this.authenticated || !this.owner || !this.owner.payment_expired_at) {
-				return
-			}
-			// La regla ya descarta prueba vigente, fines de semana y pagos al día.
-			if (debe_abrir_aviso_vencido(this.user, this.owner, new Date())) {
-				setInterval(() => {
-					// Se vuelve a consultar en cada vuelta: la sesión puede pasar a prueba/contratada.
-					if (debe_abrir_aviso_vencido(this.user, this.owner, new Date())) {
-						this.$bvModal.show('aviso-vencido')
-					}
-				}, 60000)
-			}
 		},
 	},
 	computed: {
@@ -104,7 +151,7 @@ export default {
 		 * ¿Se dibuja el cartel de pago? Falso durante la prueba gratuita vigente.
 		 */
 		mostrar_cartel() {
-			return debe_mostrar_cartel_de_pago(this.user, this.owner, new Date())
+			return debe_mostrar_cartel_de_pago(this.user, this.owner, this.now || new Date())
 		},
 		dolar() {
 			return this.$store.state.dolar.promedio 
@@ -122,10 +169,13 @@ export default {
 			return total 
 		},
 		days_before_expire() {
-			if (!this.owner || !this.owner.payment_expired_at) {
-				return 999
-			}
-			return moment().diff(this.owner.payment_expired_at, 'days') * -1
+			return dias_para_vencer(this.owner, this.now || new Date())
+		},
+		/**
+		 * Textos del aviso (línea del cartel y texto del modal) según los días calendario que faltan.
+		 */
+		payment_notice() {
+			return payment_notice_texts(this.owner, this.now || new Date())
 		},
 		total() {
 			let total = this.owner.plan.price 
