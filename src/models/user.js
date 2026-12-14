@@ -370,8 +370,8 @@ export default {
 			value: 0,
 			v_if_function: 'is_owner_v_if_function',
 			descriptions: [
-				'Vender elige solo el punto de venta de ARCA según el punto asignado a cada medio de pago (se asigna en Métodos de pago). Al elegir un medio con punto asignado, la venta se factura con ese punto.',
-				'Si el pago se reparte entre medios con puntos distintos o alguno no tiene punto, no se elige ninguno y se avisa: el punto de venta se elige a mano.',
+				'Configurá el punto de venta de ARCA de cada medio en Métodos de pago. Podés asignar un punto distinto para cada sucursal.',
+				'Vender completa el punto al elegir el medio o confirmar un reparto por el total. Si quedan varios puntos posibles, elegilo a mano.',
 			],
 		},
 		{
