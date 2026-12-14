@@ -39,6 +39,21 @@ const ChatsList = cargar(RUTA_LISTA, {
 }).default
 
 /**
+ * Arma un `this` de componente donde los computed se evalúan como en Vue (pueden depender unos de otros).
+ *
+ * @param {object} definiciones Computed del componente.
+ * @param {object} base Propiedades y datos ya presentes en el contexto.
+ * @returns {object}
+ */
+function con_computeds(definiciones, base) {
+	const contexto = Object.assign({}, base)
+	Object.keys(definiciones).forEach(nombre => {
+		Object.defineProperty(contexto, nombre, { get: () => definiciones[nombre].call(contexto), enumerable: true })
+	})
+	return contexto
+}
+
+/**
  * Parte de estilos (sass) del componente de fila.
  *
  * @returns {string}
@@ -56,7 +71,7 @@ function estilos_de_la_fila() {
  */
 function computed_de_fila(nombre, chat) {
 	assert.equal(typeof ChatRow.computed[nombre], 'function', 'ChatRow no tiene el computed ' + nombre + '.')
-	return ChatRow.computed[nombre].call({ chat: chat })
+	return con_computeds(ChatRow.computed, { chat: chat })[nombre]
 }
 
 test('CA1: el puntito ai-off-dot ya no está en la fila', () => {
@@ -132,12 +147,13 @@ test('CA2: la lista escucha contextmenu de la fila y dibuja un menú fijo con to
 function contexto_de_lista(ancho, alto) {
 	global.window = { innerWidth: ancho, innerHeight: alto, addEventListener: () => {}, removeEventListener: () => {} }
 	const despachos = []
-	const contexto = Object.assign({
+	const base = Object.assign({
 		$store: { dispatch: (nombre, valor) => { despachos.push({ nombre: nombre, valor: valor }); return Promise.resolve() } },
 		despachos: despachos,
 	}, ChatsList.methods)
-	Object.assign(contexto, ChatsList.data.call(contexto))
-	return contexto
+	Object.assign(base, ChatsList.data.call(base))
+	// Sólo el computed que no depende del store real (los demás leen state).
+	return con_computeds({ menu_marca_no_leido: ChatsList.computed.menu_marca_no_leido }, base)
 }
 
 test('CA2: abrir_menu_contextual guarda chat y posición, y no se sale de la pantalla', () => {
@@ -157,9 +173,9 @@ test('CA2: abrir_menu_contextual guarda chat y posición, y no se sale de la pan
 test('CA2: la opción del menú depende de unread_count', () => {
 	const contexto = contexto_de_lista(1000, 700)
 	contexto.abrir_menu_contextual({ chat: { id: 1, unread_count: 0 }, event: { clientX: 10, clientY: 10 } })
-	assert.equal(ChatsList.computed.menu_marca_no_leido.call(contexto), true)
+	assert.equal(contexto.menu_marca_no_leido, true)
 	contexto.abrir_menu_contextual({ chat: { id: 1, unread_count: 3 }, event: { clientX: 10, clientY: 10 } })
-	assert.equal(ChatsList.computed.menu_marca_no_leido.call(contexto), false)
+	assert.equal(contexto.menu_marca_no_leido, false)
 })
 
 test('CA3: elegir la opción despacha markUnread (o markRead) y cierra el menú', () => {
@@ -195,6 +211,8 @@ test('CA3: el store tiene markUnread -> PUT /unread + upsertChat', () => {
 	const puts = []
 	const commits = []
 	const modulo = cargar(RUTA_STORE, {
+		moment: () => ({}),
+		'@/utils/whatsapp_progreso_ia': { aplicar_progreso_ia: () => {}, claves_de_progreso_de: () => [] },
 		axios: {
 			defaults: {},
 			put: url => { puts.push(url); return Promise.resolve({ data: { model: { id: 9, unread_count: 1 } } }) },
