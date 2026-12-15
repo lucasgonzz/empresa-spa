@@ -225,6 +225,13 @@ export default function __base_store(options = {}) {
 			// getModels): son el mismo tipo de dato, "lo que calculo el backend para la busqueda vigente",
 			// y no tiene que sobrevivir a una busqueda que ya no esta en pantalla.
 			totales_de_busqueda: null,
+			/**
+			 * Equivalentes de la búsqueda vigente del Listado de artículos: mapa `{ id del original: [fila, …] }` que
+			 * devuelve la API en la clave paralela `equivalentes`. Es sólo para dibujar: NO entra en `filtered`, `selected`
+			 * ni en el total (de ahí leen seleccionar todos, el contador, exportar y las masivas). `null` si la
+			 * respuesta no lo trae, o si se vació `filtered` (volver al catálogo).
+			 */
+			equivalentes_de_busqueda: null,
 
 			/**
 			 * Origen del último dropdown masivo (filtrados vs seleccionados).
@@ -648,6 +655,15 @@ export default function __base_store(options = {}) {
 		 * @param {Object} state Estado del módulo.
 		 * @param {Object|null} value El objeto `totales` de la respuesta, o `null`.
 		 */
+		/**
+		 * Ver la doc de `equivalentes_de_busqueda` en el state. Cualquier valor falsy se guarda como `null`.
+		 *
+		 * @param {Object} state Estado del módulo.
+		 * @param {Object|null} value Mapa de equivalentes por id de original.
+		 */
+		set_equivalentes_de_busqueda(state, value) {
+			state.equivalentes_de_busqueda = value ? value : null
+		},
 		set_totales_de_busqueda(state, value) {
 			state.totales_de_busqueda = value ? value : null
 		},
@@ -848,6 +864,7 @@ export default function __base_store(options = {}) {
 			// los modelos del dia/modo vuelve a un listado sin busqueda, y los totales de la anterior
 			// ya no describen nada de lo que se ve.
 			commit('set_totales_de_busqueda', null)
+			commit('set_equivalentes_de_busqueda', null)
 			// Resetear el flag de buscador rápido al recargar modelos desde el servidor.
 			commit('set_filtered_without_filter_form', false)
 			// Limpiar el payload persistido del buscador general para no dejarlo colgado de una búsqueda vieja.
@@ -1476,6 +1493,9 @@ export default function __base_store(options = {}) {
 					// `.then` vigente, o sea DESPUÉS del guard de carrera: una respuesta que perdió la
 					// carrera no pisa los totales de la búsqueda que sí está en pantalla.
 					commit('set_totales_de_busqueda', res.data.totales || null)
+					// Equivalentes de la búsqueda vigente (sólo para dibujar; no tocan `filtered` ni el total). Dentro del `.then`
+					// vigente: una respuesta que perdió la carrera no pisa el mapa de la que está en pantalla.
+					commit('set_equivalentes_de_busqueda', res.data.equivalentes || null)
 					// Marca que lo que se ve salio del buscador general de texto libre y NO de un filtro
 					// estructurado. El dropdown del embudo lo lee para deshabilitar Actualizar/Eliminar masivos
 					// (OptionsDropdown.vue, ocultar_actualizar_eliminar_por_filtro).
@@ -1716,6 +1736,7 @@ export default function __base_store(options = {}) {
 			// los modelos del dia/modo vuelve a un listado sin busqueda, y los totales de la anterior
 			// ya no describen nada de lo que se ve.
 			commit('set_totales_de_busqueda', null)
+			commit('set_equivalentes_de_busqueda', null)
 			// Resetear el flag de buscador rápido al recargar modelos desde el servidor.
 			commit('set_filtered_without_filter_form', false)
 			// Limpiar el payload persistido del buscador general para no dejarlo colgado de una búsqueda vieja.

@@ -1,5 +1,10 @@
 <template>
-<div id="listado" data-tour="listado.contenedor">	
+<div id="listado" data-tour="listado.contenedor">
+	<!-- Ficha del equivalente que se abre con un clic en su fila (modal propio; no toca la selección ni `filtered`). -->
+	<article-view-modal
+	ref="ver_equivalente"
+	@saved="refrescar_busqueda"></article-view-modal>
+	
 	<!-- <article-charts></article-charts>
 
 	<stock-min></stock-min>
@@ -57,6 +62,7 @@
 	</model-index>
 
 	<view-component
+	@clicked="abrir_si_es_equivalente"
 	show_view_header
 	show_filter_modal
 	ask_selectable
@@ -239,6 +245,7 @@ export default {
 	mixins: [payment_method_discounts_addresses_columns, actualizar_lista_de_articulos],
 	name: 'Lisado',
 	components: {
+		ArticleViewModal: () => import('@/components/listado/components/article-equivalences/ArticleViewModal'),
 		VehicleCompatibility: () => import('@/components/listado/components/VehicleCompatibility'),
 		ArticleEquivalences: () => import('@/components/listado/components/article-equivalences/Index'),
 		ProductFactsProposal: () => import('@/components/listado/components/ProductFactsProposal'),
@@ -367,6 +374,27 @@ export default {
 		},
 	},
 	methods: {
+		/**
+		 * Clic en una fila de la tabla: sólo las filas de equivalentes (traen `equivalente_de`) abren su ficha; el resto
+		 * de las filas hace lo de siempre (este manejador no actúa).
+		 *
+		 * @param {Object} model Fila clicada.
+		 * @returns {void}
+		 */
+		abrir_si_es_equivalente(model) {
+			if (model && model.equivalente_de && this.$refs.ver_equivalente) {
+				this.$refs.ver_equivalente.open(model, model.id)
+			}
+		},
+		/**
+		 * Vuelve a pedir la misma página de la búsqueda vigente (después de guardar la ficha de un equivalente), así lo
+		 * editado se ve y el equivalente sigue siendo sólo un equivalente.
+		 *
+		 * @returns {void}
+		 */
+		refrescar_busqueda() {
+			this.$store.dispatch('article/runGlobalSearch', { page: this.$store.state.article.filter_page, conservar_seleccion: true })
+		},
 		crear_lista() {
 			const articulo = this.$store.state.article.model
 			this.articulo_para_lista_nueva = articulo.id
