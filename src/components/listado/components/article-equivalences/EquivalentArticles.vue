@@ -2,30 +2,50 @@
 	<div class="equivalent-articles">
 		<label class="font-weight-bold mb-1">Artículos equivalentes</label>
 		<p v-if="!equivalents.length" class="text-muted small mb-2">No hay artículos equivalentes.</p>
-		<b-table-simple v-else small responsive stacked="md" class="mb-2">
-			<b-thead>
-				<b-tr>
-					<b-th>Artículo</b-th>
-					<b-th>Marca</b-th>
-					<b-th>Precio</b-th>
-					<b-th>Stock</b-th>
-					<b-th>Código compartido</b-th>
-					<b-th v-if="can_edit"></b-th>
-				</b-tr>
-			</b-thead>
-			<b-tbody>
-				<b-tr v-for="item in equivalents" :key="item.article_id">
-					<b-td stacked-heading="Artículo">{{ item.name }}</b-td>
-					<b-td stacked-heading="Marca">{{ item.brand || '—' }}</b-td>
-					<b-td stacked-heading="Precio">{{ price(item.final_price) }}</b-td>
-					<b-td stacked-heading="Stock">{{ item.stock }}</b-td>
-					<b-td stacked-heading="Código">{{ (item.shared_codes || []).join(', ') }}</b-td>
-					<b-td v-if="can_edit">
-						<b-button size="sm" variant="outline-danger" @click="remove_item(item)">Quitar</b-button>
-					</b-td>
-				</b-tr>
-			</b-tbody>
-		</b-table-simple>
+		<!--
+			Tabla comun de articulos (common-vue) con el ambito `equivalencias`: las columnas las elige
+			el usuario con el boton de columnas y se guardan aparte de las del listado de articulos
+			(`table_equivalencias`; defaults en models/article.js, table_scopes). Los articulos vienen
+			por prop (`equivalent_models`), nunca del store: por eso `mostrar_models_que_vinienen_por_prop_siempre`
+			(sin eso la tabla mostraria el listado filtrado del store `article`), sin filtros de columna
+			(`usar_filtros` en false: no tocan el store del listado), y la fila no hace `article/setModel`
+			(`set_model_on_row_selected` en false: el modal del articulo padre esta abierto y usa ese modelo).
+		-->
+		<div v-else class="mb-2">
+			<props-to-show
+			class="equivalent-articles__columns mb-1"
+			model_name="article"
+			preference_scope="equivalencias"></props-to-show>
+			<list-component
+			model_name="article"
+			table_preference_scope="equivalencias"
+			:models_to_show="equivalent_models"
+			show_models_if_empty
+			mostrar_models_que_vinienen_por_prop_siempre
+			:usar_filtros="false"
+			:set_model_on_row_selected="false"
+			:set_table_height="false"
+			:show_actualizado="false"
+			:show_empty_text="false"
+			:check_permissions="false">
+				<template #table_left_options="slotProps">
+					<div class="equivalent-articles__actions">
+						<b-button
+						v-if="can_edit"
+						size="sm"
+						variant="outline-danger"
+						@click.stop="remove_item(item_of(slotProps.model))">Quitar</b-button>
+						<!-- Codigo compartido: no es una propiedad del articulo, viene del vinculo. -->
+						<small
+						v-if="shared_codes_text(slotProps.model)"
+						class="text-muted d-block"
+						:title="'Código compartido: ' + shared_codes_text(slotProps.model)">
+							Cód. compartido: {{ shared_codes_text(slotProps.model) }}
+						</small>
+					</div>
+				</template>
+			</list-component>
+		</div>
 
 		<div v-if="can_edit">
 			<b-form-group label="Agregar equivalente" class="mb-1">
@@ -49,6 +69,8 @@
 </template>
 <script>
 import SearchComponent from '@/common-vue/components/search/Index'
+import ListComponent from '@/common-vue/components/view/List'
+import PropsToShow from '@/common-vue/components/view/header/props-to-show/Index'
 
 /**
  * Tabla de artículos equivalentes y buscador para vincular otro (se usa el buscador de common-vue
@@ -57,9 +79,14 @@ import SearchComponent from '@/common-vue/components/search/Index'
 export default {
 	components: {
 		SearchComponent,
+		ListComponent,
+		PropsToShow,
 	},
 	props: {
-		/* Equivalentes: [{article_id, name, brand, provider_code, final_price, stock, shared_codes}]. */
+		/*
+		 * Equivalentes: [{article_id, name, brand, provider_code, final_price, stock, shared_codes, article}].
+		 * `article` (modelo completo) lo suma la API nueva; es opcional y puede venir null.
+		 */
 		equivalents: {
 			type: Array,
 			default: () => [],
@@ -88,7 +115,80 @@ export default {
 			search_key: 0,
 		}
 	},
+	/*
+	 * La tabla común arma sus filtros de columna en el store `article` (`article/setFilters`) según las
+	 * columnas que muestra. Esas son las del listado de artículos que está detrás de este modal, y las de
+	 * esta tabla son otras: se guarda una copia antes de que la tabla se monte y se devuelve al desmontar,
+	 * para no dejar el listado con filtros de otras columnas.
+	 */
+	created() {
+		const filters = this.$store.state.article.filters
+		this.saved_article_filters = Array.isArray(filters) ? JSON.parse(JSON.stringify(filters)) : null
+	},
+	beforeDestroy() {
+		if (this.saved_article_filters) {
+			this.$store.commit('article/setFilters', this.saved_article_filters)
+		}
+	},
+	computed: {
+		/**
+		 * Artículos para la tabla común: el modelo completo (`item.article`) cuando la API lo trae, y
+		 * si no (API anterior, o artículo no encontrado) un modelo mínimo armado con los datos
+		 * viejos del equivalente, para que la tabla siga mostrando lo de siempre.
+		 *
+		 * @returns {Array} Modelos de artículo, en el mismo orden que `equivalents`.
+		 */
+		equivalent_models() {
+			const models = []
+			this.equivalents.forEach(item => {
+				if (item.article && item.article.id) {
+					models.push(item.article)
+					return
+				}
+				models.push(this.fallback_model(item))
+			})
+			return models
+		},
+	},
 	methods: {
+		/**
+		 * Modelo de artículo mínimo con los campos del payload viejo (sin `article`).
+		 *
+		 * @param {Object} item Equivalente {article_id, name, brand, provider_code, final_price, stock}.
+		 * @returns {Object} Modelo con las keys que usa la tabla de artículos.
+		 */
+		fallback_model(item) {
+			// La marca del payload viejo es un nombre: se busca su id entre las marcas ya cargadas.
+			const brands = (this.$store.state.brand && this.$store.state.brand.models) || []
+			const brand = brands.find(candidate => candidate.name === item.brand)
+			return {
+				id: item.article_id,
+				name: item.name,
+				provider_code: item.provider_code,
+				brand_id: brand ? brand.id : null,
+				final_price: item.final_price,
+				stock: item.stock,
+			}
+		},
+		/**
+		 * Equivalente del payload al que corresponde una fila de la tabla.
+		 *
+		 * @param {Object} model Artículo de la fila.
+		 * @returns {Object} Item de `equivalents` (con al menos article_id y name).
+		 */
+		item_of(model) {
+			const found = this.equivalents.find(item => Number(item.article_id) === Number(model.id))
+			return found || { article_id: model.id, name: model.name, shared_codes: [] }
+		},
+		/**
+		 * Códigos compartidos de la fila, separados por coma (vacío si no hay).
+		 *
+		 * @param {Object} model Artículo de la fila.
+		 * @returns {string}
+		 */
+		shared_codes_text(model) {
+			return (this.item_of(model).shared_codes || []).join(', ')
+		},
 		/**
 		 * Emite el artículo elegido en el buscador.
 		 *
@@ -117,17 +217,13 @@ export default {
 }
 </script>
 <style lang="scss" scoped>
-/*
- * En teléfono (tabla apilada) el valor de cada celda corta línea y respeta su ancho, y el rótulo
- * no se monta sobre el valor.
- */
-.equivalent-articles ::v-deep .b-table-stacked-md > tbody > tr > td > div {
-	white-space: normal;
-	overflow-wrap: anywhere;
-	word-break: break-word;
+/* Acciones de cada fila (Quitar + código compartido): en columna, sin cortar el texto a mitad de palabra. */
+.equivalent-articles__actions {
+	display: flex;
+	flex-direction: column;
+	align-items: flex-start;
+	gap: 4px;
 	min-width: 0;
-}
-.equivalent-articles ::v-deep .b-table-stacked-md > tbody > tr > td::before {
-	white-space: normal;
+	overflow-wrap: anywhere;
 }
 </style>
