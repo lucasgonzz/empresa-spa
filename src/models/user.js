@@ -478,6 +478,21 @@ export default {
 			],
 		},
 		{
+			text: 'Mostrar el IVA de la Factura A mientras se carga en Vender',
+			key: 'vender_factura_a_iva_summary',
+			type: 'checkbox',
+			value: 0,
+			// Solo lo ve el dueño (misma razón que el campo de arriba): es una preferencia del comercio y
+			// vive en la fila del dueño; el guard de UserController::update() es la protección real.
+			v_if_function: 'is_owner_v_if_function',
+			descriptions:
+			[
+				'Con Factura A elegida en Vender, muestra al lado del total el subtotal sin IVA, el IVA de cada alícuota y el total con IVA, calculados como los va a facturar ARCA.',
+				'Es sólo de consulta: no guarda la venta ni emite nada.',
+				'Apagada, Vender queda como siempre.',
+			],
+		},
+		{
 			text: 'PDF a imprimir al presionar "Imprimir" en la factura ARCA de la venta',
 			key: 'sale_factura_print_option',
 			type: 'select',
