@@ -301,25 +301,158 @@ export function props_to_show_modal_id(model_name, preference_scope) {
 	return 'props-to-show-' + model_name + (preference_scope ? '-' + preference_scope : '')
 }
 
+/** Título de la tarjeta donde caen las propiedades anteriores al primer grupo de la ficha y los timestamps genéricos. */
+const DEFAULT_PROPERTY_GROUP_LABEL = 'Datos generales'
+
 /**
- * Propiedades base del modelo aptas para preferencias de tabla.
+ * Grupos de la ficha (los `group_title` del modelo) que están visibles para el dueño, con su orden.
  *
- * @param {Object} store
- * @param {string} model_name
- * @returns {Array}
+ * El orden es el de las solapas de la ficha (ModelForm): por `group_priority` y, a igual prioridad, por orden de
+ * declaración. Si dos títulos repiten el texto vale el primero.
+ *
+ * @param {Function} check_extencions Filtra las entradas según las extensiones del dueño (recibe y devuelve un arreglo).
+ * @param {Array} title_entries Entradas del modelo que declaran `group_title`, en orden de declaración.
+ * @returns {{visible_titles: Array, order_by_label: Object}} Entradas visibles (los mismos objetos del modelo) y
+ *          mapa texto -> posición (0, 1, 2...) de cada grupo.
  */
-export function get_all_properties_for_model(store_context, model_name) {
+function visible_property_groups(check_extencions, title_entries) {
+	let visible_titles = check_extencions(title_entries)
+	let sortable = visible_titles.map((entry, index) => ({ entry: entry, index: index }))
+
+	sortable.sort((a, b) => {
+		let priority_a = typeof a.entry.group_priority == 'number' ? a.entry.group_priority : Infinity
+		let priority_b = typeof b.entry.group_priority == 'number' ? b.entry.group_priority : Infinity
+		if (priority_a !== priority_b) {
+			return priority_a < priority_b ? -1 : 1
+		}
+		return a.index - b.index
+	})
+
+	let order_by_label = {}
+	sortable.forEach((item, position) => {
+		if (typeof order_by_label[item.entry.group_title] == 'undefined') {
+			order_by_label[item.entry.group_title] = position
+		}
+	})
+
+	return { visible_titles: visible_titles, order_by_label: order_by_label }
+}
+
+/**
+ * Resolver de grupos de la ficha para las propiedades de un modelo. Lo comparten el listado (model_table_properties)
+ * y el buscador (search/Modal.vue), así las tarjetas de la lista de columnas son las mismas en los dos.
+ *
+ * Reglas (iguales para todos):
+ *  1. Cada propiedad pertenece al último título visible que la precede en el modelo (igual que la ficha). La
+ *     asignación es por OBJETO, no por key (article tiene dos props `contenido` en grupos distintos).
+ *  2. Lo anterior al primer título visible va en "Datos generales" (la misma tarjeta si el modelo ya tiene un título
+ *     con ese texto; si no, va primero con orden -1).
+ *  3. Un modelo sin ningún `group_title` no tiene grupos: todo da null.
+ *
+ * No escribe sobre los objetos del modelo (son compartidos del módulo).
+ *
+ * @param {Array} model_properties Propiedades del modelo en orden de declaración (con sus títulos).
+ * @param {Function} check_extencions Filtra un arreglo de entradas según las extensiones del dueño.
+ * @returns {{
+ *   has_groups: boolean,
+ *   group_for_label: function(string|null): ({label: string, order: number}|null),
+ *   group_of_prop: function(Object): ({label: string, order: number}|null),
+ *   group_of_key: function(string): ({label: string, order: number}|null)
+ * }} `group_of_prop` toma el grupo de un objeto del modelo; `group_of_key` el de la primera propiedad del modelo
+ *   con esa key (o el grupo por defecto si el modelo no la tiene).
+ */
+export function build_property_group_resolver(model_properties, check_extencions) {
+	// Títulos declarados y cuáles están visibles para este dueño.
+	let title_entries = model_properties.filter(prop => typeof prop.group_title != 'undefined')
+	let has_groups = title_entries.length > 0
+	let titles = visible_property_groups(check_extencions, title_entries)
+	let visible_title_set = new Set(titles.visible_titles)
+
+	// Grupo de cada propiedad por OBJETO y por key (la primera con esa key).
+	let current_label = null
+	let label_by_prop = new Map()
+	let label_by_key = {}
+	model_properties.forEach(prop => {
+		if (typeof prop.group_title != 'undefined') {
+			if (visible_title_set.has(prop)) {
+				current_label = prop.group_title
+			}
+			return
+		}
+		label_by_prop.set(prop, current_label)
+		if (typeof prop.key != 'undefined' && typeof label_by_key[prop.key] == 'undefined') {
+			label_by_key[prop.key] = current_label
+		}
+	})
+
+	// "Datos generales": su propio orden si la ficha ya tiene ese grupo; si no, primero.
+	let default_order = typeof titles.order_by_label[DEFAULT_PROPERTY_GROUP_LABEL] == 'undefined'
+		? -1
+		: titles.order_by_label[DEFAULT_PROPERTY_GROUP_LABEL]
+
+	/**
+	 * Grupo ({label, order}) de una etiqueta; null si el modelo no tiene grupos.
+	 *
+	 * @param {string|null} label Texto del grupo o null (anterior al primer título).
+	 * @returns {{label: string, order: number}|null}
+	 */
+	function group_for_label(label) {
+		if (!has_groups) {
+			return null
+		}
+		if (label === null || typeof titles.order_by_label[label] == 'undefined') {
+			return { label: DEFAULT_PROPERTY_GROUP_LABEL, order: default_order }
+		}
+		return { label: label, order: titles.order_by_label[label] }
+	}
+
+	return {
+		has_groups: has_groups,
+		group_for_label: group_for_label,
+		group_of_prop: prop => group_for_label(label_by_prop.has(prop) ? label_by_prop.get(prop) : null),
+		group_of_key: key => group_for_label(typeof label_by_key[key] == 'undefined' ? null : label_by_key[key]),
+	}
+}
+
+/**
+ * Propiedades base del modelo aptas para la tabla, cada una con el grupo de la ficha al que pertenece.
+ *
+ * Reglas del grupo (sólo de interfaz: ver `property_group` en get_default_rows_for_model):
+ *  1. Cada propiedad pertenece al último título visible que la precede en el modelo (igual que la ficha).
+ *  2. Lo anterior al primer título visible va en "Datos generales" (que es la misma tarjeta si el modelo ya
+ *     tiene un título con ese texto; si no, va primero).
+ *  3. Las columnas dinámicas de artículo heredan el grupo de su ancla (la propiedad anterior).
+ *  4. `created_at`/`updated_at` genéricos van en "Datos generales".
+ *  5. Un modelo sin ningún `group_title` no tiene grupos: todas quedan en null.
+ *
+ * No se ofrecen las propiedades que la tabla nunca muestra (`not_show_on_table` o `type: 'display'`, p. ej. los
+ * editores de Equivalencias y Vehículos compatibles): `build_props_to_show_from_rows` las descarta, así que
+ * ofrecerlas hacía que "se agregaran" y no aparecieran.
+ *
+ * Los objetos del modelo son compartidos del módulo: no se escribe nada sobre ellos, el grupo viaja aparte.
+ *
+ * @param {Object} store_context Store (o { rootState }).
+ * @param {string} model_name Nombre del modelo.
+ * @returns {{props: Array, groups: Array<{label: string, order: number}|null>}} `groups[i]` corresponde a `props[i]`.
+ */
+function model_table_properties(store_context, model_name) {
 	let context = build_generals_context(
 		store_context.rootState ? { state: store_context.rootState } : store_context
 	)
-	let props = require('@/models/' + model_name).default.properties
+	let model_properties = require('@/models/' + model_name).default.properties
 
-	props = props.filter(prop => {
+	// Grupos de la ficha para este dueño (mismo cálculo que usa el buscador: build_property_group_resolver).
+	let resolver = build_property_group_resolver(model_properties, entries => context.check_extencions(entries))
+	let group_for_label = resolver.group_for_label
+
+	let props = model_properties.filter(prop => {
 		return typeof prop.group_title == 'undefined'
 			&& typeof prop.no_mostrar_nunca == 'undefined'
 			&& typeof prop.key != 'undefined'
 			&& prop.key !== null
 			&& prop.key !== ''
+			&& !prop.not_show_on_table
+			&& prop.type !== 'display'
 	})
 
 	props = context.check_extencions(props)
@@ -348,24 +481,62 @@ export function get_all_properties_for_model(store_context, model_name) {
 	// esta misión. `road_map` NO es un caso real: su `created_at`/"Creada" vive anidado adentro
 	// de `properties[].belongs_to_many.props_to_show` (la tabla de ventas embebida), no en su
 	// array de properties de nivel superior, así que get_all_properties_for_model nunca lo lee.
+	let generic_props = []
 	if (!props.some(prop => prop.key == 'created_at')) {
-		props.push({
+		let created_at = {
 			key: 'created_at',
 			text: 'Creado',
 			type: 'date',
 			is_date: true,
-		})
+		}
+		generic_props.push(created_at)
+		props.push(created_at)
 	}
 	if (!props.some(prop => prop.key == 'updated_at')) {
-		props.push({
+		let updated_at = {
 			key: 'updated_at',
 			text: 'Actualizado',
 			type: 'date',
 			is_date: true,
-		})
+		}
+		generic_props.push(updated_at)
+		props.push(updated_at)
 	}
 
-	return props.filter(prop => prop.type != 'button')
+	// Grupo de cada propiedad, en el orden final del arreglo (las dinámicas heredan el de la anterior).
+	let groups = []
+	props.forEach((prop, index) => {
+		if (generic_props.indexOf(prop) !== -1) {
+			groups.push(group_for_label(null))
+		} else if (prop.dynamic_article_column) {
+			groups.push(index > 0 ? groups[index - 1] : group_for_label(null))
+		} else {
+			groups.push(resolver.group_of_prop(prop))
+		}
+	})
+
+	// Los botones no son columnas: salen juntos con su grupo para que sigan alineados.
+	let kept_props = []
+	let kept_groups = []
+	props.forEach((prop, index) => {
+		if (prop.type != 'button') {
+			kept_props.push(prop)
+			kept_groups.push(groups[index])
+		}
+	})
+
+	return { props: kept_props, groups: kept_groups }
+}
+
+/**
+ * Propiedades base del modelo aptas para preferencias de tabla.
+ *
+ * @param {Object} store
+ * @param {string} model_name
+ * @returns {Array}
+ */
+export function get_all_properties_for_model(store_context, model_name) {
+	return model_table_properties(store_context, model_name).props
 }
 
 /**
@@ -542,7 +713,8 @@ export function get_default_rows_for_model(store_context, model_name, preference
 	let context = build_generals_context(
 		store_context.rootState ? { state: store_context.rootState } : store_context
 	)
-	let all_properties = get_all_properties_for_model(store_context, model_name)
+	let table_properties = model_table_properties(store_context, model_name)
+	let all_properties = table_properties.props
 
 	let rows = all_properties.map((prop, index) => ({
 		key: prop.key,
@@ -554,6 +726,9 @@ export function get_default_rows_for_model(store_context, model_name, preference
 		wrap_content: !!prop.table_wrap_content,
 		/* Columnas bloqueadas (ej. Cantidad en vender): visibilidad no editable, posicion si. */
 		locked: !!prop.locked_visible,
+		/* Grupo de la ficha al que pertenece (sólo interfaz: la lista de disponibles arma tarjetas con esto). */
+		property_group: table_properties.groups[index] ? table_properties.groups[index].label : null,
+		property_group_order: table_properties.groups[index] ? table_properties.groups[index].order : null,
 	}))
 
 	let default_visible_keys = scoped_default_visible_keys(model_name, ambito_from_preference_type(preference_type))
@@ -822,6 +997,9 @@ export function normalize_column_preference_rows(rows, default_rows) {
 				width: item.width || default_item.width || fallback_column_width_px(item.key),
 				wrap_content: !!item.wrap_content,
 				locked: !!default_item.locked,
+				/* El grupo no se guarda: siempre sale del modelo (default_item). */
+				property_group: typeof default_item.property_group == 'undefined' ? null : default_item.property_group,
+				property_group_order: typeof default_item.property_group_order == 'undefined' ? null : default_item.property_group_order,
 			},
 		})
 	})

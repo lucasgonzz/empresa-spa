@@ -264,6 +264,129 @@ export function available_columns(rows, filter_text) {
 }
 
 /**
+ * Columnas que no están en la tabla, organizadas en tarjetas por grupo (la lista lateral).
+ *
+ * Mismos ítems que `available_columns` (con su misma forma {key, label, group_label}: es lo que recibe el
+ * arrastre), pero agrupados:
+ *  - Las propias van en una tarjeta por `property_group` (el grupo de la ficha; id 'group:<grupo>'). Las que no
+ *    traen grupo (modelos sin grupos, filas armadas por otro camino) van juntas en una tarjeta sin título.
+ *  - Las hijas de un bloque de relación van en la tarjeta del bloque (id = key del bloque, título = su etiqueta).
+ *
+ * Orden de las tarjetas: la sin título, después las propias por `property_group_order` (a igual orden, por primera
+ * aparición) y al final los bloques de relación en el orden de las filas. Los ítems siguen el orden de las filas.
+ * Las tarjetas vacías no se devuelven.
+ *
+ * El filtro (sin mayúsculas ni tildes) deja pasar un ítem si el texto está en su etiqueta o en el título de su
+ * tarjeta: buscar el nombre de un grupo trae el grupo entero.
+ *
+ * @param {Array} rows Filas.
+ * @param {string} filter_text Texto del buscador de la lista.
+ * @returns {{id: string, label: string|null, items: {key: string, label: string, group_label: string|null}[]}[]}
+ */
+export function available_column_groups(rows, filter_text) {
+	let needle = normalize_text(filter_text).trim()
+	// Tarjetas de propiedades propias y de bloques, por separado (los bloques van siempre al final).
+	let own_cards = []
+	let own_cards_by_id = {}
+	let block_cards = []
+
+	/**
+	 * Si el ítem pasa el filtro (etiqueta del ítem o título de su tarjeta).
+	 *
+	 * @param {Object} row Fila propia o hija.
+	 * @param {string|null} card_label Título de la tarjeta.
+	 * @returns {boolean}
+	 */
+	function matches(row, card_label) {
+		if (needle === '') {
+			return true
+		}
+		let haystack = normalize_text(row.label) + ' ' + normalize_text(card_label)
+		return haystack.indexOf(needle) !== -1
+	}
+
+	;(rows || []).forEach(function (row, row_index) {
+		if (row.is_relation_group) {
+			let items = []
+			;(row.children || []).forEach(function (child) {
+				if (!child.visible && can_remove_column(rows, child.key) && matches(child, row.label)) {
+					items.push({ key: child.key, label: child.label, group_label: row.label })
+				}
+			})
+			if (items.length) {
+				block_cards.push({ id: row.key, label: row.label, items: items })
+			}
+			return
+		}
+		if (row.visible || !can_remove_column(rows, row.key)) {
+			return
+		}
+		let group_label = row.property_group || null
+		if (!matches(row, group_label)) {
+			return
+		}
+		let card_id = 'group:' + (group_label || '')
+		if (!own_cards_by_id[card_id]) {
+			// Sin grupo o sin orden: va primero (la tarjeta sin título) o al final de las propias.
+			let order = typeof row.property_group_order == 'number' ? row.property_group_order : Infinity
+			own_cards_by_id[card_id] = { id: card_id, label: group_label, items: [], order: order, appearance: row_index }
+			own_cards.push(own_cards_by_id[card_id])
+		}
+		own_cards_by_id[card_id].items.push({ key: row.key, label: row.label, group_label: null })
+	})
+
+	own_cards.sort(function (a, b) {
+		// La tarjeta sin título primero.
+		if ((a.label === null) !== (b.label === null)) {
+			return a.label === null ? -1 : 1
+		}
+		if (a.order !== b.order) {
+			return a.order < b.order ? -1 : 1
+		}
+		return a.appearance - b.appearance
+	})
+
+	let cards = []
+	own_cards.forEach(function (card) {
+		cards.push({ id: card.id, label: card.label, items: card.items })
+	})
+	return cards.concat(block_cards)
+}
+
+/**
+ * Qué cartel de "sacar de la tabla" corresponde mostrar en la lista lateral según el arrastre en curso.
+ *
+ * Se muestra desde que el gesto pasa el umbral de movimiento (no sólo cuando el puntero llega a la lista), pero
+ * sólo al arrastrar una columna de la tabla: agregar una propiedad desde la lista no lo muestra.
+ *
+ * @param {Object|null} drag_state Estado del arrastre ({active, from_list, can_remove, accepting, rejecting}).
+ * @returns {'none'|'remove'|'remove_over'|'blocked'|'blocked_over'} 'remove' (se puede sacar, tenue),
+ *          'remove_over' (se puede sacar y el puntero está sobre la lista), 'blocked' y 'blocked_over' (no se puede).
+ */
+export function column_removal_hint(drag_state) {
+	if (!drag_state || !drag_state.active) {
+		return 'none'
+	}
+	if (drag_state.from_list === true) {
+		return 'none'
+	}
+	if (drag_state.from_list === false) {
+		if (drag_state.can_remove) {
+			return drag_state.accepting ? 'remove_over' : 'remove'
+		}
+		return drag_state.rejecting ? 'blocked_over' : 'blocked'
+	}
+	// Estado de otra forma (sin from_list): sólo se sabe lo que dicen accepting y rejecting.
+	if (drag_state.accepting) {
+		return 'remove_over'
+	}
+	if (drag_state.rejecting) {
+		return 'blocked_over'
+	}
+	return 'none'
+}
+
+/**
  * Posición de inserción según la coordenada horizontal del puntero.
  *
  * @param {{left: number, right: number}[]} rects Rectángulos de las columnas visibles, en orden.
