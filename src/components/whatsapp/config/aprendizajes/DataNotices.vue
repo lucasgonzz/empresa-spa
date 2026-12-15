@@ -1,6 +1,6 @@
 <template>
 	<section
-	v-if="notices.length || unprocessed.length"
+	v-if="notices.length || failed.length"
 	class="learning-block">
 		<h3>
 			Avisos
@@ -28,7 +28,7 @@
 
 		<!-- Correcciones que la IA no pudo procesar: se reintentan. -->
 		<article
-		v-for="item in unprocessed"
+		v-for="item in failed"
 		:key="'error-' + item.id"
 		class="learning-rule">
 			<p class="learning-rule__text">
@@ -66,6 +66,17 @@ export default {
 		unprocessed: {
 			type: Array,
 			default: () => [],
+		},
+	},
+	computed: {
+		/**
+		 * Correcciones que de verdad fallaron o quedaron trabadas: las `pendiente` recién creadas se están
+		 * por analizar y no son un error.
+		 *
+		 * @returns {Array}
+		 */
+		failed() {
+			return this.unprocessed.filter(item => item.status != 'pendiente')
 		},
 	},
 	methods: {

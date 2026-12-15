@@ -5,7 +5,7 @@
 		</h3>
 		<p
 		v-if="!rules.length"
-		class="text-muted">
+		class="learning-block__empty">
 			No hay reglas esperando tu decisión.
 		</p>
 		<article

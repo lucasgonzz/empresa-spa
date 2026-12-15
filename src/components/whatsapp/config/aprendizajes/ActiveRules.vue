@@ -5,7 +5,7 @@
 		</h3>
 		<p
 		v-if="!rules.length"
-		class="text-muted">
+		class="learning-block__empty">
 			Todavía no aceptaste ninguna regla. Las que aceptes las sigue el agente desde su próxima respuesta.
 		</p>
 		<article

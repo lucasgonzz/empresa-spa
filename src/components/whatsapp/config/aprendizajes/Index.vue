@@ -153,36 +153,48 @@ export default {
 		background: #f4f6fb
 		border-radius: 10px
 		padding: 10px 12px
+		margin-bottom: 20px
 		font-size: .85rem
 		color: #667086
 .learning-block
-	margin-bottom: 24px
+	margin-bottom: 28px
 	h3
-		font-size: 1.1rem
+		font-size: 15px
 		font-weight: 700
+		color: #26324d
 		margin: 12px 0
+	&__empty
+		font-size: .85rem
+		color: #8993aa
+		margin: 0
 	&__toggle
 		padding-left: 0
 .learning-rule
 	border: 1px solid #e9ecf4
 	border-radius: 12px
-	padding: 12px 14px
-	margin-bottom: 10px
+	padding: 14px 16px
+	margin-bottom: 12px
+	background: #fbfcff
 	&--inactive
 		opacity: .8
 	&__text
-		font-weight: 600
-		margin: 0 0 4px
+		font-weight: 700
+		color: #26324d
+		margin: 0 0 6px
 	&__times
 		display: inline-block
-		font-size: .8rem
-		font-weight: 600
+		font-size: .72rem
+		font-weight: 700
 		color: #4d5dbb
+		background: #e4e8fd
+		border-radius: 20px
+		padding: 2px 10px
+		margin-bottom: 4px
 	&__actions
 		display: flex
 		flex-wrap: wrap
 		gap: 8px
-		margin-top: 10px
+		margin-top: 12px
 .learning-history
 	list-style: none
 	padding: 0
@@ -190,3 +202,4 @@ export default {
 	li
 		padding: 8px 0
 		border-bottom: 1px solid #eff1f7
+</style>

@@ -5,7 +5,7 @@
 		</h3>
 		<p
 		v-if="!events.length"
-		class="text-muted">
+		class="learning-block__empty">
 			Todavía no pasó nada.
 		</p>
 		<ul class="learning-history">

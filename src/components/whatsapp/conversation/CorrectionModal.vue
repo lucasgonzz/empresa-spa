@@ -27,7 +27,7 @@
 
 		<!-- Las dos opciones arrancan SIN elegir: hay que decidir si vale para siempre o sólo para este caso. -->
 		<fieldset class="form-group">
-			<legend class="whatsapp-correction__label">
+			<legend class="whatsapp-correction__legend">
 				¿Para siempre o sólo este caso?
 			</legend>
 			<div class="custom-control custom-radio">
@@ -197,6 +197,12 @@ export default {
 	&__label
 		font-weight: 600
 		margin-bottom: 4px
+	&__legend
+		font-size: 1rem
+		font-weight: 400
+		line-height: 1.5
+		margin-bottom: .5rem
+		width: auto
 	&__agent
 		background: #f4f6fb
 		border-radius: 10px
