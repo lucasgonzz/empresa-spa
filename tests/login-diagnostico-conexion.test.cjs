@@ -201,6 +201,48 @@ test('enmienda v2: el mensaje de api_bloqueada_por_navegador no afirma que el se
 	})
 })
 
+test('enmienda v3: con la API respondiendo 503 con CORS el mensaje nombra el 503 y no afirma que funciona ni que fue un corte momentáneo', () => {
+	return correr({
+		spa: () => Promise.resolve(respuesta_falsa(200, AHORA_MS)),
+		cors: () => Promise.resolve(respuesta_falsa(503, null)),
+	}).then(({ resultado }) => {
+		assert.equal(resultado.codigo, 'servidor_responde')
+		assert.ok(resultado.mensaje.indexOf('503') !== -1, 'el mensaje tiene que nombrar el 503: ' + resultado.mensaje)
+		assert.equal(/funcionando|corte moment/i.test(resultado.mensaje), false, 'mensaje: ' + resultado.mensaje)
+		assert.equal(/funcionando|corte moment/i.test(resultado.titulo), false, 'titulo: ' + resultado.titulo)
+	})
+})
+
+test('enmienda v3: ningún código alcanzable afirma en su título o mensaje que el servidor está funcionando', () => {
+	const escenarios = [
+		correr({}, { en_linea: false }),
+		correr({
+			spa: () => Promise.resolve(respuesta_falsa(200, AHORA_MS)),
+			cors: () => Promise.resolve(respuesta_falsa(200, null)),
+		}),
+		correr({
+			spa: () => Promise.resolve(respuesta_falsa(200, AHORA_MS)),
+			cors: () => Promise.resolve(respuesta_falsa(503, null)),
+		}),
+		correr({ spa: () => Promise.resolve(respuesta_falsa(200, AHORA_MS + 3 * 60 * 60 * 1000)) }),
+		correr({
+			spa: () => Promise.resolve(respuesta_falsa(200, AHORA_MS)),
+			no_cors: () => Promise.resolve({ type: 'opaque' }),
+		}),
+		correr({}),
+		correr({ spa: () => Promise.resolve(respuesta_falsa(200, AHORA_MS)) }),
+	]
+	return Promise.all(escenarios).then(salidas => {
+		const codigos = new Set()
+		salidas.forEach(({ resultado }) => {
+			codigos.add(resultado.codigo)
+			assert.equal(/funcionando/i.test(resultado.titulo), false, 'titulo de ' + resultado.codigo + ': ' + resultado.titulo)
+			assert.equal(/funcionando/i.test(resultado.mensaje), false, 'mensaje de ' + resultado.codigo + ': ' + resultado.mensaje)
+		})
+		assert.equal(codigos.size, 6, 'se recorrieron los seis códigos alcanzables')
+	})
+})
+
 test('CA6: si fallan las dos pruebas de la API y también el SPA es sin_conexion_general', () => {
 	return correr({}).then(({ resultado }) => {
 		assert.equal(resultado.codigo, 'sin_conexion_general')
