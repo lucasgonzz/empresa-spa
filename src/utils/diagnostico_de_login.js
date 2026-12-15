@@ -6,7 +6,7 @@
  * util hace tres pruebas chicas y públicas y devuelve la causa probable en castellano llano, más un
  * detalle técnico que el cliente puede copiar y mandar a soporte.
  *
- * Es un módulo puro: sin Vue, sin axios, sin store y sin async/await. Se prueba con `node --test`
+ * Es un módulo puro: sin Vue, sin axios, sin store y con promesas encadenadas (.then/.catch). Se prueba con `node --test`
  * inyectando un `fetch_fn` falso. Nada de lo que envía lleva cookies ni credenciales (`credentials: 'omit'`)
  * y el detalle para soporte nunca incluye contraseñas ni cookies.
  */
