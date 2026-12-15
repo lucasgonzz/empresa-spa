@@ -328,6 +328,9 @@ export default {
 		stockMovements() {
 			this.$store.commit('article/setModel', {model: this.model, properties: []})
 			this.$bvModal.show('stock-movement-modal-info')
+			// Cada apertura arranca sin filtros avanzados y con el panel cerrado.
+			this.$store.commit('article/stock_movement/limpiar_busqueda_avanzada')
+			this.$store.commit('article/stock_movement/set_busqueda_avanzada_visible', false)
 			this.$store.dispatch('article/stock_movement/getModels', this.model)
 		},
 		priceChanges() {
