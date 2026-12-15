@@ -199,33 +199,76 @@
 						<template
 						v-else>
 	
-							<tr-component
-							v-for="(model, i) in models"
-							:pivot_parent_model="pivot_parent_model"
-							:key="relation_row_key(model, i)"
-							:model="model"
-							:pivot="pivot"
-							:select_mode="_select_mode"
-							:model_name="model_name"
-							:props="props"
-							@onRowSelected="onRowSelected"
-							:set_model_on_row_selected="set_model_on_row_selected"
-							:disable_cell_fade="disable_cell_fade"
-							:column_editing="column_editing_active"
-							:with_filler_cell="true"
-							:cont_table_id="id">
-								<template v-slot:table_left_options>
-									<slot name="table_left_options" :model="model"></slot>
-								</template>
-								<template v-slot:table_right_options>
-									<slot name="table_right_options" :model="model"></slot>
-								</template>
-								<template
-								v-for="prop in properties_with_cell_slots"
-								v-slot:[prop.key]>
-									<slot :model="model" :name="'table-prop-'+prop.key"></slot>
-								</template>
-							</tr-component>
+							<template
+							v-for="(model, i) in models">
+								<tr-component
+								:pivot_parent_model="pivot_parent_model"
+								:key="relation_row_key(model, i)"
+								:model="model"
+								:pivot="pivot"
+								:select_mode="_select_mode"
+								:model_name="model_name"
+								:props="props"
+								@onRowSelected="onRowSelected"
+								:set_model_on_row_selected="set_model_on_row_selected"
+								:disable_cell_fade="disable_cell_fade"
+								:column_editing="column_editing_active"
+								:with_filler_cell="true"
+								:cont_table_id="id">
+									<template v-slot:table_left_options>
+										<slot name="table_left_options" :model="model"></slot>
+									</template>
+									<template v-slot:table_right_options>
+										<slot name="table_right_options" :model="model"></slot>
+									</template>
+									<template
+									v-for="prop in properties_with_cell_slots"
+									v-slot:[prop.key]>
+										<slot :model="model" :name="'table-prop-'+prop.key"></slot>
+									</template>
+								</tr-component>
+								<!--
+									Equivalentes de la búsqueda (sólo Listado de artículos con Autopartes): filas de presentación debajo
+									de su original. Son de selección individual (`select_mode="single"`: nunca van a `selected`), no
+									tocan el modelo del store y emiten la misma `onRowSelected` que cualquier fila; quien escucha
+									`clicked` decide qué hacer con las que traen `equivalente_de`. Sin mapa no se dibuja nada.
+								-->
+								<tr-component
+								v-for="equivalente in equivalentes_de(model)"
+								class="fila-anexa"
+								:pivot_parent_model="pivot_parent_model"
+								:key="'eq-' + model.id + '-' + equivalente.id"
+								:model="equivalente"
+								:pivot="pivot"
+								select_mode="single"
+								:model_name="model_name"
+								:props="props"
+								@onRowSelected="onRowSelected"
+								:set_model_on_row_selected="false"
+								:disable_cell_fade="disable_cell_fade"
+								:column_editing="column_editing_active"
+								:with_filler_cell="true"
+								:cont_table_id="id">
+									<template v-slot:table_left_options>
+										<button
+										type="button"
+										class="marca-equivalente"
+										:title="'Equivalente de ' + equivalente.equivalente_de.name"
+										@click.stop="onRowSelected(equivalente)">
+											Equivalente
+											<span class="sr-only">de {{ equivalente.equivalente_de.name }}</span>
+										</button>
+									</template>
+									<template v-slot:table_right_options>
+										<slot name="table_right_options" :model="equivalente"></slot>
+									</template>
+									<template
+									v-for="prop in properties_with_cell_slots"
+									v-slot:[prop.key]>
+										<slot :model="equivalente" :name="'table-prop-'+prop.key"></slot>
+									</template>
+								</tr-component>
+							</template>
 	
 							<!-- <div 
 							v-if="busy">
@@ -991,6 +1034,29 @@ export default {
 	},
 	methods: {
 		/** Conserva el DOM y los editores de cada fila al insertar otra al inicio. */
+		/**
+		 * Equivalentes de un artículo para dibujar debajo de su fila: salen de `equivalentes_de_busqueda` del store del
+		 * modelo, que sólo existe en el de `article` y sólo con una búsqueda vigente (no en la carga por defecto).
+		 * Cualquier otro módulo, otra ruta, tabla con pivote o de detalle, o sin mapa, devuelve [] y la tabla es la de siempre.
+		 *
+		 * @param {Object} model Fila directa.
+		 * @returns {Array} Filas equivalentes del artículo, en el orden de la API.
+		 */
+		equivalentes_de(model) {
+			// Sólo la tabla principal de artículos del Listado (ruta `article`): ni otras pantallas ni las tablas con
+			// datos de pivote (pedido, combo, presupuesto…) ni las de detalle (has many) dibujan equivalentes.
+			if (!this.$route || this.$route.name !== 'article' || this.model_name !== 'article') {
+				return []
+			}
+			if (this.pivot || this.pivot_parent_model || this.is_from_has_many) {
+				return []
+			}
+			const modulo = this.$store.state[this.model_name]
+			if (!modulo || !modulo.equivalentes_de_busqueda || !modulo.is_filtered || modulo.listado_por_defecto) {
+				return []
+			}
+			return modulo.equivalentes_de_busqueda[model.id] || []
+		},
 		relation_row_key(model, fallback) {
 			if (!this.pivot && !this.is_from_has_many) {
 				return fallback
@@ -2129,6 +2195,20 @@ export default {
 </script>
 <style lang="sass">
 @import '@/sass/_custom'
+// Equivalentes de la búsqueda del Listado (filas anexas debajo de su original, con la marca visible «Equivalente»).
+.fila-anexa
+	background: rgba(23, 162, 184, 0.08)
+	.marca-equivalente
+		display: inline-block
+		padding: 0 6px
+		border: 0
+		border-radius: 3px
+		font-size: 0.8em
+		font-weight: bold
+		white-space: nowrap
+		color: #0c5460
+		background: #d1ecf1
+		cursor: pointer
 .form-group
 	.cont-table
 

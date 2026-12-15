@@ -24,6 +24,7 @@
 		:search_modal_omit_property_keys="search_modal_omit_property_keys"
 		:props_to_filter="['id', 'name', 'provider_code']"
 		:contexto="contexto"
+		:props_to_send_to_api="props_to_send_to_api"
 		:prop="{text: 'Articulo', key: 'article_id', store: 'article', route_to_search: 'vender/buscar-articulo-por-nombre'}"></search-component>
 
 	</div>
@@ -62,6 +63,19 @@ export default {
 				return 'vender'
 			}
 			return 'provider_order'
+		},
+		/**
+		 * Pedidos extra que se mandan a global-search. Con Autopartes en Vender se pide `con_equivalentes`
+		 * (la API agrega debajo de cada resultado sus equivalentes); sin eso la lista va vacía y la búsqueda
+		 * es exactamente la de siempre.
+		 *
+		 * @returns {Array<{key: String, value: Boolean}>}
+		 */
+		props_to_send_to_api() {
+			if (this.contexto == 'vender' && this.hasExtencion('compatibilidad_vehiculos')) {
+				return [{ key: 'con_equivalentes', value: true }]
+			}
+			return []
 		},
 		col_header_lg() {
 
