@@ -241,6 +241,7 @@ import {
 	fallback_column_width_px,
 } from '@/common-vue/config/column_preference_defaults'
 import { choose_button_action, rows_changed } from '@/common-vue/helpers/column_editing'
+import { build_property_group_resolver } from '@/common-vue/helpers/column_preferences_helper'
 export default {
 	components: {
 		ColumnsPreferencesConfigModal,
@@ -1048,6 +1049,44 @@ export default {
 			})
 			return merged
 		},
+		/**
+		 * Si la prop es un slot del formulario sin dato que mostrar en una columna (editor propio de la ficha, como
+		 * Equivalencias o Vehículos compatibles): `not_show_on_table` y sin `type`. Las `not_show_on_table` CON `type`
+		 * (descripciones con formato, selects) se dibujan con dato en la tabla de resultados y no entran acá.
+		 *
+		 * @param {Object} prop
+		 * @returns {Boolean}
+		 */
+		isFormSlotWithoutData(prop) {
+			return !!prop.not_show_on_table && typeof prop.type == 'undefined'
+		},
+		/**
+		 * Si el consumidor pidió la prop a propósito (`props_to_show` o `search_modal_extra_properties`): lo pedido
+		 * explícitamente no se saca.
+		 *
+		 * @param {String} key
+		 * @returns {Boolean}
+		 */
+		isExplicitSearchProperty(key) {
+			const explicit = (this.props_to_show || []).concat(this.search_modal_extra_properties || [])
+			return explicit.some(prop => prop && prop.key === key)
+		},
+		/**
+		 * Grupos de la ficha del modelo buscado (los mismos del listado), para organizar la lista de columnas en
+		 * tarjetas. Las propiedades que el modelo no tiene (extras del consumidor) caen en "Datos generales"; un
+		 * modelo sin grupos da null para todo (una sola tarjeta sin título).
+		 *
+		 * @returns {{group_of_key: Function}}
+		 */
+		getSearchPropertyGroups() {
+			let model_properties = []
+			try {
+				model_properties = this.modelPropertiesFromName(this.model_name)
+			} catch (error) {
+				model_properties = []
+			}
+			return build_property_group_resolver(model_properties, entries => this.check_extencions(entries))
+		},
 		getBaseSearchProperties() {
 			/* Primero lo declarado, en su orden: es lo que se ve por defecto en los resultados. */
 			const merged = []
@@ -1077,9 +1116,12 @@ export default {
 			})
 
 			const omit = this.search_modal_omit_property_keys || []
-			const filtered = omit.length
-				? merged.filter(prop => prop && prop.key && !omit.includes(prop.key))
-				: merged
+			const filtered = merged.filter(prop => {
+				if (!prop || !prop.key || omit.includes(prop.key)) {
+					return false
+				}
+				return !this.isFormSlotWithoutData(prop) || this.isExplicitSearchProperty(prop.key)
+			})
 
 			return this.appendSearchModalExtraProperties(filtered)
 		},
@@ -1113,14 +1155,21 @@ export default {
 		buildSearchConfigRows() {
 			const base_properties = this.getBaseSearchProperties()
 				.filter(prop => prop && prop.key)
-			const defaults = base_properties.map((prop, index) => ({
-				key: prop.key,
-				label: this.propText(prop),
-				visible: this.defaultVisibleInSearch(prop),
-				order: index,
-				width: this.search_modal_default_width(prop),
-				wrap_content: !!prop.table_wrap_content,
-			}))
+			const groups = this.getSearchPropertyGroups()
+			const defaults = base_properties.map((prop, index) => {
+				// Grupo de la ficha (sólo interfaz: no se guarda). Puede ser null si el modelo no tiene grupos.
+				const group = groups.group_of_key(prop.key)
+				return {
+					key: prop.key,
+					label: this.propText(prop),
+					visible: this.defaultVisibleInSearch(prop),
+					order: index,
+					width: this.search_modal_default_width(prop),
+					wrap_content: !!prop.table_wrap_content,
+					property_group: group ? group.label : null,
+					property_group_order: group ? group.order : null,
+				}
+			})
 			this.search_config_rows = this.normalizeSearchPreferenceRows(this.search_preference_columns, defaults)
 		},
 		normalizeSearchPreferenceRows(rows, defaults) {
@@ -1141,6 +1190,9 @@ export default {
 						order: index,
 						width: item.width || defaults_by_key[item.key].width || fallback_column_width_px(item.key),
 						wrap_content: !!item.wrap_content,
+						// El grupo sale siempre del modelo, no de lo guardado.
+						property_group: defaults_by_key[item.key].property_group,
+						property_group_order: defaults_by_key[item.key].property_group_order,
 					}))
 			}
 
