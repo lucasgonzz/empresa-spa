@@ -478,6 +478,22 @@ export default {
 			],
 		},
 		{
+			text: 'Incluir cliente y número en el nombre de los PDF de ventas, presupuestos y facturas',
+			key: 'pdf_name_extended_with_client_and_num',
+			type: 'checkbox',
+			value: 0,
+			// Solo lo ve el dueño (ticket 205, misión 76): igual que la opción de cuenta corriente de
+			// arriba, vive en la fila del dueño y quien protege el dato es el guard de
+			// UserController::update(); esto sólo evita mostrarle al empleado un control que miente.
+			v_if_function: 'is_owner_v_if_function',
+			descriptions:
+			[
+				'Al abrir el PDF de una venta (de contado o a cuenta corriente), de un presupuesto o de una factura, el archivo se sugiere con el cliente y el número: «Juan Pérez - Venta 223.pdf», «Juan Pérez - Presupuesto 45.pdf» o «Juan Pérez - Factura A 00001-00000027.pdf».',
+				'No cambia el contenido de los PDF; incluye lo que hace la opción de cuenta corriente de arriba.',
+				'Apagada, cada PDF vuelve a salir con el nombre de siempre.',
+			],
+		},
+		{
 			text: 'PDF a imprimir al presionar "Imprimir" en la factura ARCA de la venta',
 			key: 'sale_factura_print_option',
 			type: 'select',
