@@ -11,8 +11,12 @@
  * y el detalle para soporte nunca incluye contraseñas ni cookies.
  */
 
-/** Diferencia máxima tolerada entre la hora de la PC y la del servidor antes de acusar a la hora (ms). */
-export const UMBRAL_DESFASE_HORA_MS = 5 * 60 * 1000
+/**
+ * Diferencia máxima tolerada entre la hora de la PC y la del servidor antes de acusar a la hora (ms).
+ * Es de 1 hora a propósito (enmienda v2): un reloj corrido unos minutos no rompe la conexión segura, así
+ * que con un umbral chico se le diría «corregí la hora» a una PC cuyo problema real es otro.
+ */
+export const UMBRAL_DESFASE_HORA_MS = 60 * 60 * 1000
 
 /** Tiempo máximo de cada prueba de red (ms). Superado el tope, la prueba cuenta como fallo. */
 export const TIEMPO_MAXIMO_PRUEBA_MS = 8000
@@ -259,21 +263,22 @@ function textos_del_codigo(codigo, host, hora_local) {
 		case 'hora_incorrecta':
 			return {
 				titulo: 'La hora de tu computadora está corrida',
-				mensaje: 'La hora de esta PC (' + hora_local + ') no coincide con la del servidor y por eso el navegador corta la conexión segura.',
+				mensaje: 'La hora de esta PC (' + hora_local + ') se aparta mucho de la del servidor, y eso puede impedir la conexión segura.',
 				pasos: [
 					'Corregí la fecha y la hora de la computadora (activá «Establecer la hora automáticamente»).',
-					'Cerrá el navegador y volvelo a abrir.',
-					'Intentá ingresar de nuevo.',
+					'Cerrá el navegador, volvelo a abrir e intentá ingresar de nuevo.',
+					'Si la hora ya está bien, probá con otra red o sin el antivirus.',
 				],
 			}
 		case 'api_bloqueada_por_navegador':
 			return {
-				titulo: 'Algo en tu navegador bloquea la respuesta',
-				mensaje: 'El servidor del sistema está funcionando, pero el navegador, una extensión o el antivirus de esta PC no deja pasar su respuesta.',
+				titulo: 'El navegador no puede leer la respuesta del servidor',
+				mensaje: 'Algo del servidor (' + host + ') contestó, pero el navegador no puede leer la respuesta. Puede ser un problema momentáneo del servidor (por ejemplo durante una actualización) o una extensión o el antivirus de esta PC.',
 				pasos: [
-					'Probá ingresar desde una ventana privada o de incógnito.',
-					'Desactivá un momento las extensiones del navegador (bloqueadores, VPN, seguridad).',
-					'Si sigue igual, probá con otro navegador y copiá el detalle para soporte.',
+					'Esperá un minuto e intentá ingresar de nuevo.',
+					'Probá desde una ventana privada o con otro navegador.',
+					'Si sigue igual, probá con otra red o sin el antivirus.',
+					'Si no se arregla, copiá el detalle para soporte.',
 				],
 			}
 		case 'sin_conexion_general':
@@ -316,7 +321,9 @@ function armar_detalle(datos) {
 		'Navegador con internet: ' + (datos.en_linea === false ? 'no' : 'sí'),
 		'Prueba 1 (página del sistema): ' + describir_prueba(datos.spa),
 		'Prueba 2 (API con CORS): ' + describir_prueba(datos.cors),
-		'Prueba 3 (API sin CORS): ' + describir_prueba(datos.sin_cors),
+		'Prueba 3 (API sin CORS): ' + (datos.sin_cors && datos.sin_cors.llego
+			? 'respondió algo (respuesta opaca: no se puede leer su estado)'
+			: describir_prueba(datos.sin_cors)),
 	]
 	if (datos.user_agent) {
 		lineas.push('Navegador: ' + datos.user_agent)
