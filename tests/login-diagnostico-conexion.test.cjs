@@ -112,8 +112,8 @@ test('CA1: es_error_de_red es true sólo para errores sin respuesta que no son c
 	assert.equal(es_error_de_red({ __CANCEL__: true }), false)
 })
 
-test('constantes públicas: umbral de 5 minutos y tope de 8 segundos', () => {
-	assert.equal(UMBRAL_DESFASE_HORA_MS, 5 * 60 * 1000)
+test('constantes públicas: umbral de 1 hora y tope de 8 segundos', () => {
+	assert.equal(UMBRAL_DESFASE_HORA_MS, 60 * 60 * 1000)
 	assert.equal(TIEMPO_MAXIMO_PRUEBA_MS, 8000)
 })
 
@@ -135,19 +135,19 @@ test('CA3: si la API responde con CORS, aun con 500, es servidor_responde y no h
 	})
 })
 
-test('CA4: hora de la PC 30 minutos corrida es hora_incorrecta', () => {
-	const treinta_minutos = 30 * 60 * 1000
+test('CA4: hora de la PC 3 horas corrida hacia adelante es hora_incorrecta', () => {
+	const tres_horas = 3 * 60 * 60 * 1000
 	return correr({
-		spa: () => Promise.resolve(respuesta_falsa(200, AHORA_MS + treinta_minutos)),
+		spa: () => Promise.resolve(respuesta_falsa(200, AHORA_MS + tres_horas)),
 	}).then(({ resultado }) => {
 		assert.equal(resultado.codigo, 'hora_incorrecta')
 	})
 })
 
-test('CA4: hora de la PC 30 minutos corrida hacia atrás también es hora_incorrecta', () => {
-	const treinta_minutos = 30 * 60 * 1000
+test('CA4: hora de la PC 3 horas corrida hacia atrás también es hora_incorrecta', () => {
+	const tres_horas = 3 * 60 * 60 * 1000
 	return correr({
-		spa: () => Promise.resolve(respuesta_falsa(200, AHORA_MS - treinta_minutos)),
+		spa: () => Promise.resolve(respuesta_falsa(200, AHORA_MS - tres_horas)),
 	}).then(({ resultado }) => {
 		assert.equal(resultado.codigo, 'hora_incorrecta')
 	})
@@ -163,6 +163,23 @@ test('CA4: 4 minutos de desfase NO es hora_incorrecta', () => {
 	})
 })
 
+test('CA4: 30 y 59 minutos de desfase (adelante y atrás) NO son hora_incorrecta', () => {
+	const minutos = [30, 59]
+	const corridas = []
+	minutos.forEach(cantidad => {
+		const desfase = cantidad * 60 * 1000
+		;[desfase, -desfase].forEach(signo_desfase => {
+			corridas.push(correr({
+				spa: () => Promise.resolve(respuesta_falsa(200, AHORA_MS + signo_desfase)),
+			}).then(({ resultado }) => {
+				assert.notEqual(resultado.codigo, 'hora_incorrecta', 'desfase de ' + signo_desfase + ' ms')
+				assert.equal(resultado.codigo, 'api_inalcanzable', 'desfase de ' + signo_desfase + ' ms')
+			}))
+		})
+	})
+	return Promise.all(corridas)
+})
+
 test('CA5: la API falla con CORS pero anda sin CORS es api_bloqueada_por_navegador', () => {
 	return correr({
 		spa: () => Promise.resolve(respuesta_falsa(200, AHORA_MS)),
@@ -171,6 +188,16 @@ test('CA5: la API falla con CORS pero anda sin CORS es api_bloqueada_por_navegad
 		assert.equal(resultado.codigo, 'api_bloqueada_por_navegador')
 		const sin_cors = llamadas.filter(llamada => llamada.opciones.mode === 'no-cors')
 		assert.equal(sin_cors.length, 1)
+	})
+})
+
+test('enmienda v2: el mensaje de api_bloqueada_por_navegador no afirma que el servidor está funcionando', () => {
+	return correr({
+		spa: () => Promise.resolve(respuesta_falsa(200, AHORA_MS)),
+		no_cors: () => Promise.resolve({ type: 'opaque', status: 0 }),
+	}).then(({ resultado }) => {
+		assert.equal(resultado.codigo, 'api_bloqueada_por_navegador')
+		assert.equal(/funcionando/i.test(resultado.mensaje), false, 'mensaje: ' + resultado.mensaje)
 	})
 })
 
@@ -199,7 +226,7 @@ test('estructura: cada resultado trae título, mensaje y entre 2 y 4 pasos, dist
 			spa: () => Promise.resolve(respuesta_falsa(200, AHORA_MS)),
 			cors: () => Promise.resolve(respuesta_falsa(200, null)),
 		}),
-		correr({ spa: () => Promise.resolve(respuesta_falsa(200, AHORA_MS + 30 * 60 * 1000)) }),
+		correr({ spa: () => Promise.resolve(respuesta_falsa(200, AHORA_MS + 3 * 60 * 60 * 1000)) }),
 		correr({
 			spa: () => Promise.resolve(respuesta_falsa(200, AHORA_MS)),
 			no_cors: () => Promise.resolve({ type: 'opaque' }),
