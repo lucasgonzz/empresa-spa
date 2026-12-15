@@ -102,6 +102,26 @@ let address_store = __base_store({
 
 			return sucursales.reduce((menor, sucursal) => Number(sucursal.id) < Number(menor.id) ? sucursal : menor)
 		},
+		/**
+		 * Misión asistente-diario (R14): las sucursales del negocio con la principal primera y el
+		 * resto en su orden de siempre. Es para los selectores y campos donde conviene tenerla a mano
+		 * (Depósito DESTINO, repartir el stock); la lista del store NO se reordena, porque de ella
+		 * salen las columnas por sucursal del Listado. Sin principal definible (lista vacía) devuelve [].
+		 *
+		 * Siempre devuelve un arreglo nuevo: quien lo recibe puede usarlo sin temor a mutar `models`.
+		 *
+		 * @param {Object} state
+		 * @param {Object} getters
+		 * @returns {Array}
+		 */
+		con_la_principal_primero(state, getters) {
+			/** Principal (marcada, o su respaldo) o null si no hay sucursales. */
+			let principal = getters.principal
+			if (!principal) {
+				return []
+			}
+			return [principal].concat(getters.sucursales.filter(sucursal => sucursal.id != principal.id))
+		},
 	},
 })
 
