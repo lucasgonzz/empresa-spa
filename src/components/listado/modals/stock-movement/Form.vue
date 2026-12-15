@@ -292,7 +292,23 @@ export default {
 
 				return options
 			}
-			return this.getOptions({key: 'to_address_id', text: 'Deposito', store: 'address'})
+			/*
+				Misión asistente-diario (R14): la sucursal principal va primera, justo después de
+				«Seleccione». Se parte de las opciones de siempre (mismo texto por sucursal) y sólo
+				se cambia el orden con el getter, que no toca la lista del store.
+			*/
+			let opciones = this.getOptions({key: 'to_address_id', text: 'Deposito', store: 'address'})
+			let opciones_por_id = {}
+			opciones.slice(1).forEach(opcion => {
+				opciones_por_id[opcion.value] = opcion
+			})
+			let ordenadas = []
+			this.$store.getters['address/con_la_principal_primero'].forEach(sucursal => {
+				if (opciones_por_id[sucursal.id]) {
+					ordenadas.push(opciones_por_id[sucursal.id])
+				}
+			})
+			return [opciones[0]].concat(ordenadas)
 		}
 	},
 	data() {
