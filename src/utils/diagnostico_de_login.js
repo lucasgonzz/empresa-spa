@@ -237,9 +237,10 @@ function calcular_desfase(res, ahora_ms) {
  * @param {String} codigo Código decidido por `diagnosticar_conexion`.
  * @param {String} host Host de la API, para nombrarlo cuando corresponde.
  * @param {String} hora_local Hora de la PC (HH:MM), para nombrarla cuando corresponde.
+ * @param {Number|null} estado_api Estado HTTP con que contestó la API en la prueba 2 (null si no contestó).
  * @returns {{titulo: String, mensaje: String, pasos: Array<String>}}
  */
-function textos_del_codigo(codigo, host, hora_local) {
+function textos_del_codigo(codigo, host, hora_local, estado_api) {
 	switch (codigo) {
 		case 'sin_internet':
 			return {
@@ -252,9 +253,22 @@ function textos_del_codigo(codigo, host, hora_local) {
 				],
 			}
 		case 'servidor_responde':
+			// Enmienda v3: un 5xx (por ejemplo el 503 de mantenimiento de una actualización) también
+			// llega con CORS y cae acá; con ese estado NO se puede decir que el servidor anda ni que el
+			// corte fue pasajero, así que el texto depende del estado HTTP de la prueba 2.
+			if (typeof estado_api === 'number' && estado_api >= 500) {
+				return {
+					titulo: 'El servidor contestó con un error',
+					mensaje: 'El servidor del sistema contestó ahora con un error (HTTP ' + estado_api + '). Puede estar en una actualización o con un problema momentáneo.',
+					pasos: [
+						'Esperá unos minutos e intentá ingresar de nuevo.',
+						'Si sigue igual, copiá el detalle para soporte y avisanos.',
+					],
+				}
+			}
 			return {
-				titulo: 'La conexión se cortó un momento',
-				mensaje: 'El servidor del sistema está funcionando y respondió ahora. Fue un corte momentáneo.',
+				titulo: 'El servidor contestó ahora',
+				mensaje: 'El servidor del sistema contestó ahora, así que probablemente el corte fue pasajero. Probá iniciar sesión de nuevo.',
 				pasos: [
 					'Tocá «Iniciar sesión» de nuevo.',
 					'Si vuelve a pasar, copiá el detalle para soporte y mandanoslo.',
@@ -379,7 +393,7 @@ export function diagnosticar_conexion(opciones) {
 	function armar_resultado(codigo, pruebas) {
 		// Hora de la PC al momento de armar el resultado.
 		const ahora_ms = leer_ahora()
-		const textos = textos_del_codigo(codigo, host, formatear_hora_local(ahora_ms))
+		const textos = textos_del_codigo(codigo, host, formatear_hora_local(ahora_ms), pruebas.cors ? pruebas.cors.status : null)
 		return {
 			codigo,
 			titulo: textos.titulo,
