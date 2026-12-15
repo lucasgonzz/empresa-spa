@@ -30,11 +30,23 @@
 			:check_permissions="false">
 				<template #table_left_options="slotProps">
 					<div class="equivalent-articles__actions">
+						<div class="equivalent-articles__buttons">
+							<!-- Ver: abre el modal del artículo (no se ofrece dentro del propio modal, ver `in_equivalent_view_modal`). -->
+							<b-button
+							v-if="!in_equivalent_view_modal"
+							size="sm"
+							variant="outline-primary"
+							title="Ver artículo"
+							aria-label="Ver artículo"
+							@click.stop="$emit('view', item_of(slotProps.model))">
+								<i class="bi bi-eye"></i>
+							</b-button>
 						<b-button
 						v-if="can_edit"
 						size="sm"
 						variant="outline-danger"
 						@click.stop="remove_item(item_of(slotProps.model))">Quitar</b-button>
+						</div>
 						<!-- Codigo compartido: no es una propiedad del articulo, viene del vinculo. -->
 						<small
 						v-if="shared_codes_text(slotProps.model)"
@@ -77,6 +89,12 @@ import PropsToShow from '@/common-vue/components/view/header/props-to-show/Index
  * sin modificarlo). Es de presentación: emite `add` (id del artículo) y `remove` (id del artículo).
  */
 export default {
+	/* true cuando este bloque está dentro del modal del equivalente (ArticleViewModal). */
+	inject: {
+		in_equivalent_view_modal: {
+			default: false,
+		},
+	},
 	components: {
 		SearchComponent,
 		ListComponent,
@@ -218,6 +236,11 @@ export default {
 </script>
 <style lang="scss" scoped>
 /* Acciones de cada fila (Quitar + código compartido): en columna, sin cortar el texto a mitad de palabra. */
+.equivalent-articles__buttons {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 4px;
+}
 .equivalent-articles__actions {
 	display: flex;
 	flex-direction: column;

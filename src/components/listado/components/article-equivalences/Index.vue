@@ -1,5 +1,15 @@
 <template>
 	<section aria-label="Equivalencias" class="article-equivalences">
+		<!--
+			Modal del equivalente: fuera de los v-if de carga de abajo, para que no se destruya mientras
+			se recargan las equivalencias. No se monta dentro del propio modal (ver `in_equivalent_view_modal`).
+		-->
+		<article-view-modal
+		v-if="!in_equivalent_view_modal"
+		ref="view_modal"
+		@opened="view_open = true"
+		@saved="on_equivalent_saved"
+		@closed="on_view_closed"></article-view-modal>
 		<p v-if="!has_id" class="text-muted">Guardá el artículo para cargar equivalencias.</p>
 		<p v-else-if="loading" class="text-muted" role="status">Cargando equivalencias…</p>
 		<div v-else-if="load_failed" role="alert">
@@ -18,6 +28,7 @@
 				:model="model"
 				:can_edit="can_edit"
 				:same_article_warning="same_article_warning"
+				@view="open_view"
 				@add="add_equivalent"
 				@remove="remove_equivalent"></equivalent-articles>
 		</div>
@@ -31,7 +42,14 @@
  * emiten eventos. Las equivalencias salen de los códigos de referencia compartidos entre artículos.
  */
 export default {
+	/* true si este bloque vive dentro del modal de un equivalente (no se anida otro modal igual). */
+	inject: {
+		in_equivalent_view_modal: {
+			default: false,
+		},
+	},
 	components: {
+		ArticleViewModal: () => import('@/components/listado/components/article-equivalences/ArticleViewModal'),
 		ReferenceCodes: () => import('@/components/listado/components/article-equivalences/ReferenceCodes'),
 		EquivalentArticles: () => import('@/components/listado/components/article-equivalences/EquivalentArticles'),
 	},
@@ -58,6 +76,11 @@ export default {
 			request_error: '',
 			/* Descarta respuestas tardías de otro artículo. */
 			load_version: 0,
+			/*
+			 * El modal del equivalente está abierto: mientras tanto el store de artículo tiene el
+			 * equivalente (cambia `model.id`) y no hay que recargar las equivalencias del padre.
+			 */
+			view_open: false,
 		}
 	},
 	computed: {
@@ -75,6 +98,9 @@ export default {
 			immediate: true,
 			/* Vuelve a leer al cambiar de artículo (o cuando el alta recibe su id). */
 			handler() {
+				if (this.view_open) {
+					return
+				}
 				this.load_equivalences()
 			},
 		},
@@ -106,6 +132,61 @@ export default {
 		apply_payload(data) {
 			this.reference_codes = Array.isArray(data && data.reference_codes) ? data.reference_codes : []
 			this.equivalents = Array.isArray(data && data.equivalents) ? data.equivalents : []
+		},
+		/**
+		 * Abre el modal del equivalente (usa el modelo completo del payload o lo pide a la API).
+		 *
+		 * @param {Object} item Equivalente de la tabla.
+		 */
+		open_view(item) {
+			if (this.$refs.view_modal) {
+				this.$refs.view_modal.open(item.article, item.article_id)
+			}
+		},
+		/**
+		 * Se guardó el equivalente: actualiza su fila de inmediato con el modelo guardado.
+		 *
+		 * @param {Object} model Modelo guardado.
+		 */
+		on_equivalent_saved(model) {
+			const item = this.equivalents.find(candidate => Number(candidate.article_id) === Number(model.id))
+			if (item) {
+				this.$set(item, 'article', JSON.parse(JSON.stringify(model)))
+			}
+		},
+		/**
+		 * El modal del equivalente se cerró y el store ya tiene otra vez el artículo del padre.
+		 * Se libera el bloqueo del watcher recién después de que éste corrió, y si se guardó algo se
+		 * refresca la lista en silencio (sin el flag `loading`, que destruiría la tabla).
+		 *
+		 * @param {boolean} saved Se guardó algo en el modal.
+		 */
+		on_view_closed(saved) {
+			const self = this
+			this.$nextTick(function () {
+				self.view_open = false
+				if (saved) {
+					self.refresh_equivalences_silently()
+				}
+			})
+		},
+		/**
+		 * Vuelve a leer las equivalencias sin tocar `loading` ni el indicador global.
+		 *
+		 * @returns {Promise|undefined}
+		 */
+		refresh_equivalences_silently() {
+			if (!this.has_id) {
+				return
+			}
+			const version = ++this.load_version
+			return this.$api.get('article/' + this.model.id + '/equivalences', { skip_global_error_event: true })
+				.then(({ data }) => {
+					if (version === this.load_version) {
+						this.apply_payload(data)
+					}
+				})
+				.catch(() => {})
 		},
 		/**
 		 * Lee códigos y equivalentes del artículo (GET article/{id}/equivalences).
