@@ -40,7 +40,7 @@
 //
 // 🔴 4. Los articulos se identifican por el testid de su fila, nunca por posicion. El id real de un
 //    articulo creado al vuelo no se conoce de antemano, asi que la fila recien agregada se ubica
-//    con `.last()` sobre `[data-testid^="article-amount-"]` (las filas se agregan al final).
+//    con `.first()` sobre `[data-testid^="article-amount-"]` (las filas nuevas aparecen arriba).
 const { test, expect } = require('../fixtures')
 const { esperar_recursos_descargados } = require('../helpers/recursos')
 const { buscar_articulo } = require('../helpers/vender')
@@ -471,9 +471,8 @@ test.describe.serial('Compra: alta, cantidad recibida, flete, cuenta corriente y
 
 			await expect(filas_cantidad).toHaveCount(indice + 1)
 
-			// La fila recien agregada es la ultima: ModelForm las agrega siempre al final. Es la
-			// unica forma de ubicar un articulo creado al vuelo, cuyo id no se conoce de antemano.
-			const id = (await filas_cantidad.last().getAttribute('data-testid')).replace('article-amount-', '')
+			// La fila nueva aparece primero, incluso cuando el artículo se crea desde el buscador.
+			const id = (await filas_cantidad.first().getAttribute('data-testid')).replace('article-amount-', '')
 			contexto.ids[renglon.alias] = id
 
 			// completar_campo y no fill(): los inputs de ModelForm son controlados (local_value es

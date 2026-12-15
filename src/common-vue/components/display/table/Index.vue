@@ -168,7 +168,7 @@
 								</tr>	
 								<tr-component
 								v-for="model in list.models"
-								:key="model.id"
+								:key="relation_row_key(model, model.id)"
 								@onRowSelected="onRowSelected"
 								:pivot_parent_model="pivot_parent_model"
 								:model="model"
@@ -202,7 +202,7 @@
 							<tr-component
 							v-for="(model, i) in models"
 							:pivot_parent_model="pivot_parent_model"
-							:key="i"
+							:key="relation_row_key(model, i)"
 							:model="model"
 							:pivot="pivot"
 							:select_mode="_select_mode"
@@ -460,6 +460,9 @@ export default {
 		}, 1000)
 	},
 	created() {
+		/* Identidad local de las filas editables, incluidos modelos repetidos con pivotes distintos. */
+		this._relation_row_keys = new WeakMap()
+		this._next_relation_row_key = 0
 		// console.log('se creo tabla')
 		this.setHeight()
 		// Primer cálculo de filas del skeleton contra el alto real disponible.
@@ -987,6 +990,17 @@ export default {
 		},
 	},
 	methods: {
+		/** Conserva el DOM y los editores de cada fila al insertar otra al inicio. */
+		relation_row_key(model, fallback) {
+			if (!this.pivot && !this.is_from_has_many) {
+				return fallback
+			}
+
+			if (!this._relation_row_keys.has(model)) {
+				this._relation_row_keys.set(model, 'relation-' + this._next_relation_row_key++)
+			}
+			return this._relation_row_keys.get(model)
+		},
 		/**
 		 * Determina si una columna corresponde a slots de opciones laterales.
 		 *
