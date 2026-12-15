@@ -28,6 +28,7 @@
 			:rows="rows"
 			:accepting="!!(drag_state && drag_state.active && drag_state.accepting)"
 			:rejecting="!!(drag_state && drag_state.active && drag_state.rejecting)"
+			:removal_hint="removal_hint"
 			@drag_start="on_list_drag_start"></available-columns-list>
 
 			<div class="column-editor__content">
@@ -43,6 +44,7 @@
 <script>
 import AvailableColumnsList from './AvailableColumnsList'
 import DragLayer from './DragLayer'
+import { column_removal_hint } from '@/common-vue/helpers/column_editing'
 
 /**
  * Envoltorio del modo edición de columnas.
@@ -80,6 +82,17 @@ export default {
 		resize_state: {
 			type: Object,
 			default: null,
+		},
+	},
+	computed: {
+		/**
+		 * Cartel de la zona para sacar columnas de la lista: aparece desde que se empieza a mover una columna de la
+		 * tabla (no al arrastrar una propiedad desde la lista). Ver column_removal_hint.
+		 *
+		 * @returns {'none'|'remove'|'remove_over'|'blocked'|'blocked_over'}
+		 */
+		removal_hint() {
+			return column_removal_hint(this.drag_state)
 		},
 	},
 	methods: {
