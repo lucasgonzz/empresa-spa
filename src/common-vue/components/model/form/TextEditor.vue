@@ -13,6 +13,29 @@
 <script>
 import { VueEditor } from "vue2-editor"
 
+/**
+ * Indica si la persona tiene el foco en el editor: en el área de edición de Quill o, durante un
+ * pegado, en su contenedor auxiliar del portapapeles. Quill 1.3.7 (clipboard.onPaste) enfoca ese
+ * contenedor y aplica el delta con source 'user' ANTES de devolver el foco al editor, así que en
+ * ese instante hasFocus() es false aunque la persona esté pegando. La carga por `value` y la
+ * normalización ocurren sin foco en ninguno de los dos, por eso siguen sin contar.
+ * Es una función suelta (no un método) para no depender de `this`.
+ *
+ * @param {Object} quill Instancia de Quill del editor.
+ * @returns {boolean} true si el foco está en el editor o en el portapapeles de Quill.
+ */
+function is_user_editing(quill) {
+    if (quill.hasFocus()) {
+        return true
+    }
+    // Contenedor auxiliar donde Quill recibe el pegado (puede no existir en otras versiones).
+    const clipboard_container = quill.clipboard && quill.clipboard.container
+    if (!clipboard_container || typeof document === "undefined") {
+        return false
+    }
+    return document.activeElement === clipboard_container
+}
+
 export default {
     name: "TextEditor",
     components: { VueEditor },
@@ -30,6 +53,8 @@ export default {
          * emite `input`. En true sólo emite `input` cuando la persona cambió el texto (teclado, pegado,
          * barra de herramientas): el contenido que llega por `value` y la normalización de Quill al
          * cargarlo no emiten, así el modelo no se toca por abrir el editor.
+         * El pegado cuenta como cambio de la persona aunque Quill lo aplique con el foco todavía en su
+         * contenedor auxiliar del portapapeles (ver is_user_editing).
          */
         solo_cambio_de_usuario: {
             type: Boolean,
@@ -60,14 +85,23 @@ export default {
         }
     },
     methods: {
+        /**
+         * Atiende el cambio de texto de Quill. Sólo actúa en modo solo_cambio_de_usuario: emite `input`
+         * con el HTML cuando el cambio lo hizo la persona (teclado, barra, pegado).
+         *
+         * @param {Object} delta Cambio aplicado.
+         * @param {Object} old_delta Contenido anterior.
+         * @param {string} source Origen del cambio ('user', 'api' o 'silent').
+         * @returns {void}
+         */
         on_text_change(delta, old_delta, source) {
             if (!this.solo_cambio_de_usuario) {
                 return
             }
             const quill = this.$refs.editor && this.$refs.editor.quill
             // source 'user' solo no alcanza: Quill también lo usa al reescribir el HTML recién cargado.
-            // Un cambio real de la persona ocurre con el foco en el editor.
-            if (source !== "user" || !quill || !quill.hasFocus()) {
+            // Un cambio real de la persona ocurre con el foco en el editor o en el portapapeles de Quill.
+            if (source !== "user" || !quill || !is_user_editing(quill)) {
                 return
             }
             const html = quill.root.innerHTML
