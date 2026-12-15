@@ -241,7 +241,6 @@ import {
 	fallback_column_width_px,
 } from '@/common-vue/config/column_preference_defaults'
 import { choose_button_action, rows_changed } from '@/common-vue/helpers/column_editing'
-import { build_property_group_resolver } from '@/common-vue/helpers/column_preferences_helper'
 export default {
 	components: {
 		ColumnsPreferencesConfigModal,
@@ -1079,6 +1078,9 @@ export default {
 		 * @returns {{group_of_key: Function}}
 		 */
 		getSearchPropertyGroups() {
+			// require perezoso (como hace el propio helper con los modelos): el helper arrastra los generals de la app y
+			// no hace falta cargarlo hasta que se abre la configuración de columnas.
+			const { build_property_group_resolver } = require('@/common-vue/helpers/column_preferences_helper')
 			let model_properties = []
 			try {
 				model_properties = this.modelPropertiesFromName(this.model_name)
