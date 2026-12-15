@@ -85,6 +85,11 @@ class="cc-lista">
                     class="text-left"
                     variant="info"
                     @click="showDetails(model)">{{ model.detalle }}</b-button>
+                    <span
+                    v-if="model.third_party_client"
+                    class="cc-celda-detalle__tercero"
+                    :data-testid="'tercero-del-pago-' + model.id"
+                    :title="third_party_label(model.third_party_client)">Pagó: {{ third_party_label(model.third_party_client) }}</span>
                     <whatsapp-btn
                     v-if="envio_de_whatsapp(model)"
                     class="ml-auto flex-shrink-0"
@@ -187,6 +192,7 @@ import { consolidada_en } from '@/utils/consolidar_desde_cuenta_corriente'
 import { abre_detalle_propio, detalle_de_movimiento_manual } from '@/utils/detalle_movimiento_manual'
 import { filtrar_movimientos_por_unidad } from '@/utils/cuentas_por_unidad'
 import { envio_pedido_del_movimiento } from '@/utils/whatsapp_numeros_del_cliente'
+import { third_party_label } from '@/utils/third_party_payment'
 // El formatter global propText devuelve '&nbsp' para table_left_options y la columna «Detalle» (que en la cuenta de
 // un cliente se dibuja por ese slot) quedaba con el encabezado en blanco. Sólo en esta vista, el encabezado de esa
 // celda conserva su título; el resto de los fields los arma TableComponent.
@@ -346,6 +352,15 @@ export default {
     },
     methods: {
         consolidada_en,
+        /**
+         * Texto del cliente tercero que hizo un pago («Nombre (CUIT …)»).
+         *
+         * @param {Object} client Cliente tercero del movimiento.
+         * @returns {String}
+         */
+        third_party_label(client) {
+            return third_party_label(client)
+        },
         /**
          * Qué comprobante se manda por WhatsApp desde un movimiento (null = sin botón: saldo inicial, ajustes).
          * Sólo decide el tipo: la URL del PDF la arma WhatsappBtn con la API del comercio.
@@ -599,6 +614,14 @@ export default {
 	align-items: center
 	gap: 6px
 	width: 100%
+
+	// «Pagó: <tercero>»: se corta con elipsis para no empujar el botón de WhatsApp fuera de la fila.
+	&__tercero
+		min-width: 0
+		overflow: hidden
+		text-overflow: ellipsis
+		white-space: nowrap
+		color: var(--color-text-secondary)
 
 // ─── Modal del detalle de un movimiento manual (ticket #182) ───
 // El b-modal se renderiza fuera de este componente (portal), por eso el <style> es global.

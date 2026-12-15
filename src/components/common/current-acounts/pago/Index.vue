@@ -114,6 +114,24 @@ title="Pago">
             v-model="pago.description"></b-form-textarea>
         </b-form-group>
 
+        <!--
+            Pago de un tercero (misión pago-terceros-cc): sólo en la cuenta de un CLIENTE. Marcada, se elige
+            el cliente que en realidad hizo el pago; queda relacionado con el movimiento.
+        -->
+        <b-form-group
+        class="pago-cc__campo--ancho"
+        v-if="from_model_name == 'client'">
+            <b-form-checkbox
+            data-testid="pago-de-tercero"
+            v-model="pago_de_tercero">
+                Pago de un tercero
+            </b-form-checkbox>
+            <third-party-payer
+            v-if="pago_de_tercero"
+            v-model="tercero_del_pago"
+            :account_client_id="from_model.id"></third-party-payer>
+        </b-form-group>
+
         <b-form-group
         class="pago-cc__campo--ancho"
         description="Si se activa, solo quedara registrado en la cuenta corriente, pero no impactara en el saldo del cliente"
@@ -155,7 +173,9 @@ title="Pago">
 import PaymentMethods from '@/components/common/current-acounts/pago/PaymentMethods'
 import BtnLoader from '@/common-vue/components/BtnLoader'
 import SelectUnidadDeNegocio from '@/components/common/current-acounts/SelectUnidadDeNegocio'
+import ThirdPartyPayer from '@/components/common/current-acounts/pago/ThirdPartyPayer'
 import { parametros_de_unidad, unidad_sugerida_para_cobro } from '@/utils/cuentas_por_unidad'
+import { third_party_payload, third_party_error } from '@/utils/third_party_payment'
 
 import clients from '@/mixins/clients'
 import current_acounts from '@/mixins/current_acounts'
@@ -167,6 +187,7 @@ export default {
         PaymentMethods,
     	BtnLoader,
         SelectUnidadDeNegocio,
+        ThirdPartyPayer,
     },
     data() {
         return {
@@ -190,6 +211,9 @@ export default {
             // Unidad del cobro (null = sin unidad) y si la persona ya la eligió a mano (cuentas por unidad, c3).
             business_unit_id: null,
             unidad_tocada: false,
+            // Pago de un tercero: casilla y cliente elegido como tercero (sólo cuentas de clientes).
+            pago_de_tercero: false,
+            tercero_del_pago: null,
         }
     },
     computed: {
@@ -315,6 +339,8 @@ export default {
                     payment_plan_cuota: this.payment_plan_cuota,
                     // Cuentas por unidad (c3): sólo con la extensión y una unidad elegida; si no, el pedido de siempre.
                     ...parametros_de_unidad(this.business_unit_id, this.hasExtencion('multiempresa')),
+                    // Pago de un tercero: sólo viaja con la casilla marcada y un tercero elegido.
+                    ...third_party_payload(this.pago_de_tercero, this.tercero_del_pago, this.from_model_name),
         		}, {
                     skip_global_error_event: true,
                 })
@@ -464,6 +490,13 @@ export default {
                 // }
             }
 
+            // Pago de un tercero: con la casilla marcada hace falta un cliente distinto al de la cuenta.
+            let error_de_tercero = third_party_error(this.pago_de_tercero, this.tercero_del_pago, this.from_model.id)
+            if (error_de_tercero) {
+                this.$toast.error(error_de_tercero)
+                return false
+            }
+
             return true
         },
 
@@ -527,6 +560,8 @@ export default {
         clear() {
             this.business_unit_id = null
             this.unidad_tocada = false
+            this.pago_de_tercero = false
+            this.tercero_del_pago = null
             this.pago = {
                 current_date: true,
                 created_at: '',

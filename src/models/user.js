@@ -58,6 +58,21 @@ export default {
 
 
 		{
+			group_title: 'Buscador general',
+		},
+		{
+			// Preferencia compartida por el comercio. La configura el dueño desde General.
+			text: 'Buscar automáticamente',
+			key: 'global_search_auto_enabled',
+			type: 'checkbox',
+			value: 0,
+			v_if_function: 'is_owner_v_if_function',
+			descriptions: [
+				'El buscador general muestra los resultados dos segundos después de que dejás de escribir.',
+			],
+		},
+
+		{
 			group_title: 'Configuracion de precios',
 		},
 		{

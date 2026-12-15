@@ -61,6 +61,17 @@
 			</header>
 			<div class="agentes-canal">
 				<span>{{ texto_canal }}</span>
+				<!-- «Videos para anuncios» (misión meta-campanas-agente, E4): sólo el dueño, y sólo estando en el agente personal. -->
+				<button
+				v-if="puede_videos"
+				type="button"
+				class="agentes-canal__videos"
+				data-testid="agentes-videos-entrada"
+				:aria-pressed="String(videos_visible)"
+				@click="videos_abierto = !videos_abierto">
+					<i class="bi bi-camera-video" aria-hidden="true"></i>
+					Videos para anuncios
+				</button>
 				<a v-if="telefono" :href="'https://wa.me/' + telefono" target="_blank" rel="noopener noreferrer">
 					<icono nombre="whatsapp" :tamano="14"></icono>
 					+{{ telefono }}
@@ -68,7 +79,7 @@
 			</div>
 			<!-- Cambiar de agente desmonta el reproductor: no debe quedar audio en una pestaña oculta. -->
 			<catalogo-videos-prueba v-if="!guia_activa" :key="agente_activo" ref="videos_prueba"></catalogo-videos-prueba>
-			<div v-if="personal_visitado && puede_asistente" v-show="agente_activo === 'asistente'" class="agentes-espacio">
+			<div v-if="personal_visitado && puede_asistente" v-show="agente_activo === 'asistente' && !videos_visible" class="agentes-espacio">
 				<aside
 				v-if="agente_activo === 'asistente' && (!lista_es_cajon || sidebar_movil_abierta)"
 				class="asistente-ia-panel__sidebar"
@@ -117,6 +128,8 @@
 					</div>
 				</div>
 			</div>
+			<!-- Se arma sólo al abrirla: no pide nada a empresa-api hasta que el dueño la elige. -->
+			<videos-para-anuncios v-if="videos_visible" @cerrar="videos_abierto = false"></videos-para-anuncios>
 			<soporte
 			v-if="soporte_visitado && puede_soporte"
 			v-show="soporte_activo"
@@ -173,6 +186,8 @@ export default {
 		Soporte,
 		ReportesDiarios,
 		Informe: () => import('@/components/ia/Informe'),
+		// Se carga en otro chunk: lo usa sólo el dueño y sólo si abre «Videos para anuncios».
+		VideosParaAnuncios: () => import('@/components/asistente-ia/videos/Index'),
 		PantallaVacia,
 		Icono,
 		VenderResizer,
@@ -201,6 +216,8 @@ export default {
 			bandeja_cargada: false,
 			traslado_en_curso: false,
 			aviso_traslado: '',
+			// true cuando el dueño abrió «Videos para anuncios» (reemplaza al chat del agente personal).
+			videos_abierto: false,
 			panel_vigente: true,
 		}
 	},
@@ -222,6 +239,15 @@ export default {
 			return 'asistente'
 		},
 		guia_activa() { return this.agente_activo === 'guia' },
+		/**
+		 * «Videos para anuncios» es del dueño: `puede_asistente` ya es «dueño con la extensión de agentes»
+		 * (Anfitrion.vue lo arma con puede_entrar_al_mostrador, que excluye a los empleados y a las sesiones de
+		 * soporte). Se ofrece sólo estando en el agente personal.
+		 *
+		 * @returns {Boolean}
+		 */
+		puede_videos() { return this.puede_asistente && this.agente_activo === 'asistente' },
+		videos_visible() { return this.videos_abierto && this.puede_videos },
 		soporte_activo() { return this.agente_activo === 'soporte' },
 		tienda_url() { return url_de_tienda(this.owner && this.owner.online) },
 		/**
@@ -326,6 +352,7 @@ export default {
 		'$store.state.support_message.active_ticket_id'() { this.cerrar_videos_prueba() },
 		agente_activo(valor) {
 			this.sidebar_movil_abierta = false
+			this.videos_abierto = false
 			this.preparar_agente(valor)
 		},
 		/**
@@ -677,6 +704,22 @@ export default {
 
 .agentes-solo-sistema
 	justify-content: flex-start
+
+// La entrada «Videos para anuncios» de la barra del canal: un enlace con ícono, sin caja.
+.agentes-canal__videos
+	display: inline-flex
+	align-items: center
+	gap: 5px
+	padding: 0
+	border: 0
+	background: transparent
+	color: var(--ia-primario)
+	font-weight: 600
+	white-space: nowrap
+	&:hover, &:focus-visible
+		color: var(--ia-texto)
+	&[aria-pressed="true"]
+		color: var(--ia-texto)
 
 .agentes-informe
 	padding: 12px
