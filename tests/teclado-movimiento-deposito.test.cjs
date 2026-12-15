@@ -33,6 +33,7 @@ function armar_formulario(t, { model_name = 'provider_order', extension = false,
 	t.mock.method(console, 'log', () => {})
 	const doc = { activeElement: null }
 	const control = (visible = true) => ({
+		isConnected: true,
 		focus() { doc.activeElement = this },
 		getClientRects: () => visible ? [{}] : [],
 	})
@@ -65,6 +66,7 @@ function armar_formulario(t, { model_name = 'provider_order', extension = false,
 		},
 		$nextTick: fn => ticks.push(fn),
 		$store: {
+			state: { [model_name]: {} },
 			commit(nombre, payload) {
 				commits.push(nombre)
 				vm.model = payload.model
@@ -74,9 +76,11 @@ function armar_formulario(t, { model_name = 'provider_order', extension = false,
 		setModel(model) { vm.model = model },
 	}
 	global.document = doc
+	global.CSS = { escape: value => value }
 	global.getComputedStyle = () => ({ visibility: 'visible' })
 	t.after(() => {
 		delete global.document
+		delete global.CSS
 		delete global.getComputedStyle
 	})
 	const flush = () => {
@@ -175,6 +179,9 @@ test('un movimiento de depósito conserva dos filas independientes del mismo art
 	assert.deepEqual(vm.model.articles.map(fila => fila.pivot.amount), ['2', '8'])
 	assert.deepEqual(vm.model.articles.map(fila => fila.pivot.article_variant_id), [7, 6])
 	assert.equal(articulo.pivot, undefined)
+
+	vm.removeModel(prop, vm.model.articles[1])
+	assert.deepEqual(vm.model.articles.map(fila => fila.pivot.article_variant_id), [7])
 })
 
 test('un has_many seleccionable pone la fila arriba y enfoca su primer editor visible', t => {
@@ -197,4 +204,36 @@ test('sin campos editables y al elegir un duplicado rechazado se puede seguir de
 	seleccionar(formulario, { id: 24 }).hidden()
 	assert.equal(doc.activeElement, buscador)
 	assert.equal(vm.model.articles.length, 1)
+})
+
+test('Enter mientras se resalta la primera coincidencia elige esa fila y nunca intenta crear otra', () => {
+	const resultado = { id: 24 }
+	let elegido
+	let altas = 0
+	let avisos = 0
+	const modal_vm = {
+		...modal.methods,
+		auto_select: true,
+		selected_index: -1,
+		results: [resultado],
+		save_if_not_exist: true,
+		search_text: 'Pinza',
+		emitSetSelected(modelo) { elegido = modelo },
+		saveIfNotExist() { altas++ },
+		$toast: { error() { avisos++ } },
+	}
+	modal_vm.seleccionar_resultado()
+	assert.equal(elegido, resultado)
+	assert.equal(altas, 0)
+
+	modal_vm.auto_select = false
+	elegido = undefined
+	modal_vm.seleccionar_resultado()
+	assert.equal(elegido, undefined)
+	assert.equal(altas, 0)
+	assert.equal(avisos, 1)
+
+	modal_vm.results = []
+	modal_vm.seleccionar_resultado()
+	assert.equal(altas, 1)
 })
