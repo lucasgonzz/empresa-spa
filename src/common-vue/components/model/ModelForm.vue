@@ -124,6 +124,7 @@
 									
 									<field-search-input
 									v-else-if="useSearch(prop)"
+									:ref="'relation-search-' + prop.key"
 									:prop="prop"
 									:model="model"
 									:disabled="isDisabled(prop, form_to_filter)"
@@ -143,7 +144,7 @@
 									:function_props_to_send_to_api="prop.function_props_to_send_to_api"
 									:preference_scope="search_preference_scope(prop)"
 									@set-selected="setSelected"
-									@search-hidden="enfocar_cantidad_agregada(prop)">
+									@search-hidden="enfocar_fila_agregada(prop)">
 
 										<!--
 											A la derecha del buscador de la relacion: el boton que elige que
@@ -373,10 +374,11 @@
 								:prop="prop"
 								:model="model"
 								:parent_model_name="model_name"
-								:data-teclado-deposito="teclado_deposito_activo(prop) ? 'activo' : null"
+								:ref="'relation-table-' + prop.key"
+								:data-relation-table="prop.key"
 								:campo_pivot_requerido="teclado_deposito_activo(prop) ? 'amount' : null"
-								@keydown.enter.native.capture="enter_en_cantidad(prop, $event)"
-								@keyup.enter.native.capture="enter_en_cantidad(prop, $event)"
+								@keydown.enter.native.capture="enter_en_relacion(prop, $event)"
+								@keyup.enter.native.capture="enter_en_relacion(prop, $event)"
 								:show_columns_config_btn="!show_belongs_to_many_columns_btn(prop)"
 								:show_btn_remove_belongs_to_many="show_btn_remove_belongs_to_many"
 								@remove-model="removeModel(prop, $event)">
@@ -387,6 +389,10 @@
 
 									<has-many
 									v-else-if="prop.has_many"
+									:ref="'relation-table-' + prop.key"
+									:data-relation-table="prop.key"
+									@keydown.enter.native.capture="enter_en_relacion(prop, $event)"
+									@keyup.enter.native.capture="enter_en_relacion(prop, $event)"
 									@modelDeleted="has_many_deleted"
 									@modelSaved="has_many_saved"
 									@resizing="on_has_many_resizing"
@@ -580,11 +586,13 @@ import model_functions from '@/common-vue/mixins/model_functions'
 import { propiedades_de_cliente_desde_arca } from '@/utils/datos_de_arca_en_cliente'
 import {
 	belongs_to_many_columns_modal_id,
-	belongs_to_many_preference_type,
 	form_has_many_cols_from_store,
 	save_form_has_many_cols,
 	default_has_many_form_cols,
 } from '@/common-vue/helpers/column_preferences_helper'
+
+/* Controles de edición en línea. Tab conserva el orden de las columnas en el DOM. */
+const relation_editors = 'input:not([type="hidden"]):not([type="button"]):not([type="submit"]):not([type="reset"]):not([readonly]):not(:disabled), select:not(:disabled), textarea:not([readonly]):not(:disabled)'
 
 export default {
 	components: {
@@ -676,7 +684,8 @@ export default {
 	},
 	data() {
 		return {
-			fila_pendiente_de_foco: null,
+			/* Fila seleccionada que espera el cierre de su buscador. */
+			relacion_pendiente_de_foco: null,
 			/*
 				Guarda el último valor chequeado por cada `prop.key` para evitar requests duplicadas
 				cuando el usuario presiona Enter y el input pierde foco inmediatamente después.
@@ -1337,12 +1346,14 @@ export default {
 		open_belongs_to_many_columns_modal(prop) {
 			this.$bvModal.show(belongs_to_many_columns_modal_id(this.model_name, prop.key))
 		},
+		/** Elimina la fila elegida, aunque haya otra variante del mismo artículo. */
 		removeModel(prop, model) {
-			let index = this.model[prop.key].findIndex(_model => {
-				return _model.id == model.id 
-			})
-			this.model[prop.key].splice(index, 1)
-			this.check_relations_filtered(prop, model)
+			const filas = this.model[prop.key]
+			const index = filas.indexOf(model)
+			if (index !== -1) {
+				filas.splice(index, 1)
+				this.check_relations_filtered(prop, model)
+			}
 		},
 		check_relations_filtered(prop, deleted_model) {
 			let relations_filtered = this.$store.state[this.model_name].relations_filtered
@@ -1442,52 +1453,72 @@ export default {
 				&& !this.form_to_filter && !this.model.id
 				&& this.hasExtencion('teclado_nuevo_movimiento_deposito')
 		},
-		enfocar_cantidad_agregada(prop) {
-			if (prop.key !== 'articles' || !this.fila_pendiente_de_foco) {
+		/** Devuelve el buscador de esta propiedad, incluso si el formulario tiene otras relaciones. */
+		buscador_de_relacion(prop) {
+			const [campo] = this.$refs['relation-search-' + prop.key] || []
+			return campo && campo.$el.querySelector('input.input-search:not(:disabled)')
+		},
+		/** Registra la fila que debe recibir el foco y lo difiere hasta hidden si el modal está abierto. */
+		preparar_foco_de_relacion(prop, fila, result) {
+			if (this.form_to_filter || !this.useSearch(prop)) {
 				return
 			}
 
-			const fila = this.fila_pendiente_de_foco
-			this.fila_pendiente_de_foco = null
-			// Esperar a que BootstrapVue devuelva el foco y se renderice el pivote de la fila.
+			this.relacion_pendiente_de_foco = { key: prop.key, fila }
+			if (!result.search_modal_open) {
+				this.enfocar_fila_agregada(prop)
+			}
+		},
+		/** Espera el render y la restitución de foco de BootstrapVue antes de entrar a la fila. */
+		enfocar_fila_agregada(prop) {
+			const pendiente = this.relacion_pendiente_de_foco
+			if (!pendiente || pendiente.key !== prop.key) {
+				return
+			}
+
+			this.relacion_pendiente_de_foco = null
 			this.$nextTick(() => {
-				const buscador = this.$el.querySelector('input[id="deposit_movement-articles"]')
-				this.intentar_enfocar_cantidad(prop, fila, buscador, document.activeElement, 20)
+				const buscador = this.buscador_de_relacion(prop)
+				if (buscador && buscador.isConnected) {
+					buscador.focus()
+					this.intentar_enfocar_fila(prop, pendiente.fila, buscador, 24)
+				}
 			})
 		},
-		intentar_enfocar_cantidad(prop, fila, buscador, foco_al_cerrar, intentos) {
-			if (!buscador || !this.$el.isConnected || !this.teclado_deposito_activo(prop)) {
-				return
-			}
-			if (document.activeElement !== foco_al_cerrar) {
-				return
-			}
-
-			const tabla = this.$el.querySelector('[data-teclado-deposito="activo"]')
-			const indice = this.model.articles.length - 1
-			if (!tabla || this.model.articles[indice] !== fila) {
+		/** Espera componentes de tabla cargados bajo demanda mientras el foco siga en el buscador. */
+		intentar_enfocar_fila(prop, fila, buscador, intentos) {
+			const filas = this.model[prop.key]
+			if (!buscador.isConnected || document.activeElement !== buscador || !filas || filas[0] !== fila) {
 				return
 			}
 
-			const cantidades = tabla.querySelectorAll('input[data-testid^="article-amount-"]')
-			const cantidad = cantidades[indice]
-			if (cantidad) {
-				cantidad.focus()
+			/* La búsqueda se limita a esta tabla. Si se permite repetir el ID, la primera coincidencia es el alta. */
+			const [tabla] = this.$refs['relation-table-' + prop.key] || []
+			const modelo_relacionado = prop.belongs_to_many ? prop.store : prop.has_many.model_name
+			const fila_renderizada = tabla && tabla.$el.querySelector(
+				'tbody tr[data-testid="' + CSS.escape(modelo_relacionado + '-row-' + fila.id) + '"]'
+			)
+			const controles = fila_renderizada ? Array.from(fila_renderizada.querySelectorAll(relation_editors)) : []
+			const primer_control = controles.find(control => control.getClientRects().length && getComputedStyle(control).visibility === 'visible')
+			if (primer_control) {
+				primer_control.focus()
 			} else if (intentos > 0) {
-				setTimeout(() => this.intentar_enfocar_cantidad(prop, fila, buscador, foco_al_cerrar, intentos - 1), 50)
+				setTimeout(() => this.intentar_enfocar_fila(prop, fila, buscador, intentos - 1), 50)
 			}
 		},
-		enter_en_cantidad(prop, event) {
-			if (!this.teclado_deposito_activo(prop)
-				|| !event.target.matches('input[data-testid^="article-amount-"]')) {
+		/** Enter vuelve al buscador de la tabla. Tab y Mayús+Enter conservan su comportamiento nativo. */
+		enter_en_relacion(prop, event) {
+			if (this.form_to_filter || event.isComposing || event.shiftKey || event.ctrlKey || event.altKey || event.metaKey
+				|| !event.target.matches(relation_editors)
+				|| event.target.closest('[data-relation-table]') !== event.currentTarget) {
 				return
 			}
 
-			event.preventDefault()
-			event.stopPropagation()
-			if (event.type === 'keyup') {
-				const buscador = this.$el.querySelector('input[id="deposit_movement-articles"]')
-				if (buscador) {
+			const buscador = this.buscador_de_relacion(prop)
+			if (buscador) {
+				event.preventDefault()
+				event.stopPropagation()
+				if (event.type === 'keyup') {
 					buscador.focus()
 				}
 			}
@@ -1510,16 +1541,19 @@ export default {
 			}
 
 			if (prop.belongs_to_many) {
-				const carga_por_teclado = this.teclado_deposito_activo(prop)
-				let model_to_add = carga_por_teclado ? { ...result.model } : result.model
+				/* Cada fila tiene su propio pivote, incluso si el modelo se selecciona más de una vez. */
+				const model_to_add = { ...result.model }
 				if (this.checkBelongsToManyExist(prop, model_to_add, result)) {
 
 					this.setBelongsToManyPivotProps(prop, model_to_add, result)
 
 				}
 			} else if (prop.has_many && prop.has_many.models_from_parent_prop) {
-				this.model[prop.key].unshift(result.model)
+				/* La fila editable es independiente del resultado que conserva el buscador. */
+				const fila = { ...result.model }
+				this.model[prop.key].unshift(fila)
 				this.setModel(this.model, this.model_name, [], false)
+				this.preparar_foco_de_relacion(prop, fila, result)
 			} else if (prop.set_model_on_click_or_prop_with_query_if_null) {
 				if (result.model) {
 					this.setModel(result.model, this.model_name, [], false)
@@ -1705,6 +1739,7 @@ export default {
 			}
 			return true
 		},
+		/** Inicializa los valores del pivote e inserta la selección al comienzo de la relación. */
 		setBelongsToManyPivotProps(prop, model_to_add, result) {
 			if (prop.belongs_to_many.properties_to_set) {
 				model_to_add.pivot = {}
@@ -1727,189 +1762,14 @@ export default {
 					}
 				})
 			}
-			console.log('*********************')
-			console.log('asi estaba antes de agregar '+prop.key)
-			console.log(this.model)
-
-			this.model[prop.key].push(model_to_add)
-			// this.$set(this.model, prop.key, this.model[prop.key])
-
-			if (result.con_enter && this.teclado_deposito_activo(prop)) {
-				this.fila_pendiente_de_foco = model_to_add
-			} else {
-				this.setTableFocus(prop, model_to_add)
-			}
-
+			this.model[prop.key].unshift(model_to_add)
 			this.$store.commit(this.model_name+'/setModel', {
 				model: {
 					...this.model
 				},
 				properties: []
 			})
-
-			console.log('asi quedo despues de agregar '+prop.key)
-			console.log(this.model)
-			console.log('*********************')
-
-		},
-		/**
-		 * Deja el foco en el primer campo editable del pivote de la fila recien agregada (en una
-		 * compra, "Cantidad"), para poder tipear la cantidad sin tocar el mouse.
-		 *
-		 * 🔴 El fallo MEDIDO que esto arregla (17/8/2026) esta en primerInputDelPivote, no aca:
-		 * la version anterior apuntaba siempre a properties_to_set[0] del modelo y, con una
-		 * preferencia de columnas que oculte esa primera columna, buscaba un elemento que no existe
-		 * y no enfocaba nada. Reproducido en el slot con "Cantidad" oculta: el foco quedaba en el
-		 * buscador (provider_order-articles) en vez de ir a la fila nueva.
-		 *
-		 * Lo de reintentar es lo segundo, y es endurecimiento, no un fallo medido: el modelo se
-		 * agrega desde el modal del buscador (common-vue/components/search/Modal.vue), que emite
-		 * setSelected y CIERRA el modal en la misma vuelta. Mientras el modal se cierra --~300 ms de
-		 * transicion-- b-modal tiene su trampa de foco puesta (enforce-focus devuelve adentro
-		 * cualquier focusin de afuera) y al terminar le devuelve el foco al elemento que lo abrio,
-		 * que es el buscador. Un unico focus() a los 300 ms cae justo en esa ventana y depende de
-		 * ganar una carrera. Medido en el slot, hoy la gana; no hay motivo para dejarlo atado a eso.
-		 *
-		 * Se reintenta hasta que el foco QUEDA --document.activeElement es el input-- y no una
-		 * cantidad fija de veces: esa es la condicion real, no una espera a ojo. En cuanto queda, el
-		 * ciclo corta, asi que no le pelea el foco al usuario si el usuario ya eligio otro campo.
-		 *
-		 * @param {Object} prop propiedad belongs_to_many a la que se agrego el modelo.
-		 * @param {Object} model_to_add modelo recien agregado; su id arma el nombre de la clase.
-		 * @returns {void}
-		 */
-		setTableFocus(prop, model_to_add) {
-			if (!prop.belongs_to_many.properties_to_set || !prop.belongs_to_many.properties_to_set.length) {
-				return
-			}
-
-			let self = this
-			let intentos = 0
-			// 24 x 50 ms = 1,2 s: mas que la transicion de cierre del modal y que el devolver-foco
-			// que dispara al terminar, con margen para una maquina cargada (seis slots a la vez).
-			let maximo_de_intentos = 24
-
-			let intentar = function() {
-				let input = self.primerInputDelPivote(prop, model_to_add)
-
-				if (input) {
-					if (document.activeElement === input) {
-						return
-					}
-					input.focus()
-				}
-
-				intentos++
-				if (intentos < maximo_de_intentos) {
-					setTimeout(intentar, 50)
-				}
-			}
-
-			setTimeout(intentar, 50)
-		},
-		/**
-		 * Primer campo editable del pivote que EXISTE en el DOM para la fila recien agregada.
-		 *
-		 * No se toma properties_to_set[0] a ciegas: desde que las columnas de una relacion se
-		 * pueden configurar por usuario (form/BelongsToManyTable.vue), la primera columna declarada
-		 * en el modelo puede estar oculta para quien esta cargando (por eso se chequea que exista en
-		 * el DOM) y ademas puede estar reordenada (por eso se recorre en propertiesToSetEnOrdenConfigurado,
-		 * no en el orden estatico del modelo). El foco tiene que ir al primer campo que esa persona
-		 * realmente ve, en la posicion en la que lo ve.
-		 *
-		 * El nombre de la clase es el mismo que arma PivotProp.vue con inputId(prop): usa el model_name
-		 * que le llega, que BelongsToManyTable arma con prop.store (no con belongs_to_many.model_name,
-		 * que algunos modelos no declaran -- ej. order.js, commission.js -- y ahi el foco no encontraba
-		 * nada). Se toma el ultimo elemento, no el primero, por el mismo motivo que la version anterior
-		 * de este metodo: si la misma fila esta dibujada por dos tablas a la vez, la de mas abajo en el
-		 * DOM es la que el usuario esta usando.
-		 *
-		 * @param {Object} prop propiedad belongs_to_many.
-		 * @param {Object} model_to_add modelo recien agregado.
-		 * Si la columna configurada primero es un checkbox, la clase no queda en el <input> sino
-		 * en el <div> contenedor que arma BootstrapVue (custom-control custom-checkbox) -- ahi
-		 * .focus() no hace nada porque un div sin tabindex no es enfocable. Por eso el elemento
-		 * encontrado se resuelve con controlEnfocableDentroDe antes de aceptarlo: si no hay ningun
-		 * control real adentro, se sigue buscando en la siguiente columna en vez de quedar
-		 * enganchado en un elemento que nunca va a recibir el foco.
-		 *
-		 * @returns {HTMLElement|null} el input, o null si todavia no se dibujo ninguno.
-		 */
-		primerInputDelPivote(prop, model_to_add) {
-			let table_model_name = prop.store || prop.belongs_to_many.model_name
-			let encontrado = null
-			this.propertiesToSetEnOrdenConfigurado(prop).forEach(prop_to_set => {
-				if (encontrado) {
-					return
-				}
-				let class_name = table_model_name+'-'+prop_to_set.key+'-'+model_to_add.id
-				let elements = document.getElementsByClassName(class_name)
-				if (elements.length) {
-					encontrado = this.controlEnfocableDentroDe(elements[elements.length-1])
-				}
-			})
-			return encontrado
-		},
-		/**
-		 * Control nativo enfocable dentro de la celda del pivote que coincidio por clase.
-		 *
-		 * La mayoria de los tipos de pivote (text, number, textarea, select) ponen la clase
-		 * directo en el elemento nativo, asi que ese elemento ya es el control. b-form-checkbox
-		 * es la excepcion: BootstrapVue pone la clase en el <div class="custom-control
-		 * custom-checkbox"> que arma como raiz, no en el <input type="checkbox"> real que dibuja
-		 * adentro -- hay que bajar un nivel para encontrar algo enfocable.
-		 *
-		 * @param {HTMLElement} element elemento encontrado por su clase (inputId de PivotProp.vue).
-		 * @returns {HTMLElement|null} el control enfocable, o null si no hay ninguno adentro.
-		 */
-		controlEnfocableDentroDe(element) {
-			let tags_enfocables = ['INPUT', 'SELECT', 'TEXTAREA']
-			if (tags_enfocables.indexOf(element.tagName) != -1) {
-				return element
-			}
-			return element.querySelector('input, select, textarea')
-		},
-		/**
-		 * properties_to_set del modelo, reordenadas segun la preferencia de columnas que el usuario
-		 * guardo para esta tabla (mismo preference_type que arma BelongsToManyTable/ColumnsPreferencesConfigModal).
-		 * Sin preferencia guardada, o sin prop.store para leerla, devuelve el orden estatico declarado
-		 * en el modelo (comportamiento de siempre). Las properties_to_set que se agregaron al modelo
-		 * despues de que el usuario guardo su configuracion (sin fila en la preferencia) van al final,
-		 * en el orden en que estan declaradas.
-		 *
-		 * @param {Object} prop propiedad belongs_to_many.
-		 * @returns {Array} copia de properties_to_set en el orden a recorrer para buscar el foco.
-		 */
-		propertiesToSetEnOrdenConfigurado(prop) {
-			let properties_to_set = prop.belongs_to_many.properties_to_set
-
-			if (!prop.store) {
-				return properties_to_set
-			}
-
-			let preference_columns = this.tableColumnPreferenceColumnsFromStore(
-				prop.store,
-				belongs_to_many_preference_type(this.model_name, prop.key)
-			)
-			if (!preference_columns || !preference_columns.length) {
-				return properties_to_set
-			}
-
-			let order_by_key = {}
-			preference_columns.forEach(column => {
-				if ((column.source || 'model_prop') == 'pivot_set') {
-					order_by_key[column.key] = Number(column.order)
-				}
-			})
-
-			return properties_to_set.slice().sort((a, b) => {
-				let order_a = typeof order_by_key[a.key] == 'undefined' ? Infinity : order_by_key[a.key]
-				let order_b = typeof order_by_key[b.key] == 'undefined' ? Infinity : order_by_key[b.key]
-				if (order_a == order_b) {
-					return 0
-				}
-				return order_a - order_b
-			})
+			this.preparar_foco_de_relacion(prop, model_to_add, result)
 		},
 		clickEnter(prop) {
 			/*

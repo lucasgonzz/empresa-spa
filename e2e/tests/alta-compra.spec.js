@@ -84,16 +84,16 @@ test.describe('Compras: alta de compra completa', () => {
 
 			await search_and_select(page, 'provider_order-articles', article.name)
 
-			// La fila recien seleccionada se agrega siempre al final (ver e2e/README.md).
+			// La fila recien seleccionada se agrega al principio (ver e2e/README.md).
 			const amount_input = page.locator('[data-testid^="article-amount-"]')
 			await expect(amount_input).toHaveCount(rows_before + 1)
-			const last_amount_input = amount_input.last()
-			const row_testid = await last_amount_input.getAttribute('data-testid')
+			const new_amount_input = amount_input.first()
+			const row_testid = await new_amount_input.getAttribute('data-testid')
 			// row_testid tiene forma "article-amount-<id>": derivamos el id de fila para
 			// construir los selectores de "received" y "cost" de la MISMA fila.
 			const row_id = row_testid.replace('article-amount-', '')
 
-			await last_amount_input.fill(AMOUNT_PEDIDO)
+			await new_amount_input.fill(AMOUNT_PEDIDO)
 
 			if (article.increased_cost) {
 				// Simula un aumento: se sobreescribe el costo prefildeado con uno mayor.

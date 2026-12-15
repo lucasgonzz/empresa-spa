@@ -2128,10 +2128,13 @@ export default {
 				return
 			}
 			if (!this.loading) {
-				if (this.selected_index != -1 && this.results.length) {
-					// this.$emit('setSelected', this.results[this.selected_index])
-					this.emitSetSelected(this.results[this.selected_index], this.modal_visible)
-				} else if (this.save_if_not_exist && ('' + this.search_text).trim()) {
+				/* En las relaciones, Enter puede llegar antes del resaltado de la primera coincidencia. */
+				const relacion = this.prop && (this.prop.belongs_to_many
+					|| (this.prop.has_many && this.prop.has_many.models_from_parent_prop))
+				const resultado = this.results[this.selected_index] || (relacion && this.auto_select && this.results[0])
+				if (resultado) {
+					this.emitSetSelected(resultado, this.modal_visible)
+				} else if ((!relacion || !this.results.length) && this.save_if_not_exist && ('' + this.search_text).trim()) {
 					if (
 						this.tax_id_afip_lookup_on_second_enter
 						&& this.model_name === 'client'
