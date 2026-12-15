@@ -246,6 +246,15 @@ export default {
 }
 </script>
 <style lang="scss" scoped>
+/*
+ * La tabla común dibuja arriba la barra de paginación (clase `table-filter-pagination-wrap`, de
+ * display/table/pagination/Index.vue) con los totales del store `article`, es decir los del listado de
+ * artículos que está detrás de la ficha ("13 resultados", páginas, "Por página"). Acá la tabla tiene sólo
+ * los equivalentes, así que esa barra engaña y tocarla recargaría el listado de atrás: se oculta.
+ */
+.equivalent-articles ::v-deep .table-filter-pagination-wrap {
+	display: none;
+}
 /* Acciones de cada fila (Quitar + código compartido): en columna, sin cortar el texto a mitad de palabra. */
 .equivalent-articles__buttons {
 	display: flex;
