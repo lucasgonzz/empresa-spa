@@ -87,6 +87,12 @@ import {
 /* Milisegundos que se espera sin cambios en la venta antes de consultar. */
 const DEBOUNCE_MS = 400
 
+/*
+	La fila de diferencia sólo se muestra si supera $0,01 (PLAN §2.1 punto 7). La tolerancia de 1e-9
+	absorbe el ruido de punto flotante: 5316,07 - 5316,06 da 0,010000000000218 y es un centavo exacto.
+*/
+const UMBRAL_DIFERENCIA = 0.01 + 1e-9
+
 export default {
 	name: 'ResumenFiscalFacturaA',
 	data() {
@@ -236,7 +242,7 @@ export default {
 		 * @returns {boolean}
 		 */
 		hay_diferencia() {
-			return this.importes !== null && Math.abs(this.diferencia) > 0.005
+			return this.importes !== null && Math.abs(this.diferencia) > UMBRAL_DIFERENCIA
 		},
 
 		/**
@@ -400,9 +406,10 @@ export default {
 </script>
 
 <style scoped lang="sass">
-/* Bloque del resumen: más angosto en tipografía que el total, se lee en el scroll horizontal de la barra */
+/* Bloque del resumen: tablita compacta que se lee junto al total; en teléfono entra en el scroll de la barra */
 .resumen-fiscal
-	gap: 1px
+	gap: 2px
+	min-width: 230px
 	max-width: 340px
 	color: var(--color-text-primary, #212529)
 
@@ -423,9 +430,13 @@ export default {
 
 .resumen-fiscal__fila--total
 	font-weight: 700
+	color: var(--color-text-success-strong, #198754)
 
+/* Importes alineados a la derecha entre filas (cifras de igual ancho) */
 .resumen-fiscal__monto
+	margin-left: auto
 	text-align: right
+	font-variant-numeric: tabular-nums
 
 /* Mensajes de estado: calculando, vacío, faltan datos, error */
 .resumen-fiscal__aviso
@@ -440,3 +451,14 @@ export default {
 .resumen-fiscal__reintentar
 	align-self: flex-start
 	padding: 0
+
+// Teléfono: la barra es una fila con scroll horizontal; el bloque nunca es más ancho que la pantalla
+// (descontando el margen de la barra), así que al desplazarla se lee entero, sin cortar ni desbordar.
+@media screen and (max-width: 767px)
+	.resumen-fiscal
+		min-width: 0
+		max-width: calc(100vw - 48px)
+
+	.resumen-fiscal__aviso
+		white-space: normal
+</style>

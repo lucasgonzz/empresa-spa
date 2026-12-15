@@ -59,9 +59,16 @@ test('UI-1 el bloque <style> está cerrado y no queda vacío para el compilador 
 	assert.match(estilo.content, /\.resumen-fiscal__fila/)
 })
 
+test('UI-1 el SASS del componente compila (un comentario multilínea mal indentado rompe el build)', () => {
+	const sass = require('sass')
+	const css = sass.renderSync({ data: estilo_del_componente().content, indentedSyntax: true }).css.toString()
+	assert.match(css, /\.resumen-fiscal__fila\s*\{/)
+	assert.doesNotMatch(estilo_del_componente().content, /^ +\S/m, 'el SASS se indenta sólo con tabs')
+})
+
 test('UI-2 cada fila es una tablita: flex con el rótulo a la izquierda y el importe a la derecha', () => {
 	const css = estilo_del_componente().content
-	const regla = css.match(/\.resumen-fiscal__fila\s*\n((?:\t[^\n]*\n?)+)/)
+	const regla = css.match(/^\.resumen-fiscal__fila\s*\n((?:\t[^\n]*\n?)+)/m)
 	assert.ok(regla, 'falta la regla de .resumen-fiscal__fila')
 	assert.match(regla[1], /display:\s*flex/)
 	assert.match(regla[1], /justify-content:\s*space-between/)
