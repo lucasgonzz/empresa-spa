@@ -4,7 +4,7 @@
 	<article-view-modal
 	ref="ver_equivalente"
 	@saved="refrescar_busqueda"></article-view-modal>
-	
+
 	<!-- <article-charts></article-charts>
 
 	<stock-min></stock-min>
