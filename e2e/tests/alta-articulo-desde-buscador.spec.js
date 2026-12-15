@@ -75,10 +75,10 @@ test.describe('Compras: alta de articulo desde el buscador', () => {
 		// provider_order.js) y lo agrega a la compra. El modal se cierra solo al terminar.
 		await articles_modal_input.press('Enter')
 
-		// 3. Verificar que el articulo quedo agregado (nueva fila al final de la tabla de articulos).
+		// 3. Verificar que el articulo quedo agregado (nueva fila al principio de la tabla de articulos).
 		const amount_inputs = page.locator('[data-testid^="article-amount-"]')
 		await expect(amount_inputs).toHaveCount(rows_before + 1)
-		const new_row_amount_input = amount_inputs.last()
+		const new_row_amount_input = amount_inputs.first()
 		const row_testid = await new_row_amount_input.getAttribute('data-testid')
 		const row_id = row_testid.replace('article-amount-', '')
 

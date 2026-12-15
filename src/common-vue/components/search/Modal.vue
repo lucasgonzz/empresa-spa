@@ -2128,10 +2128,11 @@ export default {
 				return
 			}
 			if (!this.loading) {
-				if (this.selected_index != -1 && this.results.length) {
-					// this.$emit('setSelected', this.results[this.selected_index])
-					this.emitSetSelected(this.results[this.selected_index], this.modal_visible)
-				} else if (this.save_if_not_exist && ('' + this.search_text).trim()) {
+				/* El resaltado se actualiza de forma diferida; Enter puede llegar con resultados y sin índice. */
+				const resultado = this.results[this.selected_index] || (this.auto_select && this.results[0])
+				if (resultado) {
+					this.emitSetSelected(resultado, this.modal_visible)
+				} else if (!this.results.length && this.save_if_not_exist && ('' + this.search_text).trim()) {
 					if (
 						this.tax_id_afip_lookup_on_second_enter
 						&& this.model_name === 'client'

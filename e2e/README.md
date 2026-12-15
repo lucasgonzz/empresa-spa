@@ -456,8 +456,8 @@ por campo — se sigue la misma convencion que ya usaban los atributos `id`/`dus
   `data-testid="<model_name_de_la_fila>-<key>-<id_de_la_fila>"`. Ejemplos: `article-amount-123`,
   `article-received-123`, `article-cost-123` (cantidad/recibida/costo del articulo con id 123 en
   la compra). Como el id real de un articulo recien creado no se conoce de antemano, los tests
-  ubican la fila recien agregada con `.last()` sobre `[data-testid^="article-amount-"]` (las
-  filas se agregan siempre al final, ver `ModelForm.vue` linea ~1311).
+  ubican la fila recién agregada con `.first()` sobre `[data-testid^="article-amount-"]`.
+  El formulario pone las filas nuevas al principio de la relación.
 - **Celda de una fila que se edita en linea porque el modelo esta incompleto (`Tr.vue`,
   `show_in_input_if`)**: `data-testid="<model_name>-<key>-<id>-editable"`. Ejemplo:
   `article-name-47-editable` (el nombre de un articulo recien creado, que nace con

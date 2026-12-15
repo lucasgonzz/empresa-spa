@@ -6,6 +6,7 @@
     	:model_name="model_name"></model>
 
 		<search-modal
+		ref="search_modal"
 		:_id="_id"
 		:set_first_row_selected="set_first_row_selected"
 		:limpiar_resultados_de_busqueda="limpiar_resultados_de_busqueda"
@@ -792,6 +793,7 @@ export default {
 				input.setSelectionRange(valor.length, valor.length)
 			}
 		},
+		/** Informa si todavía debe cerrarse el modal para que el consumidor pueda mover el foco. */
 		setSelected(model, results, con_enter = false) {
 			console.log('se va a emitir setSelected con results:')
 			console.log(results)
@@ -803,6 +805,7 @@ export default {
 				received_model: this.model,				
 				results: results,
 				con_enter,
+				search_modal_open: !!(this.$refs && this.$refs.search_modal && this.$refs.search_modal.modal_visible),
 			})
 			if (this.clear_query) {
 				this.query = ''
