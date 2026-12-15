@@ -25,7 +25,8 @@
 			<message-bubble
 			v-for="message in messages"
 			:key="message.id"
-			:message="message"></message-bubble>
+			:message="message"
+			@corregir="abrir_correccion"></message-bubble>
 
 			<!-- Progreso del agente (espera, armando la respuesta): una burbuja saliente al final del
 			flujo, antes de la viñeta de simulación. Se dibuja sola sólo si hay algo en curso. -->
@@ -38,15 +39,22 @@
 			<simulated-message-composer
 			:chat="chat"></simulated-message-composer>
 		</div>
+
+		<!-- Modal de «Corregir» una respuesta del agente (una instancia por Messages: el sidebar y la vista completa
+		no chocan porque el id lleva el _uid). -->
+		<correction-modal
+		ref="correction_modal"></correction-modal>
 	</div>
 </template>
 <script>
 import AgentProgressBubble from '@/components/whatsapp/conversation/AgentProgressBubble'
+import CorrectionModal from '@/components/whatsapp/conversation/CorrectionModal'
 import MessageBubble from '@/components/whatsapp/conversation/MessageBubble'
 import SimulatedMessageComposer from '@/components/whatsapp/conversation/SimulatedMessageComposer'
 export default {
 	components: {
 		AgentProgressBubble,
+		CorrectionModal,
 		MessageBubble,
 		SimulatedMessageComposer,
 	},
@@ -167,6 +175,16 @@ export default {
 		}
 	},
 	methods: {
+		/**
+		 * Abre el modal de «Corregir» para la respuesta del agente que tocó el usuario.
+		 *
+		 * @param {Object} message Mensaje del agente que se quiere corregir.
+		 */
+		abrir_correccion(message) {
+			if (this.$refs.correction_modal) {
+				this.$refs.correction_modal.abrir(message)
+			}
+		},
 		scrollToBottom() {
 			if (this.$refs.container) {
 				this.seguir_ultimo_mensaje = true

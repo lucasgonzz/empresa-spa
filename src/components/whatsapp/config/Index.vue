@@ -3,13 +3,14 @@
 		<div class="whatsapp-settings">
 			<nav class="whatsapp-settings__nav" aria-label="Configuración del agente">
 				<div class="whatsapp-settings__brand"><span>✦</span><div>Tu agente<small>WhatsApp</small></div></div>
-				<button v-for="item in secciones" :key="item.key" type="button" :data-agent-section="item.key" :aria-label="item.label" :class="{ 'is-active': tab === item.key }" :aria-current="tab === item.key ? 'page' : null" @click="tab = item.key"><i :class="item.icon"></i><span>{{ item.label }}</span></button>
+				<button v-for="item in secciones" :key="item.key" type="button" :data-agent-section="item.key" :aria-label="item.label" :class="{ 'is-active': tab === item.key }" :aria-current="tab === item.key ? 'page' : null" @click="tab = item.key"><i :class="item.icon"></i><span>{{ item.label }}</span><em v-if="item.key === 'aprendizajes' && pendientes_count > 0" class="whatsapp-settings__badge" :title="pendientes_count + ' reglas esperan tu decisión'">{{ pendientes_count }}</em></button>
 				<div v-if="modo_demostracion" class="whatsapp-settings__demo"><i class="bi bi-stars"></i><strong>Modo demo</strong><p>Probá con mensajes simulados. No le llega nada a nadie.</p></div>
 			</nav>
 			<main class="whatsapp-settings__contenido">
 				<header class="whatsapp-settings__header"><div><small>CONFIGURACIÓN DEL AGENTE</small><h2>{{ seccion.label }}</h2><p>{{ seccion.descripcion }}</p></div><button type="button" aria-label="Cerrar configuración" @click="$bvModal.hide('whatsapp-config')"><i class="bi bi-x-lg"></i></button></header>
 				<agent-config v-show="es_agente" :section="tab"></agent-config>
 				<connection-config v-if="tab === 'conexion'"></connection-config>
+				<agent-learnings v-if="tab === 'aprendizajes'"></agent-learnings>
 				<templates v-if="tab === 'plantillas'"></templates>
 			</main>
 		</div>
@@ -17,10 +18,11 @@
 </template>
 <script>
 import AgentConfig from '@/components/whatsapp/config/AgentConfig'
+import AgentLearnings from '@/components/whatsapp/config/aprendizajes/Index'
 import ConnectionConfig from '@/components/whatsapp/config/ConnectionConfig'
 import Templates from '@/components/whatsapp/config/Templates'
 export default {
-	components: { AgentConfig, ConnectionConfig, Templates },
+	components: { AgentConfig, AgentLearnings, ConnectionConfig, Templates },
 	data() {
 		return {
 			tab: 'personalidad',
@@ -29,6 +31,7 @@ export default {
 				{ key: 'objetivo', label: 'Objetivo', icon: 'bi bi-bullseye', descripcion: 'Definí hacia dónde querés llevar la conversación.' },
 				{ key: 'conocimiento', label: 'Conocimiento', icon: 'bi bi-lightbulb', descripcion: 'Contale sobre tu rubro y cómo asesorar a tus clientes.' },
 				{ key: 'respuestas', label: 'Respuestas y pruebas', icon: 'bi bi-chat-dots', descripcion: 'Ajustá la respuesta automática y probá con mensajes simulados.' },
+				{ key: 'aprendizajes', label: 'Aprendizajes', icon: 'bi bi-mortarboard', descripcion: 'Lo que tu agente aprendió de las correcciones del equipo.' },
 				{ key: 'plantillas', label: 'Plantillas', icon: 'bi bi-file-earmark-text', descripcion: 'Tus mensajes para comprobantes, avisos y seguimientos.' },
 				{ key: 'conexion', label: 'Conexión', icon: 'bi bi-plug', descripcion: 'El número de WhatsApp y su conexión con el negocio.' },
 			],
@@ -37,9 +40,17 @@ export default {
 	computed: {
 		seccion() { return this.secciones.find(item => item.key === this.tab) || this.secciones[0] },
 		es_agente() { return ['personalidad', 'objetivo', 'conocimiento', 'respuestas'].indexOf(this.tab) !== -1 },
+		// Reglas propuestas que esperan la decisión del dueño (badge de la sección Aprendizajes).
+		pendientes_count() { let data = this.$store.state.whatsapp_agent_learning.data; return data ? data.pendientes_count : 0 },
 		modo_demostracion() { let config = this.$store.state.whatsapp_bot_config.models[0]; return !!(config && config.modo_demostracion) },
 	},
-	methods: { onShown() { this.$store.dispatch('whatsapp_bot_config/getModels') } },
+	methods: {
+		// Al abrir el modal se cargan la configuración y los aprendizajes (para el badge de pendientes).
+		onShown() {
+			this.$store.dispatch('whatsapp_bot_config/getModels')
+			this.$store.dispatch('whatsapp_agent_learning/fetch').catch(function () {})
+		},
+	},
 }
 </script>
 <style lang="sass">
@@ -79,6 +90,17 @@ export default {
 			font-weight: 700
 		&:hover
 			background: #e9edf7
+.whatsapp-settings__nav > button .whatsapp-settings__badge
+	margin-left: auto
+	min-width: 20px
+	padding: 1px 6px
+	border-radius: 10px
+	background: #4d5dbb
+	color: #fff
+	font-size: 11px
+	font-style: normal
+	font-weight: 700
+	text-align: center
 .whatsapp-settings__brand
 	display: flex
 	align-items: center
