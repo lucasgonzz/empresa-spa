@@ -105,7 +105,14 @@ export default {
                 return
             }
             const html = quill.root.innerHTML
-            this.$emit("input", html === "<p><br></p>" ? "" : html)
+            // Editor vacío: getLength() cuenta el salto de línea final (1 = sin contenido) y una imagen
+            // sola cuenta como 1 más, así que no se toma por vacío. Con Ctrl+A + Supr el párrafo puede
+            // conservar sus clases (<p class="ql-align-center"><br></p>), por eso no alcanza comparar el
+            // HTML. Sin getLength (quill reducido) se usa la comparación exacta de siempre.
+            const is_empty = typeof quill.getLength === "function"
+                ? quill.getLength() <= 1
+                : html === "<p><br></p>"
+            this.$emit("input", is_empty ? "" : html)
         }
     },
     watch: {
