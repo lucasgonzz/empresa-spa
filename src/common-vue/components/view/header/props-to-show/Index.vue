@@ -9,7 +9,8 @@
 		<modal-component
 		ref="preferences_modal"
 		:model_name="model_name"
-		:preference_scope="preference_scope"></modal-component>
+		:preference_scope="preference_scope"
+		:keep_module_filters="keep_module_filters"></modal-component>
 
 		<!-- Un solo icono, del set de Bootstrap Icons como el resto de la barra. Antes eran DOS
 		     iconos apilados dentro del mismo boton (ojo + lista), el unico caso asi de toda la
@@ -64,6 +65,11 @@ export default {
 		preference_scope: {
 			type: String,
 			default: null,
+		},
+		/* Ver la prop homónima en Modal.vue: guardar columnas no limpia filtros ni recarga el listado del modelo. */
+		keep_module_filters: {
+			type: Boolean,
+			default: false,
 		},
 	},
 	computed: {
