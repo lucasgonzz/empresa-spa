@@ -220,6 +220,15 @@ export default {
 			type: 'number',
 		},
 		{
+			// Misión soporte-t234-m72 (ticket #234): opción por comercio, apagada por defecto. Se oculta si la API
+			// todavía no manda la clave (backend sin migrar), igual que sus vecinas de configuración reciente.
+			text: 'Mostrar la foto completa en las tarjetas de búsqueda y de categorías',
+			key: 'mostrar_foto_completa_en_tarjetas',
+			type: 'checkbox',
+			v_if_function: 'mostrar_si_la_api_manda_la_clave',
+			description: 'Solo para la plantilla ComercioCity. Si se activa, los resultados de búsqueda y el listado de productos de una categoría, subcategoría o marca muestran la foto entera dentro del mismo cuadro, sin recortarla; si la foto no es cuadrada quedan márgenes blancos a los costados o arriba y abajo. La ficha del producto, el inicio y el resto de la tienda quedan igual. Las plantillas Moderno y Clásico ya muestran la foto entera.',
+		},
+		{
 			text: 'Tamaño de letra en descripcion de articulos (px)',
 			key: 'article_description_font_size',
 			type: 'number',
