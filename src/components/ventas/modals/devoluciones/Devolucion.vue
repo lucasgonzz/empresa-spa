@@ -40,7 +40,7 @@
 			<table>
 				<thead>
 					<tr>
-						<th>Artículo</th>
+						<th>{{ encabezado }}</th>
 						<th class="devolucion__num">Cantidad</th>
 						<th class="devolucion__num">Precio</th>
 						<th class="devolucion__num">Subtotal</th>
@@ -48,7 +48,7 @@
 				</thead>
 				<tbody>
 					<tr
-					v-for="(articulo, index) in devolucion.articulos"
+					v-for="(articulo, index) in renglones"
 					:key="index">
 						<td>{{ articulo.nombre }}</td>
 						<td class="devolucion__num">{{ articulo.cantidad }}</td>
@@ -86,6 +86,27 @@ export default {
 		},
 	},
 	computed: {
+		/**
+		 * Renglones de la tabla: artículos, servicios y conceptos (los dos últimos sólo vienen en el detalle por cliente).
+		 *
+		 * @returns {Array}
+		 */
+		renglones() {
+			return [
+				...(this.devolucion.articulos || []),
+				...(this.devolucion.servicios || []),
+				...(this.devolucion.conceptos || []),
+			]
+		},
+		/**
+		 * Encabezado de la primera columna: Concepto si hay servicios o conceptos, si no Artículo.
+		 *
+		 * @returns {string}
+		 */
+		encabezado() {
+			const hay = (this.devolucion.servicios || []).length || (this.devolucion.conceptos || []).length
+			return hay ? 'Concepto' : 'Artículo'
+		},
 		/**
 		 * Fecha de la devolución como dd/mm/aaaa hh:mm.
 		 *

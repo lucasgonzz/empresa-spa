@@ -22,6 +22,13 @@
 				v-if="es_compra"></buscador-proveedor>
 				<buscador-cliente
 				v-else></buscador-cliente>
+
+				<!-- Notas anteriores del cliente elegido; key por cliente para no mezclar respuestas. -->
+				<historial-cliente
+				v-if="client_for_history"
+				:key="client_for_history.id"
+				:client_id="client_for_history.id"
+				:client_name="client_for_history.name"></historial-cliente>
 			</div>
 		</div>
 
@@ -36,6 +43,7 @@ export default {
 		BuscadorCliente: () => import('@/components/devoluciones/components/origen/BuscadorCliente'),
 		BuscadorProveedor: () => import('@/components/devoluciones/components/origen/BuscadorProveedor'),
 		ResumenComprobante: () => import('@/components/devoluciones/components/origen/ResumenComprobante'),
+		HistorialCliente: () => import('@/components/devoluciones/components/origen/HistorialCliente'),
 	},
 	computed: {
 		/**
@@ -56,6 +64,25 @@ export default {
 				return !!state.provider_order
 			}
 			return !!state.sale
+		},
+		/**
+		 * Cliente para el que se ofrece el historial de devoluciones: modo Venta, cliente elegido,
+		 * sin venta cargada y sin número escrito (los espacios cuentan como vacío).
+		 *
+		 * @returns {Object|null} {id, name} o null si no aplica.
+		 */
+		client_for_history() {
+			let state = this.$store.state.devoluciones
+			if (this.es_compra || state.sale || !state.client || !state.client.id) {
+				return null
+			}
+			if (String(state.num_sale || '').trim() !== '') {
+				return null
+			}
+			return {
+				id: state.client.id,
+				name: state.client.name || '',
+			}
 		},
 		/**
 		 * @returns {String} Bajada de la tarjeta según el modo.
