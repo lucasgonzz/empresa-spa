@@ -305,6 +305,11 @@ export default {
 			chats_con_seguimiento: 0,
 			pedidos_para_confirmar: 0,
 			consultas_pendientes: 0,
+			// Misión errores-whatsapp-resumen: grupo «Errores» del tablero. `errores_disponible` es false
+			// contra una API que todavía no los manda (entonces no se pinta el grupo ni suma al menú).
+			errores_disponible: false,
+			errores_sin_ver: 0,
+			errores_por_tipo: [],
 		},
 	},
 	mutations: {
@@ -563,6 +568,10 @@ export default {
 				chats_con_seguimiento: Number(value && value.chats_con_seguimiento) || 0,
 				pedidos_para_confirmar: Number(value && value.pedidos_para_confirmar) || 0,
 				consultas_pendientes: Number(value && value.consultas_pendientes) || 0,
+				// Errores de WhatsApp (misión errores-whatsapp-resumen): con payload viejo, false / 0 / [].
+				errores_disponible: Boolean(value && value.errores_disponible),
+				errores_sin_ver: Number(value && value.errores_sin_ver) || 0,
+				errores_por_tipo: value && Array.isArray(value.errores_por_tipo) ? value.errores_por_tipo : [],
 			}
 		},
 	},

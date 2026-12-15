@@ -9,24 +9,50 @@
 		<section v-for="grupo in grupos" :key="grupo.titulo" class="whatsapp-dashboard__grupo">
 			<h3>{{ grupo.titulo }}</h3>
 			<div class="whatsapp-dashboard__grilla">
-				<div
-				v-for="tarjeta in grupo.tarjetas"
-				:key="tarjeta.key"
-				class="whatsapp-dashboard__tarjeta"
-				:class="tarjeta.clase"
-				:data-tour="tarjeta.tour">
-					<i class="whatsapp-dashboard__icono bi" :class="tarjeta.icono" aria-hidden="true"></i>
-					<div class="whatsapp-dashboard__contenido">
-						<span class="whatsapp-dashboard__valor">{{ tarjeta.valor }}</span>
-						<span class="whatsapp-dashboard__etiqueta">{{ tarjeta.etiqueta }}</span>
-						<small v-if="tarjeta.detalle" class="whatsapp-dashboard__detalle">{{ tarjeta.detalle }}</small>
+				<template v-for="tarjeta in grupo.tarjetas">
+					<!-- Tarjeta clicable (grupo Errores): se opera con mouse y con teclado (Tab + Enter). -->
+					<div
+					v-if="tarjeta.clicable"
+					:key="tarjeta.key"
+					class="whatsapp-dashboard__tarjeta whatsapp-dashboard__tarjeta--clicable"
+					:class="tarjeta.clase"
+					:data-tour="tarjeta.tour"
+					role="button"
+					tabindex="0"
+					@click="abrir_errores(tarjeta)"
+					@keyup.enter="abrir_errores(tarjeta)">
+						<i class="whatsapp-dashboard__icono bi" :class="tarjeta.icono" aria-hidden="true"></i>
+						<div class="whatsapp-dashboard__contenido">
+							<span class="whatsapp-dashboard__valor">{{ tarjeta.valor }}</span>
+							<span class="whatsapp-dashboard__etiqueta">{{ tarjeta.etiqueta }}</span>
+							<small v-if="tarjeta.detalle" class="whatsapp-dashboard__detalle">{{ tarjeta.detalle }}</small>
+							<small v-if="tarjeta.sin_ver > 0" class="whatsapp-dashboard__detalle whatsapp-dashboard__sin-ver">{{ tarjeta.sin_ver }} sin ver</small>
+						</div>
 					</div>
-				</div>
+					<div
+					v-else
+					:key="tarjeta.key"
+					class="whatsapp-dashboard__tarjeta"
+					:class="tarjeta.clase"
+					:data-tour="tarjeta.tour">
+						<i class="whatsapp-dashboard__icono bi" :class="tarjeta.icono" aria-hidden="true"></i>
+						<div class="whatsapp-dashboard__contenido">
+							<span class="whatsapp-dashboard__valor">{{ tarjeta.valor }}</span>
+							<span class="whatsapp-dashboard__etiqueta">{{ tarjeta.etiqueta }}</span>
+							<small v-if="tarjeta.detalle" class="whatsapp-dashboard__detalle">{{ tarjeta.detalle }}</small>
+							<small v-if="tarjeta.sin_ver > 0" class="whatsapp-dashboard__detalle whatsapp-dashboard__sin-ver">{{ tarjeta.sin_ver }} sin ver</small>
+						</div>
+					</div>
+				</template>
 			</div>
 		</section>
+		<errores-modal :tarjeta="tarjeta_abierta"></errores-modal>
 	</div>
 </template>
 <script>
+import ErroresModal from '@/components/whatsapp/dashboard/ErroresModal'
+import { armar_tarjetas_de_errores } from '@/components/whatsapp/dashboard/tarjetas_de_errores'
+
 /**
  * Tablero fijo del módulo de WhatsApp (misión whatsapp-tablero-clientes, 14/9/2026): tres
  * tarjetas con el estado de la bandeja completa, a la derecha de la lista de chats.
@@ -49,10 +75,19 @@
  * diferencia de las tres primeras, estas SÍ salen de un endpoint propio
  * (GET api/article-embeddings/estado, store `article_embeddings_estado`), porque no hay ningún
  * store de artículos con estos contadores ya cargado en memoria.
+ *
+ * Desde la misión errores-whatsapp-resumen (15/12/2026) hay un cuarto grupo, «Errores»: mensajes que
+ * no se guardaron, no se pudieron enviar, etc. Sale del resumen del store del chat (`errores_*`, ya
+ * refrescado por el broadcast) y cada tarjeta abre `ErroresModal`. Va primero si hay errores sin ver.
  */
 export default {
+	components: {
+		ErroresModal,
+	},
 	data() {
 		return {
+			// Tarjeta de errores cuyo modal se abrió (la lee ErroresModal para saber el tipo).
+			tarjeta_abierta: null,
 			// Guarda de idempotencia de escuchar_embeddings_terminados(): ver el docblock de ese
 			// metodo.
 			escuchando_embeddings_terminados: false,
@@ -60,11 +95,27 @@ export default {
 	},
 	computed: {
 		grupos() {
-			return [
+			let grupos = [
 				{ titulo: 'Conversaciones', tarjetas: this.tarjetas.slice(0, 3) },
 				{ titulo: 'Seguimiento del agente', tarjetas: this.tarjetas.filter(t => ['pedidos_para_confirmar', 'consultas_pendientes'].includes(t.key)) },
 				{ titulo: 'Análisis del catálogo', tarjetas: this.tarjetas.filter(t => t.key.startsWith('embeddings_')) },
-			].filter(grupo => grupo.tarjetas.length)
+			]
+			// Grupo «Errores»: arriba de todo si hay algún error sin ver, si no al final.
+			const grupo_errores = { titulo: 'Errores', tarjetas: this.tarjetas_de_errores }
+			if (this.errores_sin_ver > 0) {
+				grupos.unshift(grupo_errores)
+			} else {
+				grupos.push(grupo_errores)
+			}
+			return grupos.filter(grupo => grupo.tarjetas.length)
+		},
+		/** Tarjetas del grupo «Errores», armadas desde el resumen del store (vacías contra una API vieja). */
+		tarjetas_de_errores() {
+			return armar_tarjetas_de_errores(this.$store.state.whatsapp_chat.resumen)
+		},
+		/** Cantidad de errores que nadie marcó como vistos. */
+		errores_sin_ver() {
+			return Number(this.$store.state.whatsapp_chat.resumen.errores_sin_ver) || 0
 		},
 		tarjetas() {
 			let tarjetas = [
@@ -167,6 +218,21 @@ export default {
 		}
 	},
 	methods: {
+		/**
+		 * Abre el modal de errores del tipo de la tarjeta (las tarjetas no clicables no hacen nada).
+		 *
+		 * @param {Object} tarjeta Tarjeta del grupo «Errores».
+		 * @returns {void}
+		 */
+		abrir_errores(tarjeta) {
+			if (!tarjeta.clicable) {
+				return
+			}
+			this.tarjeta_abierta = tarjeta
+			this.$nextTick(() => {
+				this.$bvModal.show('whatsapp-errores')
+			})
+		},
 		/**
 		 * Pide los tres contadores de embeddings y, si hay una tanda generándose, se queda
 		 * escuchando el mismo canal que ya usa el toast global de "se generaron N artículos"
@@ -291,4 +357,21 @@ export default {
 	&__tarjeta--seguimiento &__icono
 		color: var(--wa-seguimiento-texto)
 		background: var(--wa-seguimiento-bg)
+	// Grupo «Errores» (misión errores-whatsapp-resumen): tarjetas clicables, con ícono de fondo rojo suave.
+	&__tarjeta--clicable
+		cursor: pointer
+		&:hover, &:focus-visible
+			border-color: var(--wa-sin-responder-borde)
+	&__tarjeta--error &__icono, &__tarjeta--sin-errores &__icono
+		color: var(--wa-sin-responder-texto)
+		background: var(--wa-sin-responder-bg)
+	&__tarjeta--sin-errores &__icono
+		color: var(--wa-sender)
+		background: var(--wa-burbuja-out)
+	// Con errores sin ver el número va en rojo.
+	&__tarjeta--error--sin-ver &__valor
+		color: var(--wa-error)
+	&__sin-ver
+		font-weight: 600
+		color: var(--wa-error)
 </style>

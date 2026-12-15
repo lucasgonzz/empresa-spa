@@ -225,6 +225,7 @@ import platform_connector from '@/store/platform_connector'
 import whatsapp_agent_learning from '@/store/whatsapp_agent_learning'
 import whatsapp_bot_config from '@/store/whatsapp_bot_config'
 import whatsapp_chat from '@/store/whatsapp_chat'
+import whatsapp_errores from '@/store/whatsapp_errores'
 import whatsapp_template from '@/store/whatsapp_template'
 
 // Chat del asistente IA (botón flotante + panel, extensión agentes_ia).
@@ -554,6 +555,7 @@ export default new Vuex.Store({
         whatsapp_agent_learning,
         whatsapp_bot_config,
         whatsapp_chat,
+        whatsapp_errores,
         whatsapp_template,
 
         ai_chat,

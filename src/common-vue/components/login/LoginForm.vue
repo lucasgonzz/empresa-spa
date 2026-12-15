@@ -104,6 +104,58 @@
 			:loader="loading"
 			variant="primary"
 		/>
+		<!--
+			Autodiagnóstico de conexión (misión servian-login-otro-dispositivo): aparece cuando el login falla
+			sin respuesta del servidor. Dice la causa probable y deja copiar el detalle para soporte.
+		-->
+		<div
+			v-if="diagnosticando || diagnostico"
+			class="login-form__diagnostic"
+			data-testid="login-diagnostico-conexion"
+		>
+			<b-alert
+				show
+				variant="warning"
+				class="mb-0"
+			>
+				<div v-if="diagnosticando">
+					Revisando la conexión…
+				</div>
+				<div v-else>
+					<strong class="login-form__diagnostic-title">{{ diagnostico.titulo }}</strong>
+					<p class="login-form__diagnostic-text">
+						{{ diagnostico.mensaje }}
+					</p>
+					<ul class="login-form__diagnostic-steps">
+						<li
+							v-for="(paso, indice) in diagnostico.pasos"
+							:key="indice"
+						>
+							{{ paso }}
+						</li>
+					</ul>
+					<b-button
+						size="sm"
+						variant="outline-secondary"
+						data-testid="login-diagnostico-copiar"
+						@click="copiar_detalle_diagnostico"
+					>
+						{{ detalle_copiado ? 'Detalle copiado' : 'Copiar detalle para soporte' }}
+					</b-button>
+					<details
+						ref="diagnostico_detalle_caja"
+						class="login-form__diagnostic-details"
+					>
+						<summary>Detalle técnico</summary>
+						<pre
+							ref="diagnostico_detalle_texto"
+							class="login-form__diagnostic-pre"
+							data-testid="login-diagnostico-detalle"
+						>{{ diagnostico.detalle }}</pre>
+					</details>
+				</div>
+			</b-alert>
+		</div>
 		<!-- Recuperar contraseña: visible en los dos layouts (en el partido llevaba v-if y nunca se dibujaba) -->
 		<div class="login-form__forgot-wrap">
 			<b-link
@@ -156,6 +208,7 @@
 import BtnLoader from '@/common-vue/components/BtnLoader'
 import { es_respuesta_de_actualizacion } from '@/utils/actualizacion_del_sistema'
 import { es_respuesta_de_bloqueo } from '@/utils/sistema_bloqueado'
+import { diagnosticar_conexion, es_error_de_red } from '@/utils/diagnostico_de_login'
 
 export default {
 	components: {
@@ -184,6 +237,14 @@ export default {
 			wait_minutes: 0,
 			/** Evita doble click mientras /login-forzado está en vuelo. */
 			forcing_login: false,
+			/** Resultado del autodiagnóstico de conexión ({codigo, titulo, mensaje, pasos, detalle}) o null. */
+			diagnostico: null,
+			/** Verdadero mientras corren las pruebas del autodiagnóstico. */
+			diagnosticando: false,
+			/** Verdadero un momento después de copiar el detalle para soporte (cambia el texto del botón). */
+			detalle_copiado: false,
+			/** Número del último diagnóstico lanzado: descarta resultados viejos si se reintenta el login. */
+			diagnostico_secuencia: 0,
 		}
 	},
 	computed: {
@@ -236,6 +297,11 @@ export default {
 			this.sync_autofill_values()
 
 			if (this.check() && !this.loading) {
+				// Un nuevo intento borra el diagnóstico anterior (y descarta el que estuviera corriendo).
+				this.diagnostico_secuencia++
+				this.diagnostico = null
+				this.diagnosticando = false
+				this.detalle_copiado = false
 				this.loading = true
 				this.$axios.get('/sanctum/csrf-cookie')
 					.then(() => {
@@ -281,9 +347,93 @@ export default {
 						if (es_respuesta_de_bloqueo(err)) {
 							return
 						}
+						/*
+							Falla de conexión (misión servian-login-otro-dispositivo, 15/12/2026): el pedido no obtuvo
+							respuesta del servidor. «Recargá la página» no ayuda: se prueba el acceso a la API y se
+							muestra la causa probable. El toast global de main.js («No pudimos conectarnos…») sigue.
+						*/
+						if (es_error_de_red(err)) {
+							this.diagnosticar_falla_de_conexion()
+							return
+						}
 						this.$toast.error('Error al ingresar. Recargá la página e intentá de nuevo.')
 					})
 			}
+		},
+		/**
+		 * Corre el autodiagnóstico de conexión cuando el login falló sin respuesta del servidor y deja el
+		 * resultado en `diagnostico`. No bloquea el formulario: `loading` ya volvió a false.
+		 *
+		 * @returns {void}
+		 */
+		diagnosticar_falla_de_conexion() {
+			// Referencia al componente dentro de los callbacks de la promesa.
+			let self = this
+			// Número de este diagnóstico: si el usuario reintenta, el resultado viejo se descarta.
+			let secuencia = ++this.diagnostico_secuencia
+			this.diagnostico = null
+			this.detalle_copiado = false
+			this.diagnosticando = true
+			// Dirección de la API sin la barra final ni el «/api» del final (el util agrega «/api/...»).
+			let api_url = String(this.$axios.defaults.baseURL || '').replace(/\/+$/, '').replace(/\/api$/, '')
+			diagnosticar_conexion({
+				api_url: api_url,
+				spa_url: window.location.origin,
+				en_linea: navigator.onLine,
+				user_agent: navigator.userAgent,
+			}).then(function (resultado) {
+				if (secuencia !== self.diagnostico_secuencia) {
+					return
+				}
+				self.diagnostico = resultado
+				self.diagnosticando = false
+			})
+		},
+		/**
+		 * Copia al portapapeles el detalle técnico del diagnóstico para mandarlo a soporte. Si el navegador
+		 * no tiene portapapeles (o lo rechaza), abre «Detalle técnico» y deja el texto seleccionado.
+		 *
+		 * @returns {void}
+		 */
+		copiar_detalle_diagnostico() {
+			if (!this.diagnostico) {
+				return
+			}
+			// Referencia al componente dentro de los callbacks de la promesa.
+			let self = this
+			// Texto a copiar.
+			let detalle = this.diagnostico.detalle
+			if (navigator.clipboard && navigator.clipboard.writeText) {
+				navigator.clipboard.writeText(detalle)
+					.then(function () {
+						self.detalle_copiado = true
+					})
+					.catch(function () {
+						self.seleccionar_detalle_diagnostico()
+					})
+				return
+			}
+			this.seleccionar_detalle_diagnostico()
+		},
+		/**
+		 * Abre «Detalle técnico» y selecciona su texto para que la persona lo copie con Ctrl+C.
+		 *
+		 * @returns {void}
+		 */
+		seleccionar_detalle_diagnostico() {
+			// Caja desplegable y texto del detalle.
+			let caja = this.$refs.diagnostico_detalle_caja
+			let texto = this.$refs.diagnostico_detalle_texto
+			if (!caja || !texto) {
+				return
+			}
+			caja.open = true
+			// Selección del contenido completo del <pre>.
+			let rango = document.createRange()
+			rango.selectNodeContents(texto)
+			let seleccion = window.getSelection()
+			seleccion.removeAllRanges()
+			seleccion.addRange(rango)
 		},
 		/**
 		 * Botón del modal "cuenta en uso en otro dispositivo": vuelve a mandar las mismas
@@ -476,6 +626,30 @@ export default {
 .login-form__forgot-link:hover
 	color: var(--color-primary, #007bff)
 	text-decoration: underline
+
+// Autodiagnóstico de conexión: bloque de aviso debajo del botón de ingreso
+.login-form__diagnostic
+	margin-top: 1rem
+	font-size: 0.875rem
+
+.login-form__diagnostic-text
+	margin: 0.25rem 0 0.5rem
+
+.login-form__diagnostic-steps
+	// La lista hereda el centrado del formulario: se alinea a la izquierda con sus puntos por fuera.
+	text-align: left
+	list-style: disc outside
+	padding-left: 1.25rem
+	margin-bottom: 0.75rem
+
+.login-form__diagnostic-details
+	margin-top: 0.75rem
+
+.login-form__diagnostic-pre
+	white-space: pre-wrap
+	word-break: break-word
+	font-size: 0.75rem
+	margin: 0.5rem 0 0
 
 // ─── Layout split-screen (réplica del mockup de referencia) ───
 .login-form--split

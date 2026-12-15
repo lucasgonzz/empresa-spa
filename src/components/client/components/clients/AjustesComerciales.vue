@@ -32,7 +32,7 @@
 								:input_id="'cliente-'+grupo.servicios"
 								:disabled="disabled"
 								:value="opcion_activa(grupo.servicios)"
-								@input="$set(model, grupo.servicios, $event)">
+								@input="guardar_opcion(grupo.servicios, $event)">
 								Aplicar {{ grupo.titulo.toLowerCase() }} en los servicios
 							</vender-toggle>
 						</div>
@@ -42,7 +42,7 @@
 								:input_id="'cliente-'+grupo.precios"
 								:disabled="disabled"
 								:value="opcion_activa(grupo.precios)"
-								@input="$set(model, grupo.precios, $event)">
+								@input="guardar_opcion(grupo.precios, $event)">
 								Aplicar {{ grupo.titulo.toLowerCase() }} directamente a los precios de los artículos en Vender
 							</vender-toggle>
 						</div>
@@ -64,6 +64,33 @@ export default {
 		/* Modelo editable de la ficha de cliente. */
 		model: { type: Object, required: true },
 		disabled: { type: Boolean, default: false },
+	},
+	/**
+	 * Estado local que SE DIBUJA. El formulario genérico de clientes (common-vue/components/model/Index.vue,
+	 * computed `model()`) entrega una copia plana `{ ...model }` que Vue 2 no observa: escribir en ella con
+	 * `$set` no avisa a nadie, así que dibujar desde `model` dejaba a los interruptores con la lista del
+	 * primer dibujo y cada clic partía de ella (se perdían los marcados anteriores). Por eso lo dibujado
+	 * vive acá, en datos propios reactivos, y el modelo sólo se escribe para que el formulario lo guarde
+	 * (mismo patrón que CreateBuyer.vue y FieldCheckboxToggle.vue).
+	 *
+	 * @returns {{seleccion: Object, opciones: Object}} Ids marcados por relación y las cuatro opciones.
+	 */
+	data() {
+		return this.leer_estado_del_modelo()
+	},
+	watch: {
+		/**
+		 * Cuando el formulario pasa a otro cliente o al modelo devuelto por el guardado (cambia la identidad
+		 * del prop), el editor se reinicia desde ese modelo. Sin `deep`: las escrituras propias del editor
+		 * no deben reiniciarlo.
+		 *
+		 * @returns {void}
+		 */
+		model() {
+			let estado = this.leer_estado_del_modelo()
+			this.seleccion = estado.seleccion
+			this.opciones = estado.opciones
+		},
 	},
 	computed: {
 		/** Datos de cada panel, con los mismos porcentajes válidos que usa Vender. */
@@ -95,19 +122,78 @@ export default {
 		},
 	},
 	methods: {
-		/** Convierte el valor de API a booleano para el interruptor compartido. */
+		/**
+		 * Lee del modelo recibido lo que el editor dibuja.
+		 *
+		 * @returns {{seleccion: Object, opciones: Object}} `seleccion`: ids marcados de descuentos y
+		 *   recargos; `opciones`: las cuatro preferencias (servicios y precios de artículos) en 0/1/boolean.
+		 */
+		leer_estado_del_modelo() {
+			// Ids marcados por relación, con el tipo que usan los catálogos.
+			let seleccion = { discounts: [], surchages: [] }
+			Object.keys(seleccion).forEach(relacion => {
+				(this.model[relacion] || []).forEach(ajuste => {
+					seleccion[relacion].push(ajuste.id)
+				})
+			})
+			// Preferencias tal cual las trae el modelo (se convierten a booleano al dibujar).
+			let opciones = {}
+			;['discounts_in_services', 'surchages_in_services', 'discounts_in_article_prices', 'surchages_in_article_prices'].forEach(campo => {
+				opciones[campo] = this.model[campo]
+			})
+			return { seleccion, opciones }
+		},
+		/**
+		 * Convierte el valor guardado de una preferencia a booleano para el interruptor compartido.
+		 *
+		 * @param {string} campo Nombre del campo (ej. `discounts_in_services`).
+		 * @returns {boolean}
+		 */
 		opcion_activa(campo) {
-			return Number(this.model[campo]) === 1
+			return Number(this.opciones[campo]) === 1
 		},
-		/** Lee los ids con el tipo que usan los catálogos para marcar los interruptores. */
+		/**
+		 * Ids marcados de una relación, tomados del estado local reactivo (no del modelo).
+		 *
+		 * @param {string} relacion `discounts` o `surchages`.
+		 * @returns {Array<number>}
+		 */
 		ids_seleccionados(relacion) {
-			return (this.model[relacion] || []).map(ajuste => ajuste.id)
+			return this.seleccion[relacion]
 		},
-		/** Conserva el formato de relación usado por el formulario de clientes. */
+		/**
+		 * Guarda la selección de un panel: actualiza lo dibujado y escribe en el modelo la relación con el
+		 * formato que espera el formulario y la API (arreglo de objetos con `id`).
+		 *
+		 * @param {Object} grupo Panel (trae `relacion` y los `ajustes` del catálogo).
+		 * @param {Array<number>} ids Ids marcados, emitidos por el interruptor.
+		 * @returns {void}
+		 */
 		guardar_seleccion(grupo, ids) {
+			// Copia: el interruptor emite su propio arreglo y no debe quedar compartido.
+			this.$set(this.seleccion, grupo.relacion, ids.slice())
+			// Catálogo vigente + relación actual (conserva ajustes ya vinculados que salieron del catálogo).
 			const registros = [...grupo.ajustes, ...(this.model[grupo.relacion] || [])]
-			const seleccion = ids.map(id => registros.find(ajuste => ajuste.id === id))
-			this.$set(this.model, grupo.relacion, seleccion)
+			let elegidos = []
+			ids.forEach(id => {
+				const registro = registros.find(ajuste => ajuste.id === id)
+				// Un id que no está en ningún lado se descarta en vez de mandar `undefined`.
+				if (registro) {
+					elegidos.push(registro)
+				}
+			})
+			this.$set(this.model, grupo.relacion, elegidos)
+		},
+		/**
+		 * Guarda una preferencia binaria (servicios o precios de artículos): actualiza lo dibujado y el modelo.
+		 *
+		 * @param {string} campo Nombre del campo del modelo.
+		 * @param {boolean} valor Valor emitido por el interruptor.
+		 * @returns {void}
+		 */
+		guardar_opcion(campo, valor) {
+			this.$set(this.opciones, campo, valor)
+			this.$set(this.model, campo, valor)
 		},
 	},
 }
