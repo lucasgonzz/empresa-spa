@@ -43,11 +43,14 @@ export default {
 		 * Lucas). Contra una API que todavía no manda los campos nuevos, `chats_con_seguimiento` queda
 		 * en 0 y el número es el de antes.
 		 *
+		 * Misión errores-whatsapp-resumen: suma también `errores_sin_ver` (errores de WhatsApp que nadie
+		 * marcó como vistos: mensajes que no se guardaron o no se enviaron), para que no se pasen por alto.
+		 *
 		 * @returns {number}
 		 */
 		whatsapp_atencion_count() {
 			let resumen = this.$store.state.whatsapp_chat.resumen
-			return (Number(resumen.mensajes_por_aprobar) || 0) + (Number(resumen.chats_con_seguimiento) || 0)
+			return (Number(resumen.mensajes_por_aprobar) || 0) + (Number(resumen.chats_con_seguimiento) || 0) + (Number(resumen.errores_sin_ver) || 0)
 		},
 		/**
 		 * El número rojo del ítem Alertas del menú (`budget_function: 'alerts_count'` en
