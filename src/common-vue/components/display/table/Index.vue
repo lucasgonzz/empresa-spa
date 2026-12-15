@@ -1037,12 +1037,20 @@ export default {
 		/**
 		 * Equivalentes de un artículo para dibujar debajo de su fila: salen de `equivalentes_de_busqueda` del store del
 		 * modelo, que sólo existe en el de `article` y sólo con una búsqueda vigente (no en la carga por defecto).
-		 * Cualquier otro módulo, o sin mapa, devuelve [] y la tabla es la de siempre.
+		 * Cualquier otro módulo, otra ruta, tabla con pivote o de detalle, o sin mapa, devuelve [] y la tabla es la de siempre.
 		 *
 		 * @param {Object} model Fila directa.
 		 * @returns {Array} Filas equivalentes del artículo, en el orden de la API.
 		 */
 		equivalentes_de(model) {
+			// Sólo la tabla principal de artículos del Listado (ruta `article`): ni otras pantallas ni las tablas con
+			// datos de pivote (pedido, combo, presupuesto…) ni las de detalle (has many) dibujan equivalentes.
+			if (!this.$route || this.$route.name !== 'article' || this.model_name !== 'article') {
+				return []
+			}
+			if (this.pivot || this.pivot_parent_model || this.is_from_has_many) {
+				return []
+			}
 			const modulo = this.$store.state[this.model_name]
 			if (!modulo || !modulo.equivalentes_de_busqueda || !modulo.is_filtered || modulo.listado_por_defecto) {
 				return []

@@ -312,6 +312,8 @@ export default {
 	},
 	beforeRouteLeave(to, from, next) {
 		this.$store.commit('article/setSelected', [])
+		// Los equivalentes de la búsqueda sólo viven en la pantalla del Listado: no sobreviven a la salida.
+		this.$store.commit('article/set_equivalentes_de_busqueda', null)
 		/*
 			La edición de stock por depósito de una fila (botón verde de la columna Stock) vive en
 			el store y sobrevive a la vista: sin limpiarla, al volver la fila seguía en edición con

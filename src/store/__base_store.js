@@ -1258,6 +1258,9 @@ export default function __base_store(options = {}) {
 					// marca la clave no está y queda `null`. Va acá, junto al resto del `.then` vigente, y
 					// nunca antes del guard de carrera de arriba: una respuesta vencida no escribe nada.
 					commit('set_totales_de_busqueda', res.data.totales || null)
+					// runFilter reemplaza lo que hay en pantalla por un filtro estructurado: el mapa de equivalentes de la
+					// búsqueda anterior ya no describe nada. Va después del guard de carrera (una respuesta tardía no lo toca).
+					commit('set_equivalentes_de_busqueda', null)
 					// Un filtro real del formulario de filtros nunca es el listado por defecto.
 					commit('set_listado_por_defecto', false)
 				})
