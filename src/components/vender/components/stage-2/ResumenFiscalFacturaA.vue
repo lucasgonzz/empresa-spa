@@ -325,7 +325,8 @@ export default {
 			const firma_enviada = this.firma
 			const secuencia = this.secuenciador.siguiente()
 			const payload = Object.assign({ secuencia: secuencia }, this.borrador)
-			axios.post('/api/sale-fiscal-preview', payload).then(function aplicar_respuesta(respuesta) {
+			/* skip_global_error_event: un 403/422/corte de red no dispara el aviso global; este componente muestra su propio estado. */
+			axios.post('/api/sale-fiscal-preview', payload, { skip_global_error_event: true }).then(function aplicar_respuesta(respuesta) {
 				self.recibir_respuesta(secuencia, firma_enviada, respuesta.data)
 			}).catch(function aplicar_error(error) {
 				self.recibir_error(secuencia, firma_enviada, error)

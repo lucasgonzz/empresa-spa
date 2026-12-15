@@ -118,6 +118,9 @@ export function armar_borrador_fiscal(state, getters, discounts, surchages) {
 		total: state.total,
 		forzar_total_monto: state.forzar_total_monto,
 		puntos_canjeados: state.puntos_canjeados,
+		// Pesos que descuenta el canje: PuntosCanjeHelper::validar_venta_nueva compara contra este valor
+		// (ausente = 0 => error falso), así que viaja igual que en el POST real de la venta.
+		descuento_puntos: state.descuento_puntos,
 		to_check: state.to_check,
 	}
 }
