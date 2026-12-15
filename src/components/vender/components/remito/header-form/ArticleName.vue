@@ -208,6 +208,10 @@ export default {
 				is_article: true,
 			}
 
+			// Marcas de «equivalente de…» que sólo sirven para mostrar la fila en el buscador: no viajan al ítem de la venta.
+			delete article.equivalente_de
+			delete article.codigos_compartidos
+
 			/*
 				🔴 Articulo de la CACHE con variantes (mision variantes-mismo-articulo-en-vender,
 				8/10/2026). Sin conexion el buscador busca en la cache (search_articles_offline,
