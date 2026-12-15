@@ -2,7 +2,8 @@
 	<!--
 		Buscador general: input unico estilo Apple (pill blanco, bordes redondeados). A la izquierda,
 		dentro del mismo pill, el icono que abre el desplegable de propiedades a incluir en la busqueda;
-		a la derecha, el icono de lupa. La busqueda se dispara con Enter (la lupa es un atajo opcional).
+		a la derecha, el icono de lupa. Enter y la lupa buscan de inmediato. El dueño puede habilitar
+		la búsqueda automática después de dos segundos sin escribir.
 		Las props tildadas se persisten por usuario y por modelo al buscar (preference_type global_search)
 		y se recargan como default en cada montaje. Los filtros fijos que el usuario configura desde el
 		desplegable (preference_type global_search_filters) se renderizan a la par del pill (ver
@@ -50,6 +51,8 @@
 				:id="input_id"
 				:data-testid="input_id ? input_id : 'buscador-general'"
 				:placeholder="placeholder"
+				@input="programar_busqueda_automatica"
+				@compositionstart="cancelar_busqueda_automatica"
 				@keyup.enter="buscar('enter')">
 
 				<!--
@@ -81,10 +84,8 @@
 				</button>
 
 				<!--
-					Lupa: la busqueda se dispara con Enter; el click es un atajo opcional.
-					Declara su origen ('lupa') a proposito: adentro del modal de busqueda, el Enter
-					tiene el atajo del segundo Enter --que selecciona el resultado en vez de volver
-					a buscar-- y un boton que dice "Buscar" no puede hacer eso. Ver buscar().
+					La lupa declara su origen porque en el modal sólo Enter puede elegir un resultado
+					cuando el criterio ya se buscó.
 				-->
 				<button
 				type="button"
@@ -129,12 +130,8 @@
 		</ul>
 
 		<!--
-			Aviso de «falta apretar Enter» (ronda 6 de la prueba gratuita, 15/11/2026). Este buscador
-			busca recien con Enter (o la lupa) y NO se cambia eso; lo que faltaba era decirlo: el dueño
-			escribia «martillo», esperaba, y la pantalla seguia igual. Aparece mientras hay texto que
-			todavia no se busco y se va solo al buscar. Este es el del modal de busqueda: va en el flujo,
-			debajo del pill, y el modal lo apaga con `mostrar_aviso_enter` cuando ya lo dice su estado
-			vacio (ver search/Modal.vue). En el encabezado de un modulo va la pastilla de adentro del pill.
+			Aviso para el criterio que espera una búsqueda manual. En el modal va debajo del pill.
+			El modal lo apaga con `mostrar_aviso_enter` cuando ya lo indica en su estado vacío.
 		-->
 		<div
 		v-if="modo === 'modal' && mostrar_aviso_enter && aviso_enter"
@@ -321,8 +318,10 @@ export default {
 			// Texto ingresado por el usuario en el buscador.
 			query_value: '',
 			// Texto con el que se busco por ultima vez desde este buscador ('' si todavia no se
-			// busco). Contra este se decide si lo que esta escrito ya se busco o falta el Enter.
+			// busco). Permite saber si el texto escrito todavía está pendiente de búsqueda.
 			criterio_buscado: '',
+			// Temporizador del texto que el usuario acaba de escribir.
+			busqueda_automatica_timer: null,
 			// Keys de own_props tildadas para la busqueda.
 			selected_props: [],
 			// Keys de relation_props tildadas para la busqueda.
@@ -379,6 +378,30 @@ export default {
 	},
 	computed: {
 		/**
+		 * La configuración pertenece al dueño y se aplica a todos los usuarios de su comercio.
+		 * @returns {Boolean}
+		 */
+		busqueda_automatica_habilitada() {
+			return !!this.owner && this.owner.global_search_auto_enabled === true
+		},
+
+		/**
+		 * El modal utiliza este estado para mostrar qué pasa con el criterio que el usuario escribió.
+		 * @returns {Object}
+		 */
+		estado_del_criterio() {
+			// La espera puede continuar después de los dos segundos si todavía faltan los atajos.
+			const automatica_pendiente = this.busqueda_automatica_timer !== null
+				|| (this.pending_fixed_filter_search !== null
+					&& this.pending_fixed_filter_search.origin === 'automatico')
+			return {
+				texto: this.query_value,
+				pendiente: automatica_pendiente || hay_busqueda_pendiente(this.query_value, this.criterio_buscado),
+				automatica_pendiente,
+			}
+		},
+
+		/**
 		 * Aviso de busqueda pendiente: «Apretá Enter para buscar «martillo»» mientras hay texto
 		 * escrito que todavia no se busco; null si no hay nada pendiente (campo vacio, o el texto
 		 * es el de la ultima busqueda). Ver utils/textos_busqueda.js.
@@ -386,6 +409,9 @@ export default {
 		 * @returns {String|null}
 		 */
 		aviso_enter() {
+			if (this.estado_del_criterio.automatica_pendiente) {
+				return null
+			}
 			return aviso_busqueda_pendiente(this.query_value, this.criterio_buscado)
 		},
 
@@ -790,20 +816,24 @@ export default {
 		},
 	},
 	watch: {
-		/**
-		 * Avisa al consumidor que texto hay escrito y si falta buscarlo. Lo usa el modal de busqueda
-		 * (search/Modal.vue) para su estado vacio: el texto tipeado vive en este componente y al
-		 * modal recien le llega con el Enter, asi que sin este evento el modal no puede saber que
-		 * hay algo escrito. `immediate` para que el modal lo sepa tambien con el criterio inicial.
-		 */
-		aviso_enter: {
+		/** Mantiene al modal al tanto del texto editable, incluso si comienza con un criterio precargado. */
+		estado_del_criterio: {
 			immediate: true,
-			handler() {
-				this.$emit('estado-criterio', {
-					texto: this.query_value,
-					pendiente: hay_busqueda_pendiente(this.query_value, this.criterio_buscado),
-				})
+			handler(estado) {
+				this.$emit('estado-criterio', estado)
 			},
+		},
+
+		/** Cancela la espera si el dueño desactiva la opción con el buscador abierto. */
+		busqueda_automatica_habilitada(habilitada) {
+			if (!habilitada) {
+				this.cancelar_busqueda_automatica()
+			}
+		},
+
+		/** Una misma vista puede reutilizar el buscador para otro modelo al cambiar de módulo. */
+		model_name() {
+			this.cancelar_busqueda_automatica()
 		},
 
 		/**
@@ -828,6 +858,7 @@ export default {
 				return
 			}
 
+			this.cancelar_busqueda_automatica()
 			this.query_value = ''
 			// La busqueda que estaba hecha ya no rige: si vuelve a escribir el mismo texto, el aviso
 			// de «Apretá Enter» tiene que aparecer (ronda 6, revision).
@@ -861,6 +892,7 @@ export default {
 		 * No hace falta guarda por el valor: el contador solo se mueve en ese apagado.
 		 */
 		buscador_apagado_nonce_del_store() {
+			this.cancelar_busqueda_automatica()
 			this.query_value = ''
 			// Mismo motivo que en el watcher de is_filtered_by_buscador: la busqueda ya no rige.
 			this.criterio_buscado = ''
@@ -881,6 +913,7 @@ export default {
 		this.loadFiltrosFijos()
 	},
 	beforeDestroy() {
+		this.cancelar_busqueda_automatica()
 		this.cancel_pending_fixed_filter_search()
 		// Si quedo un debounce de persistSelection() pendiente (el usuario tildo algo y salio del
 		// modulo antes de que se cumplieran los 400ms), se cancela el timer y se persiste una
@@ -893,6 +926,47 @@ export default {
 		}
 	},
 	methods: {
+		/**
+		 * Reinicia la espera ante una edición real del campo. Vue emite el input definitivo al
+		 * terminar de componer caracteres, así que se ignoran los valores intermedios.
+		 *
+		 * @param {InputEvent} event Evento nativo del campo.
+		 * @returns {void}
+		 */
+		programar_busqueda_automatica(event) {
+			if (!this.busqueda_automatica_habilitada) {
+				return
+			}
+			this.cancelar_busqueda_automatica()
+			this.cancel_pending_fixed_filter_search()
+
+			// Se conserva el texto exacto para descartar cambios externos antes de que venza la espera.
+			const query = event.target.value
+			if (event.target.composing || !query.trim()) {
+				return
+			}
+			this.busqueda_automatica_timer = setTimeout(() => {
+				this.busqueda_automatica_timer = null
+				if (this.busqueda_automatica_habilitada && this.query_value === query) {
+					this.buscar('automatico')
+				}
+			}, 2000)
+		},
+
+		/**
+		 * Descarta el temporizador y cualquier búsqueda automática a la espera de filtros fijos.
+		 * @returns {void}
+		 */
+		cancelar_busqueda_automatica() {
+			if (this.busqueda_automatica_timer !== null) {
+				clearTimeout(this.busqueda_automatica_timer)
+				this.busqueda_automatica_timer = null
+			}
+			if (this.pending_fixed_filter_search && this.pending_fixed_filter_search.origin === 'automatico') {
+				this.cancel_pending_fixed_filter_search()
+			}
+		},
+
 		/**
 		 * Modo de coincidencia de una propiedad ('alguna' o 'todas'). Si no hay valor guardado
 		 * para esa key, devuelve 'alguna' (default nuevo del prompt 07 del grupo 179: el buscador
@@ -1590,13 +1664,13 @@ export default {
 		 * solo se frena el caso realmente vacio (sin texto y sin extra_filters activos). Ademas
 		 * persiste la seleccion actual.
 		 *
-		 * @param {String} [origen] 'enter' | 'lupa'. Viaja en el payload del modo modal para que
-		 *                          Modal.vue sepa si puede aplicar el atajo del segundo Enter: la
-		 *                          lupa dice "buscar" y tiene que buscar siempre.
+		 * @param {String} [origen] 'enter' | 'lupa' | 'automatico'. El modal usa el origen para
+		 *                          reservar el atajo de selección para el teclado.
 		 * @param {Boolean} [wait_for_filters] Esperar preferencias si la búsqueda parece tener atajos.
 		 * @return {void}
 		 */
 		buscar(origen, wait_for_filters = true) {
+			this.cancelar_busqueda_automatica()
 			// Un símbolo podría ser texto o un atajo. Espera sólo si falta el GET que lo distingue.
 			if (wait_for_filters && this.loading_fixed_filter_preferences && !this.filtros_touched
 				&& this.shortcuts_enabled !== false && has_potential_fixed_filter_shortcut(this.query_value)) {
@@ -1619,6 +1693,9 @@ export default {
 			// 2 caracteres; Lucas lo saco a proposito el 23/7/2026: se busca con una sola letra y con
 			// todas las palabras que haga falta, sin minimo ni maximo.
 			if (query_text.trim().length === 0 && !has_extra_filters) {
+				if (origen === 'automatico') {
+					return
+				}
 				if (this.modo !== 'modal') {
 					this.$toast.info(TEXTO_BUSCADOR_VACIO)
 					return
@@ -1696,7 +1773,7 @@ export default {
 				// enganchado sin parentesis pasaria su KeyboardEvent, y un evento no es un origen.
 				// El modal usa el texto crudo al reabrir. Al servidor le llega el texto sin tokens.
 				const modal_payload = Object.assign({}, payload, {
-					origen: origen === 'lupa' ? 'lupa' : 'enter',
+					origen: ['lupa', 'automatico'].includes(origen) ? origen : 'enter',
 				})
 				if (this.parsed_shortcuts.shortcuts.length) {
 					modal_payload.raw_query_value = this.query_value
@@ -1903,6 +1980,7 @@ export default {
 		 * @return {void}
 		 */
 		limpiar() {
+			this.cancelar_busqueda_automatica()
 			this.cancel_pending_fixed_filter_search()
 			this.query_value = ''
 			this.criterio_buscado = ''

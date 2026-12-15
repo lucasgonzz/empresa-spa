@@ -5,7 +5,8 @@
 //   CA12  Index.vue: mismo id desde los dos accesos, 7 secciones en orden (6 en sesión de soporte), marca
 //         «Tu asistente / Personal», header con label y descripción, al abrir vuelve a «Cómo trabaja».
 //   CA13  WorkSettings.vue: guardar conserva el comportamiento (confianza + pensamiento, nunca `proveedor`).
-//   CA14  Connections.vue: el bloque MCP mantiene sus testids y estados; ChatGPT «Disponible próximamente».
+//   CA14  Connections.vue: el bloque MCP mantiene sus testids y estados; ChatGPT es el componente ChatgptConnection
+//         (mision mcp-chatgpt-oauth: ya no es una tarjeta «sin botón» dentro de Connections).
 //   CA15  usage_format.js: formateo puro (dólares, tokens, período, barra).
 //   CA16  Store ai_chat: acción fetchConsumoDetalle (GET /api/mi-consumo-ia/detalle).
 //   CA17  PlanUsage.vue: el texto «Gastaste US$ X de US$ Y de tu plan …» según el detalle.
@@ -285,7 +286,7 @@ test('CA13: «Cómo trabaja» guarda confianza y pensamiento (nunca `proveedor`)
 
 // ── CA14 ─────────────────────────────────────────────────────────────────────────────────────────
 
-test('CA14: «Conexiones» conserva el bloque MCP (testids y estados), ChatGPT es «Disponible próximamente» sin botón', function () {
+test('CA14: «Conexiones» conserva el bloque MCP (testids y estados) y monta la tarjeta de ChatGPT como componente propio', function () {
 	const Connections = cargar_aislado(CARPETA + 'Connections.vue')
 	const ficha = { activa: true, nombre: 'mcp', creada_at: '2026-12-10T10:00:00-03:00', ultimo_uso_at: null, url: 'https://api.test/api/mcp', puede_importar_excel: false }
 	const inactiva = Object.assign({}, ficha, { activa: false })
@@ -316,24 +317,15 @@ test('CA14: «Conexiones» conserva el bloque MCP (testids y estados), ChatGPT e
 		'clave nueva'
 	)
 
-	// La tarjeta de ChatGPT: próximamente, sin botón y sin acción.
-	assert.ok(testids_de(conectada).indexOf('config-asistente-chatgpt-proximamente') !== -1, 'falta la tarjeta de ChatGPT')
-	assert.match(texto_de(conectada), /Disponible próximamente/)
-	let botones_de_chatgpt = 0
-	recorrer(conectada, function (nodo) {
-		const es_boton = nodo.tag === 'b-button' || nodo.tag === 'button' || (nodo.tag && /button$/i.test(nodo.tag))
-		if (es_boton && /ChatGPT/.test(texto_de(nodo))) {
-			botones_de_chatgpt++
-		}
-		if (nodo.data && nodo.data.attrs && nodo.data.attrs['data-testid'] === 'config-asistente-chatgpt-proximamente') {
-			recorrer(nodo, function (hijo) {
-				if (hijo.tag === 'b-button' || hijo.tag === 'button') {
-					botones_de_chatgpt++
-				}
-			})
-		}
-	})
-	assert.equal(botones_de_chatgpt, 0, 'la tarjeta de ChatGPT no tiene botón')
+	// La tarjeta de ChatGPT ya no es informativa (misión mcp-chatgpt-oauth, 14/12/2026): vive en su propio componente,
+	// ChatgptConnection, que Connections registra y monta. El estado «Disponible próximamente» (API viejo, 404) se exige
+	// ahora en tests/mcp-chatgpt-oauth.test.cjs sobre ChatgptConnection con `mcp_chatgpt_no_disponible = true`.
+	const registrados = Object.keys(Connections.components || {})
+	assert.ok(
+		registrados.indexOf('ChatgptConnection') !== -1 || registrados.indexOf('chatgpt-connection') !== -1,
+		'Connections tiene que registrar ChatgptConnection en components (hay: ' + registrados.join(', ') + ')'
+	)
+	assert.match(leer_fuente(CARPETA + 'Connections.vue'), /<chatgpt-connection/, 'Connections monta <chatgpt-connection>')
 
 	// El lazy del modal destruye la sección al cerrar: la clave se olvida al destruirse.
 	assert.equal(typeof Connections.beforeDestroy, 'function', 'Connections necesita beforeDestroy')

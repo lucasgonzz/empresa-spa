@@ -16,9 +16,18 @@
 		:options="options"></b-form-select>
 
 		<b-button
+		data-testid="btn-buscar-movimientos"
 		@click="search"
 		variant="primary">
 			<i class="icon-search"></i>
+		</b-button>
+
+		<!-- Abre o cierra el panel de búsqueda avanzada; el número son los filtros activos -->
+		<b-button
+		data-testid="btn-busqueda-avanzada"
+		@click="toggle_busqueda_avanzada"
+		variant="outline-primary">
+			Búsqueda avanzada<span v-if="filtros_activos > 0"> ({{ filtros_activos }})</span>
 		</b-button>
 	</div>
 </template>
@@ -64,8 +73,26 @@ export default {
 		article() {
 			return this.$store.state.article.model
 		},
+		/**
+		 * Cantidad de filtros avanzados cargados (para el contador del botón).
+		 */
+		filtros_activos() {
+			return this.$store.getters['article/stock_movement/filtros_avanzados_activos']
+		},
+		/**
+		 * ¿Está abierto el panel de búsqueda avanzada?
+		 */
+		busqueda_avanzada_visible() {
+			return this.$store.state.article.stock_movement.busqueda_avanzada_visible
+		},
 	},
 	methods: {
+		/**
+		 * Alterna la visibilidad del panel de búsqueda avanzada.
+		 */
+		toggle_busqueda_avanzada() {
+			this.$store.commit('article/stock_movement/set_busqueda_avanzada_visible', !this.busqueda_avanzada_visible)
+		},
 		search() {
 			this.$store.dispatch('article/stock_movement/getModels', this.article)
 		}
@@ -74,6 +101,11 @@ export default {
 </script>
 <style lang="sass">
 .nav-stock-movements
+	// Sólo en pantallas angostas la fila se envuelve (en escritorio queda en una línea como siempre)
+	@media (max-width: 767px)
+		flex-wrap: wrap
+		gap: 8px 0
+
 	input  
 		width: 80px
 		margin: 0 10px

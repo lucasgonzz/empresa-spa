@@ -222,6 +222,7 @@ import sheet_type from '@/store/sheet_type'
 import platform from '@/store/platform'
 import article_embeddings_estado from '@/store/article_embeddings_estado'
 import platform_connector from '@/store/platform_connector'
+import whatsapp_agent_learning from '@/store/whatsapp_agent_learning'
 import whatsapp_bot_config from '@/store/whatsapp_bot_config'
 import whatsapp_chat from '@/store/whatsapp_chat'
 import whatsapp_template from '@/store/whatsapp_template'
@@ -550,6 +551,7 @@ export default new Vuex.Store({
         platform,
         platform_connector,
         article_embeddings_estado,
+        whatsapp_agent_learning,
         whatsapp_bot_config,
         whatsapp_chat,
         whatsapp_template,

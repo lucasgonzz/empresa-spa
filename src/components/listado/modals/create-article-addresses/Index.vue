@@ -15,7 +15,8 @@ id="create-article-addresses">
 	</p>
 	<b-form-input
 	class="m-b-15"
-	v-for="address in addresses"
+	v-for="address in addresses_con_la_principal_primero"
+	:key="address.id"
 	:placeholder="'Stock para '+address.street"
 	type="number"
 	v-model="form[address.id]"></b-form-input>
@@ -37,6 +38,16 @@ export default {
 		},
 		addresses() {
 			return this.$store.state.address.models 
+		},
+		/**
+		 * Sucursales para dibujar los campos, con la principal primera (misión asistente-diario, R14).
+		 * Sólo ordena lo que se ve: cada campo sigue atado al id de su sucursal (`form[address.id]`),
+		 * así que la suma, la validación y el guardado no dependen de la posición.
+		 *
+		 * @returns {Array}
+		 */
+		addresses_con_la_principal_primero() {
+			return this.$store.getters['address/con_la_principal_primero']
 		},
 		stock_restante() {
 			let total = this.article.stock 

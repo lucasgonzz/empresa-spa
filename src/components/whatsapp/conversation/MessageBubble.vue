@@ -221,6 +221,17 @@
 		</div>
 
 		<div class="whatsapp-bubble__footer">
+			<!-- Aprendizajes del agente: «Corregir» sólo en respuestas del agente que YA salieron. No manda nada
+			al cliente: avisa al padre (Messages.vue), que abre el modal de corrección. -->
+			<button
+			v-if="puede_corregir"
+			type="button"
+			class="whatsapp-bubble__correct"
+			title="Decile al agente cómo tendría que haber respondido"
+			@click="$emit('corregir', message)">
+				<i class="bi bi-pencil-square"></i>
+				Corregir
+			</button>
 			<span class="whatsapp-bubble__time">
 				{{ format_time(message.created_at) }}
 			</span>
@@ -322,6 +333,14 @@ export default {
 	computed: {
 		is_out() {
 			return this.message.direction == 'out'
+		},
+		/**
+		 * Se puede «Corregir» (misión aprendizajes-agente-wpp): es una respuesta del agente (`source = 'ia'`) que
+		 * YA salió, o sea `ai_status` null (mensajes de antes de los estados) o 'enviado'. Un borrador
+		 * (`a_confirmar`), un envío en vuelo (`enviando`), un mensaje manual o un entrante no se corrigen desde acá.
+		 */
+		puede_corregir() {
+			return this.is_out && this.message.source == 'ia' && (this.message.ai_status == null || this.message.ai_status == 'enviado')
 		},
 		/**
 		 * El mensaje es parte de una simulación: lo inyectó el dueño desde "Simular mensaje", o
@@ -1201,6 +1220,17 @@ export default {
 		justify-content: flex-end
 		align-items: center
 		margin-top: 2px
+	// Botón «Corregir» (aprendizajes del agente): un link chico a la izquierda de la hora, que no mueve los tildes.
+	&__correct
+		background: transparent
+		border: 0
+		padding: 0
+		margin-right: auto
+		font-size: .68rem
+		color: var(--color-text-secondary)
+		cursor: pointer
+		&:hover
+			text-decoration: underline
 	&__time
 		font-size: .68rem
 		opacity: var(--wa-texto-muy-tenue-op)

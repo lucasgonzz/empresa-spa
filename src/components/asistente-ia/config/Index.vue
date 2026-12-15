@@ -5,7 +5,7 @@
 		Tiene el mismo diseño que el de configuración del agente de WhatsApp (whatsapp/config/Index.vue):
 		un menú vertical a la izquierda con las secciones y, a la derecha, el contenido de la elegida.
 		Las secciones son siete, en este orden: Cómo trabaja (confianza y pensamiento), Conexiones (el MCP
-		para Claude; ChatGPT, próximamente), Uso del plan (cuánto se gastó del saldo en dólares) y el detalle
+		para Claude y ChatGPT), Uso del plan (cuánto se gastó del saldo en dólares) y el detalle
 		por rubro: Tokens de agentes, Búsquedas (Serper), Imágenes generadas y Embeddings.
 
 		Este archivo es sólo el orquestador: arma el layout y registra las secciones. Cada una vive en su
@@ -78,7 +78,7 @@ export default {
 		secciones() {
 			const lista = [
 				{ key: 'como_trabaja', label: 'Cómo trabaja', icon: 'bi bi-sliders', descripcion: 'Elegí cuánta confianza le tenés a tu asistente y cómo querés que piense.' },
-				{ key: 'conexiones', label: 'Conexiones', icon: 'bi bi-plug', descripcion: 'Conectá tu asistente a Claude u otras apps.' },
+				{ key: 'conexiones', label: 'Conexiones', icon: 'bi bi-plug', descripcion: 'Conectá tu asistente a Claude o ChatGPT.' },
 				{ key: 'uso_plan', label: 'Uso del plan', icon: 'bi bi-wallet2', descripcion: 'Cuánto gastaste de tu saldo mensual en dólares y en qué se fue.' },
 				{ key: 'tokens', label: 'Tokens de agentes', icon: 'bi bi-cpu', descripcion: 'Lo que consumió tu asistente personal y lo que consumió tu agente de WhatsApp.' },
 				{ key: 'busquedas', label: 'Búsquedas (Serper)', icon: 'bi bi-search', descripcion: 'Todas las búsquedas en internet que se hicieron con tu cuenta.' },
