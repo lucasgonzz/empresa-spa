@@ -636,7 +636,10 @@ export default {
 	margin: 0.25rem 0 0.5rem
 
 .login-form__diagnostic-steps
-	padding-left: 1.1rem
+	// La lista hereda el centrado del formulario: se alinea a la izquierda con sus puntos por fuera.
+	text-align: left
+	list-style: disc outside
+	padding-left: 1.25rem
 	margin-bottom: 0.75rem
 
 .login-form__diagnostic-details
