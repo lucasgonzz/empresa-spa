@@ -190,7 +190,7 @@ test('la tabla común entrega los equivalentes de un original sólo con búsqued
 		'@/common-vue/tours/anclas-por-modelo': { ANCLA_TABLA: {}, ancla_de: () => null },
 	}).default
 	const store_state = { is_filtered: true, listado_por_defecto: false, equivalentes_de_busqueda: MAPA }
-	const vm = { model_name: 'article', $store: { state: { article: store_state } } }
+	const vm = { model_name: 'article', $route: { name: 'article' }, $store: { state: { article: store_state } } }
 	const equivalentes_de = tabla.methods.equivalentes_de.bind(vm)
 
 	assert.deepEqual(equivalentes_de({ id: 1 }).map(fila => fila.id), [2])
@@ -203,4 +203,71 @@ test('la tabla común entrega los equivalentes de un original sólo con búsqued
 	vm.model_name = 'client'
 	vm.$store.state.client = { is_filtered: true, listado_por_defecto: false }
 	assert.deepEqual(equivalentes_de({ id: 1 }), [], 'Otro módulo sin el estado nuevo no dibuja nada.')
+})
+
+test('la tabla sólo dibuja equivalentes en la tabla principal del Listado, no en otras tablas de artículos', () => {
+	const tabla = cargar('common-vue/components/display/table/Index.vue', {
+		'@/common-vue/helpers/table_left_options': { left_options_width: () => 0 },
+		'@/common-vue/components/display/column-editor/Index': {},
+		'@/common-vue/components/display/column-editor/HeaderEditControls': {},
+		'@/common-vue/mixins/column_editing_table': { __esModule: true, default: {} },
+		'@/common-vue/mixins/filters': { __esModule: true, default: {} },
+		'@/common-vue/helpers/column_editing': {},
+		'@/common-vue/helpers/column_editing_session': {},
+		'@/common-vue/helpers/column_preferences_helper': {},
+		'@/common-vue/helpers/row_hover_expand': { bind_row_hover_expand() {}, collapse_all() {}, unbind_row_hover_expand() {} },
+		'vue-infinite-scroll': { __esModule: true, default: {} },
+		'@/common-vue/tours/anclas-por-modelo': { ANCLA_TABLA: {}, ancla_de: () => null },
+	}).default
+	const store_state = { is_filtered: true, listado_por_defecto: false, equivalentes_de_busqueda: MAPA }
+	const base = { model_name: 'article', $route: { name: 'article' }, $store: { state: { article: store_state } } }
+	const dibuja = (cambios) => tabla.methods.equivalentes_de.call(Object.assign({}, base, cambios), { id: 1 }).length
+
+	assert.equal(dibuja({}), 1, 'Control: la tabla principal del Listado sí los dibuja.')
+	assert.equal(dibuja({ $route: { name: 'provider_order' } }), 0, 'Fuera de la ruta del Listado (con el mapa cargado) no.')
+	assert.equal(dibuja({ $route: { name: 'vender' } }), 0)
+	assert.equal(dibuja({ pivot: true }), 0, 'Tabla con datos de pivote (pedido, combo, presupuesto).')
+	assert.equal(dibuja({ pivot_parent_model: { id: 5 } }), 0)
+	assert.equal(dibuja({ is_from_has_many: true }), 0, 'Tabla de detalle.')
+})
+
+test('runFilter descarta el mapa tras el guard de la respuesta tardía y vuelve a dejarlo si la respuesta es vigente', async () => {
+	const { store, estado, pedidos } = preparar()
+	const buscar = store.dispatch('article/runGlobalSearch', Object.assign(busqueda(), { page: 1 }))
+	responder(pedidos[0], [{ id: 1 }], MAPA)
+	await buscar
+	assert.deepEqual(estado.equivalentes_de_busqueda, MAPA)
+
+	// Un filtro estructurado vigente reemplaza lo que hay en pantalla: el mapa de la búsqueda anterior ya no vale.
+	const filtro = store.dispatch('article/runFilter', { page: 1 })
+	await avanzar()
+	const pedido_filtro = pedidos[pedidos.length - 1]
+	pedido_filtro.resolve({ data: { models: { data: [{ id: 3 }], last_page: 1, total: 1 } } })
+	await filtro
+	assert.equal(estado.equivalentes_de_busqueda, null)
+
+	// Una respuesta tardía de runFilter (perdió la carrera) no toca el mapa de la búsqueda vigente.
+	const vieja = store.dispatch('article/runFilter', { page: 1 })
+	await avanzar()
+	const pedido_viejo = pedidos[pedidos.length - 1]
+	const vigente = store.dispatch('article/runGlobalSearch', Object.assign(busqueda(), { page: 1 }))
+	await avanzar()
+	responder(pedidos[pedidos.length - 1], [{ id: 1 }], MAPA)
+	await vigente
+	pedido_viejo.resolve({ data: { models: { data: [{ id: 3 }], last_page: 1, total: 1 } } })
+	await vieja
+	assert.deepEqual(estado.equivalentes_de_busqueda, MAPA)
+})
+
+test('al salir del Listado se descarta el mapa de equivalentes', () => {
+	const listado = cargar('views/Listado.vue', {
+		'@/mixins/listado/payment_method_discounts_addresses_columns': { __esModule: true, default: {} },
+		'@/mixins/listado/actualizar_lista_de_articulos': { __esModule: true, default: {} },
+	}).default
+	const commits = []
+	const vm = { $store: { commit: (tipo, valor) => commits.push([tipo, valor]) } }
+	let siguio = false
+	listado.beforeRouteLeave.call(vm, null, null, () => { siguio = true })
+	assert.equal(siguio, true)
+	assert.deepEqual(commits.find(([tipo]) => tipo === 'article/set_equivalentes_de_busqueda'), ['article/set_equivalentes_de_busqueda', null])
 })
