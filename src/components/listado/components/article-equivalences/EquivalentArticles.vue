@@ -12,10 +12,21 @@
 			(`set_model_on_row_selected` en false: el modal del articulo padre esta abierto y usa ese modelo).
 		-->
 		<div v-else class="mb-2">
+			<!--
+				Botón de columnas. `keep_module_filters`: guardar columnas no limpia los filtros ni recarga el
+				listado de artículos que está detrás de la ficha. No se monta dentro del modal del equivalente
+				(`in_equivalent_view_modal`): ya existe el del bloque de la ficha y repetiría el id de su
+				b-modal (en teléfono se abrirían dos ventanas); las columnas del ámbito salen del store.
+				Limitación: si el usuario eligió vista de tarjetas para artículos (`article.display` =
+				'cards'), la tabla común dibuja tarjetas y no hay botón Ver (el slot de acciones izquierdo
+				no existe en ellas); List.vue no permite forzar la tabla por prop sin tocar common-vue.
+			-->
 			<props-to-show
+			v-if="!in_equivalent_view_modal"
 			class="equivalent-articles__columns mb-1"
 			model_name="article"
-			preference_scope="equivalencias"></props-to-show>
+			preference_scope="equivalencias"
+			keep_module_filters></props-to-show>
 			<list-component
 			model_name="article"
 			table_preference_scope="equivalencias"

@@ -125,6 +125,20 @@ export default {
 
 		},
 
+		/**
+		 * Opt-in: true cuando la tabla se muestra sobre otra pantalla del mismo modelo (ej. la tabla de
+		 * equivalentes dentro de la ficha del articulo). Guardar columnas NO limpia los filtros del
+		 * modulo ni recarga su listado, que es de la pantalla de atras. Default false: igual que siempre.
+		 */
+		keep_module_filters: {
+
+			type: Boolean,
+
+			default: false,
+
+		},
+
+
 	},
 
 	data() {
@@ -560,7 +574,7 @@ export default {
 
 		save_rows(rows, options) {
 
-			let clear_filters = !options || options.clear_filters !== false
+			let clear_filters = (!options || options.clear_filters !== false) && !this.keep_module_filters
 
 			// Filas planas: un bloque de relacion no se guarda como fila, se guarda por sus hijas,
 
