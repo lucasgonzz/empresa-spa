@@ -40,7 +40,7 @@ function con_documento(activo, fn) {
  * @param {object} opciones solo_cambio_de_usuario, html, con_foco y contenedor_portapapeles.
  * @returns {{ctx: object, emitidos: Array}}
  */
-function editor_falso({ solo_cambio_de_usuario, html, con_foco, contenedor_portapapeles }) {
+function editor_falso({ solo_cambio_de_usuario, html, con_foco, contenedor_portapapeles, largo }) {
 	const emitidos = []
 	const ctx = {
 		solo_cambio_de_usuario,
@@ -54,6 +54,10 @@ function editor_falso({ solo_cambio_de_usuario, html, con_foco, contenedor_porta
 				},
 			},
 		},
+	}
+	// Sólo si el test indica `largo` el quill falso expone getLength (como el real); si no, queda sin él.
+	if (largo !== undefined) {
+		ctx.$refs.editor.quill.getLength = () => largo
 	}
 	// Los métodos auxiliares del componente quedan disponibles en `this`, como en Vue.
 	for (const nombre of Object.keys(text_editor.methods)) {
@@ -127,4 +131,16 @@ test('CA4: modo normal sin cambios: local_value emite y on_text_change no emite 
 		ctx.on_text_change({}, {}, 'user')
 	})
 	assert.deepEqual(emitidos, [['input', '<p>a</p>']])
+})
+
+test('Vaciado: con getLength()<=1 el editor está vacío y emite "" aunque el párrafo conserve clases', () => {
+	const { ctx, emitidos } = editor_falso({ solo_cambio_de_usuario: true, html: '<p class="ql-align-center"><br></p>', con_foco: true, contenedor_portapapeles: {}, largo: 1 })
+	ctx.on_text_change({}, {}, 'user')
+	assert.deepEqual(emitidos, [['input', '']])
+})
+
+test('Vaciado: una imagen sola (getLength()=2) no se considera vacío y emite el HTML', () => {
+	const { ctx, emitidos } = editor_falso({ solo_cambio_de_usuario: true, html: '<p><img src="x"></p>', con_foco: true, contenedor_portapapeles: {}, largo: 2 })
+	ctx.on_text_change({}, {}, 'user')
+	assert.deepEqual(emitidos, [['input', '<p><img src="x"></p>']])
 })
