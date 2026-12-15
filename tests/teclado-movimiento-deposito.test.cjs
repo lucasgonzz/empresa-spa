@@ -214,6 +214,7 @@ test('Enter mientras se resalta la primera coincidencia elige esa fila y nunca i
 	const modal_vm = {
 		...modal.methods,
 		auto_select: true,
+		prop: compra,
 		selected_index: -1,
 		results: [resultado],
 		save_if_not_exist: true,
@@ -233,7 +234,13 @@ test('Enter mientras se resalta la primera coincidencia elige esa fila y nunca i
 	assert.equal(altas, 0)
 	assert.equal(avisos, 1)
 
-	modal_vm.results = []
+	/* Fuera de una relación, un buscador sin autoselección permite crear con coincidencias parciales. */
+	modal_vm.prop = {}
 	modal_vm.seleccionar_resultado()
 	assert.equal(altas, 1)
+
+	modal_vm.prop = compra
+	modal_vm.results = []
+	modal_vm.seleccionar_resultado()
+	assert.equal(altas, 2)
 })
