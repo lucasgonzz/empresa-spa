@@ -451,8 +451,8 @@ export default {
 		 *                              intento. Va al historial local (save_sale_offline); no viaja al POST.
 		 * @param {Array} [cobro_del_intento] Filas que llevaba el POST, si ya se intentó guardar en línea.
 		 */
-		async guardar_venta_offline(offline_uuid, fecha_del_intento, datos_del_historial, cobro_del_intento) {
-			if (!preparar_fecha_de_venta(this, fecha_del_intento)) return
+		guardar_venta_offline(offline_uuid, fecha_del_intento, datos_del_historial, cobro_del_intento) {
+			if (!preparar_fecha_de_venta(this, fecha_del_intento)) return Promise.resolve()
 
 			/*
 				Doble Enter o doble clic en "Guardar venta" sin conexion: el camino con servidor tiene
@@ -468,7 +468,7 @@ export default {
 			*/
 			if (guardado_offline_en_curso) {
 				console.log('Ya se esta guardando una venta sin conexion, se ignora la segunda')
-				return
+				return Promise.resolve()
 			}
 
 			// La venta sin conexión se sube después con esta foto; el total debe corresponder
@@ -478,7 +478,7 @@ export default {
 			const armado_cobro = this.$store.getters['vender/cobro_al_vender_armado']
 			if (!cobro_del_intento && armado_cobro?.error) {
 				this.$toast.error(armado_cobro.error)
-				return
+				return Promise.resolve()
 			}
 			const cobro_al_vender = cobro_del_intento || armado_cobro?.filas || []
 			let sale_data = {
