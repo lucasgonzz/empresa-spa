@@ -110,7 +110,8 @@ export default {
 			text: 'Título SEO de la página de inicio',
 			key: 'home_seo_title',
 			type: 'text',
-			v_if_function: 'mostrar_si_la_api_manda_la_clave',
+			v_if_function: 'mostrar_campo_seo_tienda',
+			on_input: 'registrar_cambio_seo_tienda',
 			descripcion_visible: 'Hasta 70 caracteres. Incluí qué vendés y dónde. Si lo dejás vacío, se usa el nombre del comercio.',
 		},
 		{

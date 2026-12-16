@@ -1377,6 +1377,29 @@ export default {
             return !!model && typeof model[prop.key] != 'undefined'
         },
         /**
+         * Una columna migrada puede viajar en el modelo de una API que todavía no la sabe guardar.
+         *
+         * @param {object} prop Campo SEO declarado en el modelo.
+         * @param {object} model Configuración o artículo de la API.
+         * @returns {boolean} Si el campo llegó con soporte explícito de escritura.
+         */
+        mostrar_campo_seo_tienda(prop, model) {
+            return model?.online_store_seo_editable === true && typeof model[prop.key] != 'undefined'
+        },
+        /**
+         * En el guardado de SEO sólo se incluyen los campos que recibieron una edición en este formulario.
+         *
+         * @param {object} prop Campo modificado.
+         * @param {object} model Configuración o artículo del formulario.
+         * @param {string} value Texto nuevo, incluido un vacío explícito.
+         */
+        registrar_cambio_seo_tienda(prop, model, value) {
+            this.$set(model, 'online_store_seo_changes', {
+                ...model.online_store_seo_changes,
+                [prop.key]: value,
+            })
+        },
+        /**
          * Muestra el SEO propio sólo si el comercio usa la tienda y su API puede guardar el campo.
          * En el alta, la configuración de la portada confirma la misma migración para un catálogo vacío.
          *
@@ -1389,13 +1412,13 @@ export default {
                 return false
             }
             if (model.id) {
-                return this.mostrar_si_la_api_manda_la_clave(prop, model)
+                return this.mostrar_campo_seo_tienda(prop, model)
             }
 
-            // Si la persona ya editó un artículo en esta sesión, el listado también indica el soporte.
+            // La portada identifica el soporte para el primer artículo. También sirven filas del catálogo ya cargadas.
             const articulos = this.$store?.state?.article?.models || []
-            return typeof this.owner?.online_configuration?.home_seo_title != 'undefined'
-                || articulos.some(articulo => this.mostrar_si_la_api_manda_la_clave(prop, articulo))
+            return this.mostrar_campo_seo_tienda({ key: 'home_seo_title' }, this.owner?.online_configuration)
+                || articulos.some(articulo => this.mostrar_campo_seo_tienda(prop, articulo))
         },
         /**
          * ¿La API que respondió es la que guarda una descripción por canal? (misión

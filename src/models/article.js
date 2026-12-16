@@ -755,6 +755,7 @@ export default {
 			full_cols: true,
 			if_has_extencion: 'online',
 			v_if_function: 'mostrar_seo_tienda_propia',
+			on_input: 'registrar_cambio_seo_tienda',
 			descripcion_visible: 'Hasta 70 caracteres. Si lo dejás vacío, se usa el nombre del artículo.',
 		},
 		{
@@ -767,6 +768,7 @@ export default {
 			full_cols: true,
 			if_has_extencion: 'online',
 			v_if_function: 'mostrar_seo_tienda_propia',
+			on_input: 'registrar_cambio_seo_tienda',
 			descripcion_visible: 'Hasta 160 caracteres. Si la dejás vacía, se usa la descripción de la ficha.',
 		},
 

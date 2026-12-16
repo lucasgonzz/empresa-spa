@@ -222,7 +222,7 @@
 									:price_value="price(model[prop.key])"
 									:has_bar_code_scanner="hasExtencion('bar_code_scanner')"
 									:placeholder="passwordPlaceholder(prop)"
-									@input="$set(model, prop.key, $event)"
+									@input="set_text_field_value(prop, $event)"
 									@search-cuit="searchCUIT"
 									@chequear-cotizacion-dolar="$bvModal.show('cotizacion-dolar')"
 									@set-bar-code="setBarCode"
@@ -236,6 +236,7 @@
 							        :disabled="isDisabled(prop, form_to_filter)"
 									:rows="10"
 									:type="prop.type"
+									@input="run_field_input_hook(prop, $event)"
 									v-model="model[prop.key]"></b-form-textarea>
 
 									<text-editor
@@ -1789,6 +1790,27 @@ export default {
 			} else {
 				this.$emit('save', {close: true})
 				// this.$emit('save')
+			}
+		},
+		/**
+		 * Actualiza el modelo del campo de texto y notifica al formulario si la propiedad lo solicita.
+		 *
+		 * @param {Object} prop Propiedad declarada del formulario.
+		 * @param {String|Number} value Valor emitido por el campo.
+		 */
+		set_text_field_value(prop, value) {
+			this.$set(this.model, prop.key, value)
+			this.run_field_input_hook(prop, value)
+		},
+		/**
+		 * Ejecuta la función opcional de las propiedades que necesitan distinguir la edición de la carga.
+		 *
+		 * @param {Object} prop Propiedad declarada del formulario.
+		 * @param {String|Number} value Valor emitido por el campo.
+		 */
+		run_field_input_hook(prop, value) {
+			if (prop.on_input) {
+				this[prop.on_input](prop, this.model, value)
 			}
 		},
 		/*
