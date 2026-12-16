@@ -331,6 +331,10 @@ export default {
 					return 'La venta entrará a la cuenta corriente cuando se facture.'
 				}
 			}
+			const getters = this.$store.getters
+			if (getters['vender/puede_registrar_cobro_al_vender'] && getters['vender/hay_datos_de_cobro_al_vender']) {
+				return 'El saldo restante queda en la cuenta corriente.'
+			}
 			return aviso_venta_a_cuenta_corriente(this.client)
 		},
 		/* true cuando lo que se arma es un presupuesto (toggle prendido o presupuesto cargado). */
