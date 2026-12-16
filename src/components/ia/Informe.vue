@@ -308,7 +308,11 @@ export default {
 	.informe-acciones__recordatorio
 		color: var(--informe-tono-ok)
 		border-color: var(--informe-tono-ok)
+		// Texto y fondo se invierten juntos sin pasar por colores de bajo contraste.
+		transition-property: box-shadow
 
+		// Igualar los estados de Bootstrap y sumar la especificidad del informe.
+		&:not(:disabled):not(.disabled):active,
 		&:not(:disabled):hover, &:not(:disabled):active
 			color: var(--bg-card)
 			background-color: var(--informe-tono-ok)
