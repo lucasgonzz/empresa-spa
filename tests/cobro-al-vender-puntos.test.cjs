@@ -194,3 +194,121 @@ test('un ABM vacío detecta si la API permite configurar el primer programa', as
 	await modulo.actions._getModels({ state, commit })
 	assert.equal(state.filtrado_por_medio_de_pago_disponible, false)
 })
+
+test('un mixto con cuenta corriente arma dos cobros inmediatos y conserva importes y cajas', () => {
+	const { armar_cobro_al_vender } = util()
+	const resultado = armar_cobro_al_vender({
+		renglones: [
+			{ current_acount_payment_method_id: 4, amount: '1000,10', caja_id: 1 },
+			{ current_acount_payment_method_id: 2, amount: '200,15', caja_id: 2 },
+			{},
+		],
+		total: 2420,
+		hay_cajas: true,
+	})
+	assert.deepStrictEqual(resultado, {
+		filas: [
+			{ current_acount_payment_method_id: 4, amount: 1000.10, caja_id: 1 },
+			{ current_acount_payment_method_id: 2, amount: 200.15, caja_id: 2 },
+		],
+		error: null,
+	})
+})
+
+test('valida el importe cobrado combinado y los renglones incompletos', () => {
+	const { armar_cobro_al_vender } = util()
+	const primer_cobro = { current_acount_payment_method_id: 4, amount: '20.10', caja_id: 2 }
+	const segundo_cobro = { current_acount_payment_method_id: 2, amount: '20.20', caja_id: 2 }
+	const combinado = { renglones: [primer_cobro, segundo_cobro], total: 40.30, hay_cajas: true }
+	assert.equal(armar_cobro_al_vender(combinado).error, null)
+	assert.match(armar_cobro_al_vender({ ...combinado, total: 40.29 }).error, /suma/)
+	assert.match(armar_cobro_al_vender({
+		...combinado,
+		renglones: [primer_cobro, { ...segundo_cobro, caja_id: 0 }],
+	}).error, /caja/)
+})
+
+function vender_con_cobro() {
+	const modulo = cargar('store/vender/vender.js', {
+		axios: { defaults: {} },
+		moment: require('moment'),
+		'@/utils/fecha_automatica_de_venta': cargar('utils/fecha_automatica_de_venta.js', { moment: require('moment') }),
+		'@/runtime_config': { env: () => '' },
+		'@/utils/guardia_cotizaciones_articulos': { instalar_guardia_cotizaciones() {} },
+		'@/store/vender/previus_sales': {},
+		'@/store/vender/current_acount_payment_methods': {},
+		'@/store/vender/current_acount_payment_methods_with_discounts': {},
+		'@/mixins/model_functions': {},
+	}).default
+	const state = { ...modulo.state, client: { id: 12 }, total: 2420 }
+	const rootState = {
+		auth: { user: { id: 17 } },
+		puntos: { disponible_client_id: 12, disponible_owner_id: 17, filtra_por_medio_de_pago: true },
+		caja: { models: [{ id: 7 }] },
+	}
+	const getters = {}
+	for (const [nombre, getter] of Object.entries(modulo.getters)) {
+		Object.defineProperty(getters, nombre, {
+			get: () => getter(state, getters, rootState, {}),
+		})
+	}
+	const cambiar = (campo, valor) => modulo.mutations.actualizar_cobro_al_vender(state, { id: 1, campo, valor, owner_id: 17 })
+	modulo.mutations.reset_cobro_al_vender(state)
+	cambiar('current_acount_payment_method_id', 4)
+	cambiar('amount', 1210)
+	cambiar('caja_id', 7)
+	return { modulo, state, rootState, getters }
+}
+
+test('un refresco de saldo del dueño y cliente verificados conserva el cobro', () => {
+	const { rootState, getters } = vender_con_cobro()
+	rootState.puntos.loading = true
+	assert.deepStrictEqual(getters.cobro_al_vender_armado, {
+		filas: [{ current_acount_payment_method_id: 4, amount: 1210, caja_id: 7 }],
+		error: null,
+	})
+})
+
+test('un cobro cargado bloquea si deja de estar habilitado, hasta que se quite', () => {
+	const { modulo, state, rootState, getters } = vender_con_cobro()
+	rootState.puntos.filtra_por_medio_de_pago = false
+	assert.equal(state.cobro_al_vender[0].amount, 1210)
+	assert.match(getters.cobro_al_vender_armado.error, /programa/)
+	modulo.mutations.quitar_cobro_al_vender(state, 1)
+	assert.deepStrictEqual(getters.cobro_al_vender_armado, { filas: [], error: null })
+})
+
+test('un cobro pendiente no puede pasar a otra cuenta o comercio', () => {
+	const { state, rootState, getters } = vender_con_cobro()
+	state.client = { id: 34 }
+	rootState.puntos.disponible_client_id = 34
+	assert.match(getters.cobro_al_vender_armado.error, /Elegí el cliente/)
+	state.client = { id: 12 }
+	rootState.puntos.disponible_client_id = 12
+	rootState.auth.user.id = 92
+	rootState.puntos.disponible_owner_id = 92
+	assert.match(getters.cobro_al_vender_armado.error, /Volvé al comercio/)
+	assert.equal(state.cobro_al_vender[0].amount, 1210)
+})
+
+test('el listado inicial del ABM consulta la capacidad aunque la búsqueda esté vacía', async () => {
+	const pedidos = []
+	const modulo = cargar('store/sistema_de_puntos.js', {
+		axios: {
+			get(url) {
+				pedidos.push(url)
+				return Promise.resolve({ data: { models: [], filtrado_por_medio_de_pago_disponible: true } })
+			},
+		},
+		'@/store/__base_store': opciones => {
+			opciones.actions.runListadoPorDefecto = () => Promise.resolve({ models: [] })
+			return opciones
+		},
+	}).default
+	const state = modulo.state
+	const commit = (nombre, valor) => modulo.mutations[nombre](state, valor)
+	const resultado = await modulo.actions.runListadoPorDefecto({ state, commit })
+	assert.deepStrictEqual(resultado, { models: [] })
+	assert.deepStrictEqual(pedidos, ['/api/sistema-de-puntos'])
+	assert.equal(state.filtrado_por_medio_de_pago_disponible, true)
+})

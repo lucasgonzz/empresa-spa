@@ -88,6 +88,7 @@ export default {
 			type: 'checkbox',
 			value: 0,
 			v_if_function: 'mostrar_filtro_de_puntos_por_medio',
+			redibujar_al_cambiar: true,
 			not_show: true,
 			descriptions: [
 				'Apagado (así viene): los puntos se dan como siempre, sin mirar con qué se pagó.',

@@ -215,8 +215,13 @@ export default {
 			if (!preparar_fecha_de_venta(this)) return
 			// También cubre llamados directos y artículos agregados por los chequeos previos.
 			this.setTotal()
+			const armado_cobro = this.$store.getters['vender/cobro_al_vender_armado']
+			if (armado_cobro?.error) {
+				this.$toast.error(armado_cobro.error)
+				return
+			}
 			const pending = [...this.$store.state.vender.pending_attachments]
-			const cobro_del_intento = (this.$store.getters['vender/cobro_al_vender_armado']?.filas || [])
+			const cobro_del_intento = armado_cobro?.filas || []
 			// El timeout puede terminar otro día: el respaldo offline conserva este intento.
 			let fecha_del_intento = {
 				created_at_elegido: this.$store.state.vender.created_at,
@@ -470,7 +475,12 @@ export default {
 			// a sus renglones antes de escribirla en el equipo.
 			this.setTotal()
 
-			const cobro_al_vender = cobro_del_intento || (this.$store.getters['vender/cobro_al_vender_armado']?.filas || [])
+			const armado_cobro = this.$store.getters['vender/cobro_al_vender_armado']
+			if (!cobro_del_intento && armado_cobro?.error) {
+				this.$toast.error(armado_cobro.error)
+				return
+			}
+			const cobro_al_vender = cobro_del_intento || armado_cobro?.filas || []
 			let sale_data = {
 				save_afip_ticket: this.$store.state.vender.save_afip_ticket,
 				items: this.$store.state.vender.items,

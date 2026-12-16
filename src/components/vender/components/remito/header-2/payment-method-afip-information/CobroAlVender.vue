@@ -1,49 +1,74 @@
 <template>
 	<fieldset
-		v-if="habilitado"
+		v-if="habilitado || hay_cobro"
 		class="cobro-al-vender"
 		data-testid="cobro-al-vender">
 		<legend class="cobro-al-vender__titulo">Cobrar una parte ahora</legend>
-		<p class="mb-2 text-muted">Se cobra ahora y el resto queda en la cuenta corriente.</p>
+		<p v-if="habilitado" class="mb-2 text-muted">Se cobran estos importes ahora y el resto queda en la cuenta corriente.</p>
+		<div v-else class="mb-2" role="status">
+			<p class="mb-1 text-danger">{{ motivo_inhabilitado }}</p>
+			<button
+				v-if="puede_volver_a_consultar"
+				type="button"
+				class="btn btn-link p-0"
+				:disabled="$store.state.puntos.loading"
+				@click="consultar_programa">
+				Volver a consultar
+			</button>
+		</div>
 
-		<div class="cobro-al-vender__campos">
-			<b-form-group label="Medio de pago" label-for="cobro-al-vender-medio">
-				<b-form-select
-					id="cobro-al-vender-medio"
-					:value="renglon.current_acount_payment_method_id"
-					:options="medios"
-					@change="actualizar_campo('current_acount_payment_method_id', $event)" />
-			</b-form-group>
+		<div v-for="(renglon, indice) in renglones" :key="renglon.id" class="cobro-al-vender__renglon">
+			<div class="cobro-al-vender__campos">
+				<b-form-group label="Medio de pago" :label-for="id_del_campo('medio', renglon.id)">
+					<b-form-select
+						:id="id_del_campo('medio', renglon.id)"
+						:value="renglon.current_acount_payment_method_id"
+						:options="medios"
+						:disabled="!habilitado"
+						@change="actualizar_campo(renglon.id, 'current_acount_payment_method_id', $event)" />
+				</b-form-group>
 
-			<b-form-group label="Importe a cobrar" label-for="cobro-al-vender-importe">
-				<b-form-input
-					id="cobro-al-vender-importe"
-					type="number"
-					min="0.01"
-					step="0.01"
-					:value="renglon.amount"
-					@input="actualizar_campo('amount', $event)" />
-			</b-form-group>
+				<b-form-group label="Importe a cobrar" :label-for="id_del_campo('importe', renglon.id)">
+					<b-form-input
+						:id="id_del_campo('importe', renglon.id)"
+						type="number"
+						min="0.01"
+						step="0.01"
+						:value="renglon.amount"
+						:disabled="!habilitado"
+						@input="actualizar_campo(renglon.id, 'amount', $event)" />
+				</b-form-group>
 
-			<b-form-group
-				v-if="hay_cajas"
-				label="Caja"
-				label-for="cobro-al-vender-caja"
-				:description="cajas.length === 1 ? 'No hay cajas abiertas disponibles para esta venta.' : ''">
-				<b-form-select
-					id="cobro-al-vender-caja"
-					:value="renglon.caja_id"
-					:options="cajas"
-					@change="actualizar_campo('caja_id', $event)" />
-			</b-form-group>
+				<b-form-group
+					v-if="hay_cajas || renglon.caja_id"
+					label="Caja"
+					:label-for="id_del_campo('caja', renglon.id)"
+					:description="cajas.length === 1 ? 'No hay cajas abiertas disponibles para esta venta.' : ''">
+					<b-form-select
+						:id="id_del_campo('caja', renglon.id)"
+						:value="renglon.caja_id"
+						:options="cajas"
+						:disabled="!habilitado"
+						@change="actualizar_campo(renglon.id, 'caja_id', $event)" />
+				</b-form-group>
+			</div>
+
+			<button
+				v-if="hay_cobro || renglones.length > 1"
+				type="button"
+				class="btn btn-link p-0"
+				:aria-label="'Quitar el cobro ' + (indice + 1)"
+				@click="quitar_cobro(renglon.id)">
+				Quitar este cobro
+			</button>
 		</div>
 
 		<button
-			v-if="renglon.current_acount_payment_method_id || renglon.amount"
+			v-if="habilitado"
 			type="button"
-			class="btn btn-link p-0"
-			@click="quitar_cobro">
-			Quitar este cobro
+			class="btn btn-link p-0 mt-2"
+			@click="agregar_cobro">
+			Agregar otro medio de pago
 		</button>
 	</fieldset>
 </template>
@@ -55,11 +80,29 @@ export default {
 			const venta = this.$store.state.vender
 			return this.hasExtencion('puntos_clientes') && venta.client ? venta.client.id : null
 		},
-		habilitado() {
-			return this.cliente_para_consultar
-				&& this.$store.getters['vender/puede_registrar_cobro_al_vender']
+		dueno_para_consultar() {
+			const usuario = this.$store.state.auth.user
+			return usuario?.owner_id || usuario?.id || null
 		},
-		renglon() {
+		identidad_para_consultar() {
+			return this.cliente_para_consultar ? this.dueno_para_consultar + ':' + this.cliente_para_consultar : null
+		},
+		habilitado() {
+			return Boolean(this.cliente_para_consultar
+				&& this.$store.getters['vender/puede_registrar_cobro_al_vender'])
+		},
+		hay_cobro() {
+			return this.$store.getters['vender/hay_datos_de_cobro_al_vender']
+		},
+		motivo_inhabilitado() {
+			return this.$store.getters['vender/motivo_cobro_al_vender_inhabilitado']
+		},
+		puede_volver_a_consultar() {
+			const puntos = this.$store.state.puntos
+			return this.cliente_para_consultar && (puntos.disponible_client_id != this.cliente_para_consultar
+				|| puntos.disponible_owner_id != this.dueno_para_consultar)
+		},
+		renglones() {
 			return this.$store.state.vender.cobro_al_vender
 		},
 		medios() {
@@ -76,32 +119,42 @@ export default {
 		},
 		cajas() {
 			const venta = this.$store.state.vender
-			return this.get_caja_options(this.renglon.current_acount_payment_method_id, venta.address_id, venta.moneda_id)
+			return this.get_caja_options(null, venta.address_id, venta.moneda_id)
 		},
 	},
 	watch: {
-		cliente_para_consultar: {
+		identidad_para_consultar: {
 			immediate: true,
-			handler(client_id) {
-				// El panel opcional de canje puede faltar en un diseño de Vender. Ambos
-				// usan la misma consulta en el store cuando están montados.
-				if (client_id && this.$store.state.puntos.disponible_client_id != client_id) {
-					this.$store.dispatch('puntos/getDisponible', client_id)
+			handler(identidad) {
+				// Este panel también funciona sin el elemento opcional «Puntos del cliente».
+				if (identidad && this.puede_volver_a_consultar) {
+					this.consultar_programa()
 				}
 			},
 		},
 		cajas(opciones) {
-			if (this.renglon.caja_id && !opciones.some(opcion => opcion.value == this.renglon.caja_id)) {
-				this.actualizar_campo('caja_id', 0)
-			}
+			this.renglones.forEach(renglon => {
+				if (renglon.caja_id && !opciones.some(opcion => opcion.value == renglon.caja_id)) {
+					this.actualizar_campo(renglon.id, 'caja_id', 0)
+				}
+			})
 		},
 	},
 	methods: {
-		actualizar_campo(campo, valor) {
-			this.$store.commit('vender/set_cobro_al_vender', { ...this.renglon, [campo]: valor })
+		id_del_campo(campo, id) {
+			return 'cobro-al-vender-' + campo + (id === 1 ? '' : '-' + id)
 		},
-		quitar_cobro() {
-			this.$store.commit('vender/reset_cobro_al_vender')
+		consultar_programa() {
+			this.$store.dispatch('puntos/getDisponible', this.cliente_para_consultar)
+		},
+		actualizar_campo(id, campo, valor) {
+			this.$store.commit('vender/actualizar_cobro_al_vender', { id, campo, valor, owner_id: this.dueno_para_consultar })
+		},
+		agregar_cobro() {
+			this.$store.commit('vender/agregar_cobro_al_vender')
+		},
+		quitar_cobro(id) {
+			this.$store.commit('vender/quitar_cobro_al_vender', id)
 		},
 	},
 }
@@ -116,6 +169,9 @@ export default {
 .cobro-al-vender__titulo
 	font-size: 1rem
 	font-weight: 600
+
+.cobro-al-vender__renglon + .cobro-al-vender__renglon
+	margin-top: 12px
 
 .cobro-al-vender__campos
 	display: grid

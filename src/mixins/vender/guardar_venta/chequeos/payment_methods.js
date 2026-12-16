@@ -33,8 +33,8 @@ export default {
 	methods: {
 		/**
 		 * Frena el guardado si "Cobrar una parte ahora" quedó mal cargado (importe mayor al total, sin
-		 * medio, sin caja, importe 0), con el motivo en un aviso. Con el renglón vacío, o sin el panel
-		 * habilitado, no hace nada: la venta se guarda como siempre. La API valida lo mismo
+		 * medio, sin caja, importe 0), con el motivo en un aviso. Si no hay importes ni medios
+		 * cargados, la venta se guarda como siempre. La API valida lo mismo
 		 * (CobroAlVenderHelper::validar) y esto evita llegar al 422.
 		 *
 		 * @returns {boolean} true = seguir guardando. false = abortar, ya se mostró el aviso.

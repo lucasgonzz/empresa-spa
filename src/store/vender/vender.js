@@ -25,7 +25,7 @@ import {
 // import mixin_vender from '@/mixins/vender'
 import model_functions from '@/mixins/model_functions'
 import { ajustes_directos_por_precio_personalizado, descuentos_en_precios_efectivos } from '@/utils/descuentos_en_precios'
-import { armar_cobro_al_vender } from '@/utils/cobro_al_vender'
+import { armar_cobro_al_vender, tiene_datos_de_cobro } from '@/utils/cobro_al_vender'
 
 /**
  * Obtiene una copia segura en JSON para evitar referencias reactivas.
@@ -254,8 +254,14 @@ function business_owner(root_state) {
 	return user ? (user.owner_id ? user.owner : user) : null
 }
 
-function renglon_cobro_al_vender_vacio() {
-	return { current_acount_payment_method_id: 0, amount: '', caja_id: 0 }
+function renglon_cobro_al_vender_vacio(id = 1) {
+	return { id, current_acount_payment_method_id: 0, amount: '', caja_id: 0 }
+}
+
+function limpiar_cobros_al_vender(state) {
+	state.cobro_al_vender = [renglon_cobro_al_vender_vacio()]
+	state.cobro_al_vender_cliente_id = null
+	state.cobro_al_vender_owner_id = null
 }
 
 export default {
@@ -456,14 +462,9 @@ export default {
 		// Aca guardo los metodos de pago con sus cantidades final, es el que se envia finalmente al back
 		selected_payment_methods: [],
 
-		/*
-			Renglón de "Cobrar una parte ahora" (misión masquito-puntos-por-metodo-de-pago): lo que el
-			vendedor cobra en el momento de una venta a cuenta corriente. Es el dato CRUDO del formulario
-			(los valores pueden ser texto); el getter `cobro_al_vender_armado` lo convierte en las filas
-			del contrato de api/sale. Vacío = no se cobra nada ahora (flujo de siempre). Sólo se manda
-			con el programa de puntos filtrando por medio de pago; la edición de una venta nunca lo manda.
-		*/
-		cobro_al_vender: renglon_cobro_al_vender_vacio(),
+		cobro_al_vender: [renglon_cobro_al_vender_vacio()],
+		cobro_al_vender_cliente_id: null,
+		cobro_al_vender_owner_id: null,
 
 		/*
 			Marca de que el modal de reparto (`payment-method-modal`) se abrio desde el cartel
@@ -672,31 +673,48 @@ export default {
 		cuenta_corriente_elegida: (state, getters) => {
 			return getters.mostrar_cuenta_corriente_como_medio && !Number(state.omitir_en_cuenta_corriente)
 		},
-		puede_registrar_cobro_al_vender: (state, getters, rootState, rootGetters) => {
+		hay_datos_de_cobro_al_vender: state => state.cobro_al_vender.some(tiene_datos_de_cobro),
+		motivo_cobro_al_vender_inhabilitado: (state, getters, rootState, rootGetters) => {
+			if (!state.client || (state.cobro_al_vender_cliente_id && state.cobro_al_vender_cliente_id != state.client.id)) {
+				return 'Elegí el cliente con el que empezaste el cobro o quitá los importes cargados.'
+			}
+			if (!Number(state.save_current_acount)
+				|| Number(state.omitir_en_cuenta_corriente)
+				|| Number(state.to_check)
+				|| Number(state.checked)
+				|| getters.en_modo_presupuesto
+				|| Number(state.save_nota_credito)
+				|| rootGetters['vender/previus_sales/editando_venta_previa']) {
+				return 'Volvé a elegir cuenta corriente para esta venta o quitá los importes cargados.'
+			}
 			const puntos = rootState.puntos
-			return Boolean(state.client
-				&& Number(state.save_current_acount)
-				&& !Number(state.omitir_en_cuenta_corriente)
-				&& !Number(state.to_check)
-				&& !Number(state.checked)
-				&& !getters.en_modo_presupuesto
-				&& !Number(state.save_nota_credito)
-				&& !rootGetters['vender/previus_sales/editando_venta_previa']
-				&& puntos
-				&& !puntos.loading
-				&& puntos.filtra_por_medio_de_pago === true
-				&& puntos.disponible_client_id == state.client.id)
+			const usuario = rootState.auth?.user
+			const owner_id = usuario?.owner_id || usuario?.id || null
+			if (state.cobro_al_vender_owner_id && state.cobro_al_vender_owner_id != owner_id) {
+				return 'Volvé al comercio donde empezaste el cobro o quitá los importes cargados.'
+			}
+			if (!puntos || puntos.disponible_client_id != state.client.id || puntos.disponible_owner_id != owner_id) {
+				return 'Volvé a consultar el programa de puntos o quitá los importes cargados.'
+			}
+			// La configuración ya verificada sigue siendo válida mientras se actualiza el saldo del mismo cliente.
+			if (puntos.filtra_por_medio_de_pago !== true) {
+				return 'El programa ya no acumula por medio de pago. Quitá los importes cargados para seguir.'
+			}
+			return null
 		},
+		puede_registrar_cobro_al_vender: (state, getters) => !getters.motivo_cobro_al_vender_inhabilitado,
 		cobro_al_vender_armado: (state, getters, rootState) => {
 			if (!getters.puede_registrar_cobro_al_vender) {
-				return { filas: [], error: null }
+				const error = getters.hay_datos_de_cobro_al_vender ? getters.motivo_cobro_al_vender_inhabilitado : null
+				return { filas: [], error }
 			}
 			return armar_cobro_al_vender({
-				renglon: state.cobro_al_vender,
+				renglones: state.cobro_al_vender,
 				total: state.total,
 				hay_cajas: Boolean(rootState.caja && rootState.caja.models && rootState.caja.models.length),
 			})
 		},
+
 		/**
 		 * Un cobro QR vinculado o en curso debe completarse o desvincularse antes de cambiar el medio.
 		 */
@@ -894,17 +912,33 @@ export default {
 		set_budget_cobro_pendiente(state, value) {
 			state.budget_cobro_pendiente = !!value
 		},
-		/* Guarda el renglón de "Cobrar una parte ahora" (ver `cobro_al_vender` en el state). */
-		set_cobro_al_vender(state, value) {
-			state.cobro_al_vender = {
-				current_acount_payment_method_id: value && value.current_acount_payment_method_id ? value.current_acount_payment_method_id : 0,
-				amount: value && value.amount !== null && typeof value.amount != 'undefined' ? value.amount : '',
-				caja_id: value && value.caja_id ? value.caja_id : 0,
+		actualizar_cobro_al_vender(state, { id, campo, valor, owner_id }) {
+			const renglon = state.cobro_al_vender.find(fila => fila.id === id)
+			if (!renglon) return
+			renglon[campo] = valor
+			if (state.cobro_al_vender.some(tiene_datos_de_cobro)) {
+				state.cobro_al_vender_cliente_id = state.cobro_al_vender_cliente_id || state.client?.id
+				state.cobro_al_vender_owner_id = state.cobro_al_vender_owner_id || owner_id
+			} else {
+				state.cobro_al_vender_cliente_id = null
+				state.cobro_al_vender_owner_id = null
 			}
 		},
-		/* Vacía "Cobrar una parte ahora": al guardar la venta, al cambiar de cliente o al cargar una venta para editar. */
+		agregar_cobro_al_vender(state) {
+			const ultima_fila = state.cobro_al_vender[state.cobro_al_vender.length - 1]
+			state.cobro_al_vender.push(renglon_cobro_al_vender_vacio(ultima_fila.id + 1))
+		},
+		quitar_cobro_al_vender(state, id) {
+			state.cobro_al_vender = state.cobro_al_vender.filter(fila => fila.id !== id)
+			if (!state.cobro_al_vender.length) {
+				limpiar_cobros_al_vender(state)
+			} else if (!state.cobro_al_vender.some(tiene_datos_de_cobro)) {
+				state.cobro_al_vender_cliente_id = null
+				state.cobro_al_vender_owner_id = null
+			}
+		},
 		reset_cobro_al_vender(state) {
-			state.cobro_al_vender = renglon_cobro_al_vender_vacio()
+			limpiar_cobros_al_vender(state)
 		},
 		setSelectedPaymentMethods(state, value){
 			const previous_payment_methods = get_safe_clone(state.selected_payment_methods)
@@ -1100,9 +1134,6 @@ export default {
 			state.save_current_acount = value
 		},
 		set_omitir_en_cuenta_corriente(state, value) {
-			if (Number(state.omitir_en_cuenta_corriente) !== Number(value)) {
-				state.cobro_al_vender = renglon_cobro_al_vender_vacio()
-			}
 			state.omitir_en_cuenta_corriente = value
 			/*
 				Sin condicion de valor a proposito: destildarlo (0) es una decision del
@@ -1193,9 +1224,6 @@ export default {
 		},
 		setClient(state, value) {
 			const previous_client = get_safe_clone(state.client)
-			if (Number(previous_client && previous_client.id) !== Number(value && value.id)) {
-				state.cobro_al_vender = renglon_cobro_al_vender_vacio()
-			}
 			state.client = value
 
 			/*
@@ -1581,6 +1609,10 @@ export default {
 			if (problema_fecha) {
 				return Promise.reject({ response: { status: 422, data: { message: problema_fecha } } })
 			}
+			const armado_cobro = getters.cobro_al_vender_armado
+			if (armado_cobro?.error) {
+				return Promise.reject({ response: { status: 422, data: { message: armado_cobro.error } } })
+			}
 			// Log previo al envío para auditar el estado final con el que se intenta guardar.
 			commit('append_sale_log', {
 				event_key: 'sale_submit_attempt',
@@ -1594,7 +1626,7 @@ export default {
 				diff: null,
 			})
 			commit('setVendiendo', true)
-			const cobro_al_vender = info.cobro_al_vender || getters.cobro_al_vender_armado?.filas || []
+			const cobro_al_vender = info.cobro_al_vender || armado_cobro?.filas || []
 			return axios.post('/api/sale', {
 				save_afip_ticket: state.save_afip_ticket,
 				items: state.items,

@@ -1,7 +1,7 @@
 import axios from 'axios'
 import __base_store from '@/store/__base_store'
 
-export default __base_store({
+const sistema_de_puntos = __base_store({
 	state: {
 		model_name: 'sistema_de_puntos',
 		filtrado_por_medio_de_pago_disponible: false,
@@ -32,3 +32,15 @@ export default __base_store({
 		},
 	},
 })
+
+// El ABM abre por la búsqueda paginada genérica, que no pasa por el índice del programa.
+const listar_por_defecto = sistema_de_puntos.actions.runListadoPorDefecto
+sistema_de_puntos.actions.runListadoPorDefecto = (contexto, payload) => {
+	const listado = listar_por_defecto(contexto, payload)
+	const capacidad = axios.get('/api/sistema-de-puntos')
+	.then(({ data }) => contexto.commit('setFiltradoPorMedioDePagoDisponible', data.filtrado_por_medio_de_pago_disponible))
+	.catch(error => console.log(error))
+	return Promise.all([listado, capacidad]).then(([resultado]) => resultado)
+}
+
+export default sistema_de_puntos
