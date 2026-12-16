@@ -430,7 +430,14 @@ export default {
 			this.$store.commit('vender/setPriceType', lista_del_comprobante ? lista_del_comprobante : null)
 
 			this.$store.commit('vender/setSellerId', model.seller_id)
-			
+
+			/*
+				El cobro al vender (misión masquito-puntos-por-metodo-de-pago) se decide sólo en el alta: el PUT
+				de la edición nunca lo manda. Se vacía el renglón para que no pase de la venta anterior a esta;
+				corregir un cobro ya hecho se hace desde la cuenta corriente del cliente.
+			*/
+			this.$store.commit('vender/reset_cobro_al_vender')
+
 			if (model.current_acount_payment_method_id) {
 				this.$store.commit('vender/setCurrentAcountPaymentMethodId', model.current_acount_payment_method_id)
 			} else {

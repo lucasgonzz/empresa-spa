@@ -87,9 +87,7 @@ export default {
 			key: 'filtrar_por_medio_de_pago',
 			type: 'checkbox',
 			value: 0,
-			// Sólo se dibuja si la API manda la clave (mostrar_si_la_api_manda_la_clave, mixins/model_functions.js):
-			// contra una API anterior a esta función el ABM queda como antes y no ofrece una casilla que no se guarda.
-			v_if_function: 'mostrar_si_la_api_manda_la_clave',
+			v_if_function: 'mostrar_filtro_de_puntos_por_medio',
 			not_show: true,
 			descriptions: [
 				'Apagado (así viene): los puntos se dan como siempre, sin mirar con qué se pagó.',
@@ -104,9 +102,7 @@ export default {
 			search_on_models_by: 'name',
 			type: 'search',
 			key: 'current_acount_payment_methods',
-			// Se usa si el casillero «Dar puntos según el medio de pago» está tildado; apagado se guarda la lista pero no se aplica.
-			// Va con la misma guarda de compatibilidad que el casillero: contra una API vieja la relación no viene y no se dibuja.
-			v_if_function: 'mostrar_si_la_api_manda_la_clave',
+			v_if_function: 'mostrar_medios_de_puntos',
 			// No suma una columna al listado de programas.
 			not_show: true,
 			descriptions: [

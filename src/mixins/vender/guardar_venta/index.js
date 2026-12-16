@@ -216,6 +216,7 @@ export default {
 			// También cubre llamados directos y artículos agregados por los chequeos previos.
 			this.setTotal()
 			const pending = [...this.$store.state.vender.pending_attachments]
+			const cobro_del_intento = (this.$store.getters['vender/cobro_al_vender_armado']?.filas || [])
 			// El timeout puede terminar otro día: el respaldo offline conserva este intento.
 			let fecha_del_intento = {
 				created_at_elegido: this.$store.state.vender.created_at,
@@ -243,6 +244,7 @@ export default {
 				discounts: this.get_models_by_id('discount', this.discounts_id),
 				surchages: this.get_models_by_id('surchage', this.surchages_id),
 				offline_uuid: offline_uuid,
+				cobro_al_vender: cobro_del_intento,
 			})
 			.then(res => {
 				console.log('SE GUARDO VENTA')
@@ -347,7 +349,7 @@ export default {
 						cliente_nombre: foto_del_intento.cliente_nombre,
 						owner_id: foto_del_intento.owner_id,
 						es_duenio: foto_del_intento.es_duenio,
-					})
+					}, cobro_del_intento)
 					return
 				}
 
@@ -442,8 +444,9 @@ export default {
 		 * @param {Object} datos_del_historial `{motivo, detalle, cliente_nombre, owner_id, es_duenio}`:
 		 *                              por qué la venta quedó en el equipo y la foto de la sesión del
 		 *                              intento. Va al historial local (save_sale_offline); no viaja al POST.
+		 * @param {Array} [cobro_del_intento] Filas que llevaba el POST, si ya se intentó guardar en línea.
 		 */
-		async guardar_venta_offline(offline_uuid, fecha_del_intento, datos_del_historial) {
+		async guardar_venta_offline(offline_uuid, fecha_del_intento, datos_del_historial, cobro_del_intento) {
 			if (!preparar_fecha_de_venta(this, fecha_del_intento)) return
 
 			/*
@@ -467,6 +470,7 @@ export default {
 			// a sus renglones antes de escribirla en el equipo.
 			this.setTotal()
 
+			const cobro_al_vender = cobro_del_intento || (this.$store.getters['vender/cobro_al_vender_armado']?.filas || [])
 			let sale_data = {
 				save_afip_ticket: this.$store.state.vender.save_afip_ticket,
 				items: this.$store.state.vender.items,
@@ -489,6 +493,7 @@ export default {
 				omitir_en_cuenta_corriente: this.$store.state.vender.omitir_en_cuenta_corriente,
 				numero_orden_de_compra: this.$store.state.vender.numero_orden_de_compra,
 				selected_payment_methods: this.$store.state.vender.selected_payment_methods,
+				...(cobro_al_vender.length ? { cobro_al_vender } : {}),
 				discount_percentage: this.$store.state.vender.discount_percentage,
 				discount_amount: this.$store.state.vender.discount_amount,
 				sub_total: this.$store.state.vender.sub_total,

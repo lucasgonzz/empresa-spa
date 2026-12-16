@@ -118,3 +118,79 @@ test('un renglón vacío (sin importe ni medio) no genera filas ni error: flujo 
 		assert.equal(resultado.error, null)
 	})
 })
+
+function carga_de_disponible() {
+	const pedidos = []
+	const modulo = cargar('store/puntos.js', {
+		axios: {
+			defaults: {},
+			get(url) {
+				return new Promise(resolve => pedidos.push({ url, resolve }))
+			},
+		},
+		'@/runtime_config': { env: () => '' },
+	}).default
+	const state = modulo.state
+	const commit = (nombre, valor) => modulo.mutations[nombre](state, valor)
+	const consultar = client_id => modulo.actions.getDisponible({ state, commit }, client_id)
+	return { state, pedidos, consultar, commit }
+}
+
+test('canje y cobro al vender comparten la consulta pendiente del mismo cliente', async () => {
+	const { state, pedidos, consultar } = carga_de_disponible()
+	const canje = consultar(12)
+	const cobro = consultar(12)
+	assert.equal(pedidos.length, 1)
+	pedidos[0].resolve({ data: { saldo: 5, filtra_por_medio_de_pago: true } })
+	await Promise.all([canje, cobro])
+	assert.equal(state.client_id, 12)
+	assert.equal(state.disponible_client_id, 12)
+	assert.equal(state.filtra_por_medio_de_pago, true)
+})
+
+test('una respuesta anterior no activa el cobro parcial para otro cliente', async () => {
+	const { state, pedidos, consultar } = carga_de_disponible()
+	const consulta_anterior = consultar(12)
+	const consulta_vigente = consultar(34)
+	pedidos[0].resolve({ data: { saldo: 5, filtra_por_medio_de_pago: true } })
+	await consulta_anterior
+	assert.equal(state.client_id, 34)
+	assert.equal(state.disponible_client_id, null)
+	assert.equal(state.loading, true)
+	assert.equal(state.filtra_por_medio_de_pago, false)
+
+	pedidos[1].resolve({ data: { saldo: 9 } })
+	await consulta_vigente
+	assert.equal(state.saldo_cliente, 9)
+	assert.equal(state.filtra_por_medio_de_pago, false)
+})
+
+test('sacar el cliente descarta una consulta de puntos todavía pendiente', async () => {
+	const { state, pedidos, consultar, commit } = carga_de_disponible()
+	const consulta = consultar(12)
+	commit('limpiarCliente')
+	pedidos[0].resolve({ data: { saldo: 5, filtra_por_medio_de_pago: true } })
+	await consulta
+	assert.equal(state.client_id, null)
+	assert.equal(state.loading, false)
+	assert.equal(state.saldo_cliente, 0)
+	assert.equal(state.filtra_por_medio_de_pago, false)
+})
+
+test('un ABM vacío detecta si la API permite configurar el primer programa', async () => {
+	const respuestas = [{ models: [], filtrado_por_medio_de_pago_disponible: true }, { models: [] }]
+	const modulo = cargar('store/sistema_de_puntos.js', {
+		axios: { get: () => Promise.resolve({ data: respuestas.shift() }) },
+		'@/store/__base_store': opciones => opciones,
+	}).default
+	const state = modulo.state
+	const commit = (nombre, valor) => {
+		if (modulo.mutations[nombre]) {
+			modulo.mutations[nombre](state, valor)
+		}
+	}
+	await modulo.actions._getModels({ state, commit })
+	assert.equal(state.filtrado_por_medio_de_pago_disponible, true)
+	await modulo.actions._getModels({ state, commit })
+	assert.equal(state.filtrado_por_medio_de_pago_disponible, false)
+})

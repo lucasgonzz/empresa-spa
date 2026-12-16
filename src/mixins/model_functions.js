@@ -1376,6 +1376,17 @@ export default {
         mostrar_si_la_api_manda_la_clave(prop, model) {
             return !!model && typeof model[prop.key] != 'undefined'
         },
+        mostrar_filtro_de_puntos_por_medio(prop, model) {
+            if (model.id) {
+                return Object.prototype.hasOwnProperty.call(model, 'filtrar_por_medio_de_pago')
+                    && Array.isArray(model.current_acount_payment_methods)
+            }
+            return this.$store.state.sistema_de_puntos.filtrado_por_medio_de_pago_disponible
+        },
+        mostrar_medios_de_puntos(prop, model) {
+            return this.mostrar_filtro_de_puntos_por_medio(prop, model)
+                && Boolean(Number(model.filtrar_por_medio_de_pago))
+        },
         /**
          * ¿La API que respondió es la que guarda una descripción por canal? (misión
          * descripcion-articulo-por-canal). El artículo que llega trae `general_description` (aunque

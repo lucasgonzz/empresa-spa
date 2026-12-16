@@ -133,6 +133,7 @@
 	</p>
 
 	<cuotas></cuotas>
+	<cobro-al-vender />
 </div>
 
 </template>
@@ -152,6 +153,7 @@ const ACCOUNT_PAYMENT_OPTION = '__cuenta_corriente__'
 export default {
 	mixins: [select_payment_methods, payment_methods_recovery, omitir_en_cuenta_corriente],
 	components: {
+		CobroAlVender: () => import('./CobroAlVender'),
 		TotalInfo: () => import('@/components/vender/components/remito/header-2/payment-method-afip-information/total-info/Index'),
 		Cuotas: () => import('@/components/vender/components/remito/header-2/payment-method-afip-information/Cuotas'),
 	},

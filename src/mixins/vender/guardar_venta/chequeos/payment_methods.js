@@ -16,6 +16,14 @@ export default {
 		metodos_de_pago_del_catalogo() {
 			return this.$store.state.current_acount_payment_method.models
 		},
+		/*
+			Filas y error de "Cobrar una parte ahora" (misión masquito-puntos-por-metodo-de-pago).
+			Lo arma el getter del store con utils/cobro_al_vender.js; fuera de las ventas a cuenta
+			corriente con el programa filtrando por medio de pago viene sin filas y sin error.
+		*/
+		cobro_al_vender_armado() {
+			return this.$store.getters['vender/cobro_al_vender_armado']
+		},
 		exigir_medio_de_pago_en_venta_nueva() {
 			return !!(this.owner && this.owner.vender_exigir_eleccion_medio_pago)
 				&& !this.$store.getters['vender/previus_sales/editando_venta_previa']
@@ -23,6 +31,24 @@ export default {
 		},
 	},
 	methods: {
+		/**
+		 * Frena el guardado si "Cobrar una parte ahora" quedó mal cargado (importe mayor al total, sin
+		 * medio, sin caja, importe 0), con el motivo en un aviso. Con el renglón vacío, o sin el panel
+		 * habilitado, no hace nada: la venta se guarda como siempre. La API valida lo mismo
+		 * (CobroAlVenderHelper::validar) y esto evita llegar al 422.
+		 *
+		 * @returns {boolean} true = seguir guardando. false = abortar, ya se mostró el aviso.
+		 */
+		check_cobro_al_vender() {
+			const armado = this.cobro_al_vender_armado
+			if (armado && armado.error) {
+				this.$toast.error(armado.error, {
+					duration: 5000,
+				})
+				return false
+			}
+			return true
+		},
 		/**
 		 * Una venta de CONTADO --sin cliente, o con cliente pero omitida en cuenta corriente-- no
 		 * se guarda sin metodo de pago: ni el unico del select ni el reparto del modal.
@@ -52,6 +78,11 @@ export default {
 		 * @returns {boolean} true = seguir guardando. false = abortar, ya se mostro el aviso.
 		 */
 		check_payment_methods() {
+
+			// El cobro de una parte al vender (venta a cuenta corriente) se valida aparte y primero.
+			if (!this.check_cobro_al_vender()) {
+				return false
+			}
 
 			const exigir_eleccion = this.exigir_medio_de_pago_en_venta_nueva
 			if (!exigir_eleccion && !this.metodos_de_pago_del_catalogo.length) {
