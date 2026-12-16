@@ -1388,6 +1388,37 @@ export default {
                 && Boolean(Number(model.filtrar_por_medio_de_pago))
         },
         /**
+         * Una columna migrada puede viajar en el modelo de una API que todavía no la sabe guardar.
+         *
+         * @param {object} prop Campo SEO declarado en el modelo.
+         * @param {object} model Configuración o artículo de la API.
+         * @returns {boolean} Si el campo llegó con soporte explícito de escritura.
+         */
+        mostrar_campo_seo_tienda(prop, model) {
+            return model?.online_store_seo_editable === true && typeof model[prop.key] != 'undefined'
+        },
+        /**
+         * Muestra el SEO propio sólo si el comercio usa la tienda y su API puede guardar el campo.
+         * En el alta, la configuración de la portada confirma la misma migración para un catálogo vacío.
+         *
+         * @param {object} prop Campo SEO declarado en el modelo.
+         * @param {object} model Artículo actual o formulario de alta.
+         * @returns {boolean} Si corresponde editar el campo.
+         */
+        mostrar_seo_tienda_propia(prop, model) {
+            if (!model || !this.cumple_extension_de_la_prop(prop)) {
+                return false
+            }
+            if (model.id) {
+                return this.mostrar_campo_seo_tienda(prop, model)
+            }
+
+            // La portada identifica el soporte para el primer artículo. También sirven filas del catálogo ya cargadas.
+            const articulos = this.$store?.state?.article?.models || []
+            return this.mostrar_campo_seo_tienda({ key: 'home_seo_title' }, this.owner?.online_configuration)
+                || articulos.some(articulo => this.mostrar_campo_seo_tienda(prop, articulo))
+        },
+        /**
          * ¿La API que respondió es la que guarda una descripción por canal? (misión
          * descripcion-articulo-por-canal). El artículo que llega trae `general_description` (aunque
          * sea null); la API anterior no manda la clave. En el alta el modelo está en blanco y no trae
