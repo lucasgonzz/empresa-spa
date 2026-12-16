@@ -74,23 +74,63 @@ test('la ficha permite editar el SEO de la tienda propia sin mostrar campos que 
 	assert.equal(campo(articulo, 'seo_description').grupo, 'Tienda Nube')
 })
 
-test('sólo los campos SEO editados expresan intención de guardado', function () {
+test('el formulario envía sólo sus ediciones SEO y las descarta al cerrar o guardar', function () {
 	const form_source = readFileSync(path.resolve(__dirname, '../src/common-vue/components/model/ModelForm.vue'), 'utf8')
 	assert.match(form_source, /<field-text-input[\s\S]*?@input="set_text_field_value\(prop, \$event\)"/)
-	assert.match(form_source, /<b-form-textarea[\s\S]*?@input="run_field_input_hook\(prop, \$event\)"/)
-	const contacto = campo(configuracion, 'home_seo_title').prop
+	assert.ok(/<b-form-textarea[\s\S]*?@update="set_text_field_value\(prop, \$event\)"/.test(form_source))
+	const form = cargar('common-vue/components/model/ModelForm.vue', {
+		'@/common-vue/components/model/HasMany': {},
+		'@/common-vue/components/model/BelongsToManyCheckbox': {},
+		'@/common-vue/components/display/cards/Index': {},
+		'@/common-vue/components/model/images/Index': {},
+		'@/common-vue/components/BtnLoader': {},
+		'@/common-vue/components/model/GroupPorps': {},
+		'@/common-vue/components/model/form/FieldCheckboxToggle': {},
+		'@/components/expenses/components/PaymentMethodsTable': {},
+		'@/common-vue/mixins/model_functions': {},
+		'@/utils/datos_de_arca_en_cliente': {},
+		'@/common-vue/helpers/column_preferences_helper': {},
+	}).default
+	const modal = cargar('common-vue/components/model/Index.vue', {
+		'@/common-vue/components/Confirm': {},
+		'@/common-vue/components/BtnLoader': {},
+		'@/common-vue/components/BtnDelete': {},
+		'@/common-vue/components/BtnPdf': {},
+		'@/common-vue/components/model/ModelForm': form,
+		'@/utils/laravel_validation_toast': {},
+		'@/common-vue/helpers/numero_de_modelo': {},
+		'@/common-vue/tours/anclas-por-modelo': {},
+	}).default.methods
+	const portada = campo(configuracion, 'home_seo_title').prop
 	const titulo = campo(articulo, 'online_store_seo_title').prop
 	const descripcion = campo(articulo, 'online_store_seo_description').prop
-	assert.equal(campo(configuracion, 'meta_description').prop.on_input, undefined)
-	const portada = { home_seo_title: null, online_store_seo_editable: true }
-	const ficha = { online_store_seo_title: 'Título', online_store_seo_description: 'Vino', online_store_seo_editable: true }
-	const contexto = { $set: (object, key, value) => { object[key] = value } }
-	assert.equal(Object.hasOwn(portada, 'online_store_seo_changes'), false)
-	assert.equal(Object.hasOwn(ficha, 'online_store_seo_changes'), false)
-	model_functions[contacto.on_input].call(contexto, contacto, portada, 'Vinos en Córdoba')
-	model_functions[titulo.on_input].call(contexto, titulo, ficha, 'Vino Malbec')
-	assert.deepEqual({ ...portada }.online_store_seo_changes, { home_seo_title: 'Vinos en Córdoba' })
-	assert.deepEqual({ ...ficha }.online_store_seo_changes, { online_store_seo_title: 'Vino Malbec' })
-	model_functions[descripcion.on_input].call(contexto, descripcion, ficha, '')
-	assert.deepEqual({ ...ficha }.online_store_seo_changes, { online_store_seo_title: 'Vino Malbec', online_store_seo_description: '' })
+	const datos = { online_store_seo_title: 'Título original', online_store_seo_description: 'Vino' }
+	const editor = Object.assign(form.data(), form.methods, {
+		model: datos,
+		$set: (object, key, value) => { object[key] = value },
+	})
+	const contexto_modal = Object.assign({}, modal, {
+		$refs: { formulario: editor },
+		$store: { state: {} },
+		$root: { $emit: function () {} },
+		model: datos,
+		properties: [],
+		props_to_send_on_save: [],
+		model_prop: datos,
+	})
+	assert.equal(portada.request_changes_group, 'online_store_seo_changes')
+	assert.equal(contexto_modal.getModelToSend().online_store_seo_changes, undefined)
+	editor.set_text_field_value(titulo, 'Borrador')
+	assert.equal(datos.online_store_seo_title, 'Título original')
+	assert.equal(editor.text_field_value(titulo), 'Borrador')
+	contexto_modal.onModalClosed()
+	assert.equal(editor.text_field_value(titulo), 'Título original')
+	assert.equal(contexto_modal.getModelToSend().online_store_seo_changes, undefined)
+	editor.set_text_field_value(descripcion, '')
+	assert.deepEqual(contexto_modal.getModelToSend().online_store_seo_changes, { online_store_seo_description: '' })
+	contexto_modal.finalizar_guardado({ close: false }, null, datos)
+	assert.equal(contexto_modal.getModelToSend().online_store_seo_changes, undefined)
+	const descripcion_portada = campo(configuracion, 'meta_description').prop
+	editor.set_text_field_value(descripcion_portada, 'Campo común')
+	assert.equal(datos.meta_description, 'Campo común')
 })
