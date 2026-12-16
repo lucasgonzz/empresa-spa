@@ -133,6 +133,7 @@
 	</p>
 
 	<cuotas></cuotas>
+	<cobro-al-vender />
 </div>
 
 </template>
@@ -152,6 +153,7 @@ const ACCOUNT_PAYMENT_OPTION = '__cuenta_corriente__'
 export default {
 	mixins: [select_payment_methods, payment_methods_recovery, omitir_en_cuenta_corriente],
 	components: {
+		CobroAlVender: () => import('./CobroAlVender'),
 		TotalInfo: () => import('@/components/vender/components/remito/header-2/payment-method-afip-information/total-info/Index'),
 		Cuotas: () => import('@/components/vender/components/remito/header-2/payment-method-afip-information/Cuotas'),
 	},
@@ -328,6 +330,10 @@ export default {
 					&& !this.client.pasar_ventas_a_la_cuenta_corriente_sin_esperar_a_facturar) {
 					return 'La venta entrará a la cuenta corriente cuando se facture.'
 				}
+			}
+			const getters = this.$store.getters
+			if (getters['vender/puede_registrar_cobro_al_vender'] && getters['vender/hay_datos_de_cobro_al_vender']) {
+				return 'El saldo restante queda en la cuenta corriente.'
 			}
 			return aviso_venta_a_cuenta_corriente(this.client)
 		},

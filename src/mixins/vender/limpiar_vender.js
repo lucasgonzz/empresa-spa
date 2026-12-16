@@ -74,6 +74,7 @@ export default {
 			this.$store.commit('vender/set_ajustes_auto_del_cliente', null)
 			this.$store.commit('vender/set_ajustes_pendientes_del_cliente', null)
 
+			this.$store.commit('vender/reset_cobro_al_vender')
 			this.$store.commit('vender/setClient', null)
 			this.$store.commit('vender/setReturnedItems', [])
 			this.$store.commit('vender/setSaveNotaCredito', 0)

@@ -83,6 +83,57 @@ export default {
 		},
 
 		{
+			text: 'Dar puntos según el medio de pago',
+			key: 'filtrar_por_medio_de_pago',
+			type: 'checkbox',
+			value: 0,
+			v_if_function: 'mostrar_filtro_de_puntos_por_medio',
+			redibujar_al_cambiar: true,
+			not_show: true,
+			descriptions: [
+				'Apagado (así viene): los puntos se dan como siempre, sin mirar con qué se pagó.',
+				'Prendido: sólo suman los medios de pago que elijas abajo. Si no elegís ninguno, la venta no suma puntos.',
+				'La parte de una venta que queda en la cuenta corriente nunca suma, ni cuando el cliente la paga después: suma sólo lo que se cobró al vender.',
+				'Cada cambio vale para las ventas nuevas: las que ya se hicieron conservan los puntos y la regla con la que se vendieron.',
+			],
+		},
+		{
+			text: 'Medios de pago que dan puntos',
+			store: 'current_acount_payment_method',
+			search_on_models_by: 'name',
+			type: 'search',
+			key: 'current_acount_payment_methods',
+			v_if_function: 'mostrar_medios_de_puntos',
+			// No suma una columna al listado de programas.
+			not_show: true,
+			descriptions: [
+				'Elegí con qué medios de pago se dan puntos (efectivo, transferencia, tarjeta, etc.). Sólo se usa con «Dar puntos según el medio de pago» tildado.',
+				'En "Puntos por tramo" de cada medio podés poner una cantidad propia: con $1.000 por tramo y efectivo a 2, una compra de $2.000 en efectivo da 4 puntos.',
+				'Si dejás "Puntos por tramo" vacío, ese medio da los puntos por tramo del programa.',
+				'Si no elegís ningún medio con el casillero tildado, no se suma ningún punto.',
+			],
+			belongs_to_many: {
+				model_name: 'current_acount_payment_method',
+				props_to_show: [
+					{
+						text: 'Nombre',
+						key: 'name',
+						type: 'text',
+						show: true,
+					},
+				],
+				properties_to_set: [
+					{
+						text: 'Puntos por tramo',
+						key: 'puntos_por_tramo',
+						value: '',
+						type: 'number',
+					},
+				],
+			},
+		},
+
+		{
 			text: 'Listas de Precio en las que aplica',
 			store: 'price_type',
 			search_on_models_by: 'name',
@@ -111,8 +162,8 @@ export default {
 	],
 	abm_descripcion: {
 		para_que_sirve: 'Configura el programa de puntos para clientes: cuantos puntos se ganan por compra, cuanto vale cada punto al canjearlo y hasta cuando duran.',
-		implicancias: 'Con el programa activo, cada venta cobrada a un cliente le suma puntos calculados sobre el subtotal de los articulos sin IVA (los servicios, los combos y las promociones no suman). Los puntos se descuentan en Vender como un descuento en pesos que baja el total de la venta y, por lo tanto, el importe que se factura. Si una venta se anula o se devuelve, los puntos de esa venta se dan de baja solos.',
-		como_se_utiliza: 'Cargá el programa, definí cuantos puntos se dan por cada tramo de pesos y cuanto vale un punto al canjear, poné el minimo de canje y el tope por venta, y recien ahi marcá "Programa activo". Si querés que los puntos se den solo con algunas listas de precio, elegilas abajo; si no elegis ninguna, aplica a todas.',
+		implicancias: 'Con el programa activo, cada venta cobrada a un cliente le suma puntos calculados sobre el subtotal de los articulos sin IVA (los servicios, los combos y las promociones no suman). Los puntos se descuentan en Vender como un descuento en pesos que baja el total de la venta y, por lo tanto, el importe que se factura. Si una venta se anula o se devuelve, los puntos de esa venta se dan de baja solos. Con "Dar puntos según el medio de pago" sólo suma lo cobrado con los medios elegidos: en una venta con pagos mixtos cada parte da los puntos de su medio, y lo que queda a cuenta corriente no suma nunca.',
+		como_se_utiliza: 'Cargá el programa, definí cuantos puntos se dan por cada tramo de pesos y cuanto vale un punto al canjear, poné el minimo de canje y el tope por venta, y recien ahi marcá "Programa activo". Si querés que los puntos se den solo con algunas listas de precio, elegilas abajo; si no elegis ninguna, aplica a todas. Si querés premiar algunos medios de pago (por ejemplo, el doble en efectivo), tildá "Dar puntos según el medio de pago" y elegí los medios con los puntos de cada uno.',
 		palabras_clave: ['puntos', 'fidelizacion', 'premios', 'canje', 'clientes', 'descuento'],
 	},
 	singular_model_name_spanish: 'Sistema de puntos',
