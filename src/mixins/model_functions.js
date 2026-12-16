@@ -1377,6 +1377,27 @@ export default {
             return !!model && typeof model[prop.key] != 'undefined'
         },
         /**
+         * Muestra el SEO propio sólo si el comercio usa la tienda y su API puede guardar el campo.
+         * En el alta, la configuración de la portada confirma la misma migración para un catálogo vacío.
+         *
+         * @param {object} prop Campo SEO declarado en el modelo.
+         * @param {object} model Artículo actual o formulario de alta.
+         * @returns {boolean} Si corresponde editar el campo.
+         */
+        mostrar_seo_tienda_propia(prop, model) {
+            if (!model || !this.cumple_extension_de_la_prop(prop)) {
+                return false
+            }
+            if (model.id) {
+                return this.mostrar_si_la_api_manda_la_clave(prop, model)
+            }
+
+            // Si la persona ya editó un artículo en esta sesión, el listado también indica el soporte.
+            const articulos = this.$store?.state?.article?.models || []
+            return typeof this.owner?.online_configuration?.home_seo_title != 'undefined'
+                || articulos.some(articulo => this.mostrar_si_la_api_manda_la_clave(prop, articulo))
+        },
+        /**
          * ¿La API que respondió es la que guarda una descripción por canal? (misión
          * descripcion-articulo-por-canal). El artículo que llega trae `general_description` (aunque
          * sea null); la API anterior no manda la clave. En el alta el modelo está en blanco y no trae

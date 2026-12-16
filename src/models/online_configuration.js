@@ -107,15 +107,20 @@ export default {
 			show: true,
 		},
 		{
-			// Descripcion que se muestra al compartir el link de la tienda por WhatsApp/Instagram/Facebook.
-			// Es texto plano (type: 'textarea'), NO 'texteditor': si trajera HTML, rompería el atributo
-			// content="..." de la etiqueta <meta name="description"> que arma el build del ecommerce.
-			text: 'Descripcion al compartir el link de la tienda',
+			text: 'Título SEO de la página de inicio',
+			key: 'home_seo_title',
+			type: 'text',
+			v_if_function: 'mostrar_si_la_api_manda_la_clave',
+			descripcion_visible: 'Hasta 70 caracteres. Incluí qué vendés y dónde. Si lo dejás vacío, se usa el nombre del comercio.',
+		},
+		{
+			// Se reutiliza la descripción de la portada que ya se guarda como texto plano.
+			text: 'Descripción SEO de la página de inicio',
 			key: 'meta_description',
 			type: 'textarea',
 			value: '',
 			show: true,
-			description: 'Es el texto que se ve debajo del nombre cuando compartis el link de tu tienda por WhatsApp, Instagram o Facebook. Conviene que sea corto: entra alrededor de 160 caracteres. Si lo dejas vacio, se comparte solo el nombre del comercio. Se aplica la proxima vez que se actualice tu tienda.',
+			descripcion_visible: 'Resumí qué ofrecés y las zonas de entrega en unos 160 caracteres. También se usa al compartir el enlace de la tienda.',
 		},
 
 		{
