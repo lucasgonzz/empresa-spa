@@ -1253,4 +1253,13 @@ export default {
 	text_delete: 'el',
 	full_reactivity: true,
 	show_all_models_on_display: false,
+	// Ambitos de tabla del articulo: columnas propias de una pantalla, guardadas aparte de las del
+	// listado principal (preferencia `table_<ambito>`). `equivalencias` es la tabla de articulos
+	// equivalentes de la ficha del articulo (autopartes). Las keys van en el orden en que arrancan
+	// visibles; el resto de las propiedades queda disponible en el boton de columnas, destildado.
+	table_scopes: {
+		equivalencias: {
+			default_visible_keys: ['name', 'provider_code', 'brand_id', 'final_price', 'stock'],
+		},
+	},
 }

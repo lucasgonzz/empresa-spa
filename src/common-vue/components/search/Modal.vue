@@ -149,7 +149,21 @@ body-class="search-modal-body"
 				:column_editing_rows="search_config_rows"
 				:expand_truncated_rows_on_hover="true"
 				@column-editing-rows-change="on_column_editing_rows_change"
-				@onRowSelected="onRowSelected"></table-component>	
+				@onRowSelected="onRowSelected">
+					<!--
+						Marca de las filas que la API agrega como equivalentes de otro resultado (Vender con Autopartes):
+						texto visible en la primera columna útil, también en el teléfono.
+					-->
+					<template #row_marker="{ model }">
+						<span
+						v-if="model && model.equivalente_de"
+						class="search-modal-equivalente"
+						:title="'Equivalente de ' + model.equivalente_de.name">
+							<span aria-hidden="true">↳</span>
+							Equivalente
+						</span>
+					</template>
+				</table-component>
 			</div>
 			<div
 			v-else
@@ -1936,14 +1950,60 @@ export default {
 		 * romperian el sort entero.
 		 */
 		orderAlpabethic() {
+			// Filas que la API agrega como equivalentes de otro resultado (opt-in de Vender con Autopartes): no
+			// entran al orden alfabético, se reinsertan debajo de su original.
+			const equivalentes = this.results.filter(fila => fila && fila.equivalente_de)
+
 			if (this.prop_to_filter && this.prop_to_filter.key) {
 
 				let key = this.prop_to_filter.key
 
-				this.results = this.results.sort((a, b) => {
+				const directas = equivalentes.length ? this.results.filter(fila => !(fila && fila.equivalente_de)) : this.results
+
+				this.results = directas.sort((a, b) => {
 					return (a[key] + '').localeCompare(b[key] + '')
 				})
 			}
+
+			if (equivalentes.length) {
+				this.results = this.agrupar_equivalentes(this.results.filter(fila => !(fila && fila.equivalente_de)), equivalentes)
+			}
+		},
+		/**
+		 * Reinserta cada equivalente debajo de la ÚLTIMA fila directa de su artículo de origen (si el origen sale en
+		 * varias filas por variante, debajo de la última), conservando el orden en que la API los mandó. Un
+		 * equivalente cuyo origen no está entre las directas va al final.
+		 *
+		 * @param {Array} directas Filas directas, ya en su orden final.
+		 * @param {Array} equivalentes Filas con `equivalente_de`, en el orden de la API.
+		 * @returns {Array} Filas directas con sus equivalentes intercalados.
+		 */
+		agrupar_equivalentes(directas, equivalentes) {
+			const ultima_posicion = {}
+			directas.forEach((fila, posicion) => {
+				ultima_posicion[fila.id] = posicion
+			})
+			const grupos = {}
+			const huerfanas = []
+			equivalentes.forEach(fila => {
+				const origen = fila.equivalente_de.article_id
+				if (typeof ultima_posicion[origen] == 'undefined') {
+					huerfanas.push(fila)
+					return
+				}
+				if (!grupos[origen]) {
+					grupos[origen] = []
+				}
+				grupos[origen].push(fila)
+			})
+			const ordenadas = []
+			directas.forEach((fila, posicion) => {
+				ordenadas.push(fila)
+				if (ultima_posicion[fila.id] === posicion && grupos[fila.id]) {
+					grupos[fila.id].forEach(equivalente => ordenadas.push(equivalente))
+				}
+			})
+			return ordenadas.concat(huerfanas)
 		},
 		/**
 		 * Autoselecciona la primera fila del resultado.
@@ -2128,10 +2188,13 @@ export default {
 				return
 			}
 			if (!this.loading) {
-				if (this.selected_index != -1 && this.results.length) {
-					// this.$emit('setSelected', this.results[this.selected_index])
-					this.emitSetSelected(this.results[this.selected_index], this.modal_visible)
-				} else if (this.save_if_not_exist && ('' + this.search_text).trim()) {
+				/* En las relaciones, Enter puede llegar antes del resaltado de la primera coincidencia. */
+				const relacion = this.prop && (this.prop.belongs_to_many
+					|| (this.prop.has_many && this.prop.has_many.models_from_parent_prop))
+				const resultado = this.results[this.selected_index] || (relacion && this.auto_select && this.results[0])
+				if (resultado) {
+					this.emitSetSelected(resultado, this.modal_visible)
+				} else if ((!relacion || !this.results.length) && this.save_if_not_exist && ('' + this.search_text).trim()) {
 					if (
 						this.tax_id_afip_lookup_on_second_enter
 						&& this.model_name === 'client'
@@ -2317,6 +2380,17 @@ export default {
 // eso la tabla empujaria al modal fuera de la ventana. Eslabones, de afuera hacia adentro:
 // .search-modal-content > .search-modal-body > .search-component-modal > .search-modal-cuerpo >
 // .search-modal-lista > .search-modal-tabla > div > .table-component-scroll.
+.search-modal-equivalente
+	display: inline-block
+	margin-right: 6px
+	padding: 0 6px
+	border-radius: 3px
+	font-size: 0.8em
+	font-weight: bold
+	white-space: nowrap
+	color: #0c5460
+	background: #d1ecf1
+
 .search-modal-content
 	// `dvh` descuenta la barra de direcciones del telefono; el `vh` de arriba es el fallback.
 	max-height: calc(100vh - 1rem)

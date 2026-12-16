@@ -309,7 +309,7 @@ test.describe.serial('Compra: costeo, facturacion, stock, cuenta corriente y pos
 
 		const filas_cantidad = page.locator('[data-testid^="article-amount-"]')
 		await expect(filas_cantidad).toHaveCount(1)
-		contexto.articulos.nuevo = (await filas_cantidad.last().getAttribute('data-testid')).replace('article-amount-', '')
+		contexto.articulos.nuevo = (await filas_cantidad.first().getAttribute('data-testid')).replace('article-amount-', '')
 
 		// El articulo recien creado nace con status 'inactive', asi que su nombre se muestra en un
 		// textarea editable (show_in_input_if en el model) y hay que leerlo con toHaveValue: el
@@ -326,7 +326,7 @@ test.describe.serial('Compra: costeo, facturacion, stock, cuenta corriente y pos
 		// 8. Y ahora el que ya existe, con el mismo costo.
 		await search_and_select(page, 'provider_order-articles', ARTICULO_EXISTENTE)
 		await expect(filas_cantidad).toHaveCount(2)
-		contexto.articulos.existente = (await filas_cantidad.last().getAttribute('data-testid')).replace('article-amount-', '')
+		contexto.articulos.existente = (await filas_cantidad.first().getAttribute('data-testid')).replace('article-amount-', '')
 		expect(contexto.articulos.existente).not.toBe(contexto.articulos.nuevo)
 
 		await page.locator(`[data-testid="article-amount-${contexto.articulos.existente}"]`).fill(String(CANTIDAD))

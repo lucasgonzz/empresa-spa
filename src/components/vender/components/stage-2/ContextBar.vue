@@ -99,6 +99,9 @@
 			</span>
 		</div>
 
+		<!-- Resumen de IVA de la Factura A: sólo se dibuja con la opción del negocio activa y Factura A elegida -->
+		<resumen-fiscal-factura-a />
+
 		<!-- ── Bloque 2: Cliente ── -->
 		<div class="vender-context-bar__block">
 			<div
@@ -197,6 +200,10 @@ import { sumar_cantidades } from '@/utils/cantidades'
 export default {
 	name: 'ContextBar',
 	mixins: [vender_set_total],
+	/* Resumen de IVA de la Factura A (carga diferida: con la opción apagada no se dibuja ni consulta) */
+	components: {
+		ResumenFiscalFacturaA: () => import('@/components/vender/components/stage-2/ResumenFiscalFacturaA'),
+	},
 	filters: {
 		/**
 		 * Formatea un número como moneda con dos decimales y separadores de miles.

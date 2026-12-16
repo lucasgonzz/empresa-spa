@@ -108,6 +108,40 @@ export default __base_store({
 		 */
 		description_channels_available: false,
 	},
+	getters: {
+		/**
+		 * Opt-in de equivalentes en el Listado (misión servian-equivalentes-en-vender). Se pide `con_equivalentes`
+		 * sólo cuando el usuario tiene la extensión Autopartes y ejecutó el buscador general con un criterio con
+		 * valor: texto libre o filtros fijos elegidos ahí (atajos incluidos). Carga inicial, orden, paginado del
+		 * catálogo y filtros de columna o de barra por sí solos no lo piden: el cuerpo queda idéntico al de siempre.
+		 *
+		 * @param {Object} state Estado del módulo.
+		 * @param {Object} getters Getters del módulo.
+		 * @param {Object} rootState Estado raíz (usuario y sus extensiones).
+		 * @returns {Object|undefined} Claves extra del cuerpo, o undefined sin opt-in.
+		 */
+		cuerpo_extra_de_busqueda(state, getters, rootState) {
+			const usuario = rootState.auth ? rootState.auth.user : null
+			if (!usuario || state.listado_por_defecto) {
+				return undefined
+			}
+			const extensiones = (usuario.owner_id ? usuario.owner_extencions : usuario.extencions) || []
+			if (!extensiones.some(extension => extension.slug == 'compatibilidad_vehiculos')) {
+				return undefined
+			}
+			const buscador = state.global_search_payload
+			if (!buscador) {
+				return undefined
+			}
+			const hay_texto = ('' + (buscador.query_value || '')).trim() !== ''
+			const hay_filtros_fijos = (buscador.extra_filters || []).some(filtro => {
+				return filtro && filtro.value !== null && typeof filtro.value != 'undefined'
+					&& filtro.value !== '' && filtro.value !== 'todos' && filtro.value !== 'con_o_sin_stock'
+					&& !(Array.isArray(filtro.value) && !filtro.value.length)
+			})
+			return (hay_texto || hay_filtros_fijos) ? { con_equivalentes: true } : undefined
+		},
+	},
 	mutations: {
 		setDescriptionChannelsAvailable(state, value) {
 			state.description_channels_available = !!value
