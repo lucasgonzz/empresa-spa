@@ -727,16 +727,34 @@ export default {
 	border-radius: 16px
 	background: var(--ia-bg-elevado)
 	overflow: auto
+	// El panel conserva su paleta oscura aunque el sistema esté en claro.
 	--color-text-primary: var(--ia-texto)
-	--color-text-secondary: var(--ia-texto-2)
-	--bg-card: var(--ia-bg-elevado)
 	--color-border: var(--ia-borde)
+	--color-border-secondary: var(--ia-borde)
+	--bg-card: var(--ia-bg-elevado)
+	--bg-section: var(--ia-bg-sutil)
+	--bg-hover: var(--ia-bg-activo)
+	--bg-table-header: var(--ia-bg-activo)
+	--informe-texto-secundario: var(--ia-texto-2)
+	--informe-acento: var(--ia-primario)
+	--informe-ok: var(--ia-ok)
+	--informe-alerta: #ffb36b
+
+	// Pintar la celda cubre el fondo que los estilos globales fuerzan en la fila.
+	.informe-tabla__tabla tbody td
+		background-color: var(--bg-section)
+		color: var(--color-text-primary)
+
 	&__volver
 		padding: 0
 		border: 0
 		color: var(--ia-primario)
 		background: transparent
 		font-size: .8rem
+
+		&:focus-visible
+			outline: 2px solid var(--ia-foco)
+			outline-offset: 2px
 
 .agentes-lista--cajon
 	position: absolute
