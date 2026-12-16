@@ -9,7 +9,7 @@ export function welcome_steps(has_support = true) {
 		Object.assign({}, support, {
 			texto: has_support
 				? '¡Te doy la bienvenida! Soy Robotito. Acá en Agentes, elegí Soporte para conversar con nosotros.'
-				: '¡Te doy la bienvenida! Soy Robotito. Cuando tengas el chat habilitado, vas a encontrar Soporte en Agentes.',
+				: '¡Te doy la bienvenida! Soy Robotito. Podés escribirle a Soporte por WhatsApp. Cuando tengas el chat habilitado, abrí Agentes y elegí Soporte.',
 		}),
 		{
 			indicacion: true,
