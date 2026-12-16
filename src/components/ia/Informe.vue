@@ -241,18 +241,20 @@ export default {
 </script>
 
 <style lang="sass">
-// Tonos de las cifras y viñetas (ok / alerta), con su versión para oscuro. Se
-// declaran acá, en la raíz del informe, y los bloques los leen con var().
+// Los bloques heredan colores con contraste en las superficies del informe.
+// El panel personal puede aportar su paleta incluso con el tema claro del sistema.
 .informe
-	--informe-tono-ok: #1B9E5A
-	--informe-tono-alerta: #D96A00
+	--color-text-secondary: var(--informe-texto-secundario, #56616c)
+	--color-primary: var(--informe-acento, #005abd)
+	--informe-tono-ok: var(--informe-ok, #006a41)
+	--informe-tono-alerta: var(--informe-alerta, #934306)
 	max-width: 860px
 	margin: 0 auto
 
 	&__cabecera
 		margin-bottom: 18px
 
-	// Pastilla con el tipo de informe, del color de su carpeta.
+	// Cada tipo conserva el color de su carpeta en un tono que admite texto blanco.
 	&__tipo
 		display: inline-flex
 		align-items: center
@@ -264,11 +266,11 @@ export default {
 		padding: 4px 10px
 		border-radius: 999px
 		color: #fff
-		background: #8a94a6
+		background: #596377
 		margin-bottom: 10px
 
 		&--dia
-			background: #0B84F8
+			background: #075ea9
 
 		&--caja
 			background: #0F766E
@@ -277,10 +279,10 @@ export default {
 			background: #3A31FC
 
 		&--compras
-			background: #1B9E5A
+			background: #126e43
 
 		&--stock
-			background: #FA7E06
+			background: #9d4c06
 
 	&__titulo
 		font-size: 1.5rem
@@ -302,7 +304,27 @@ export default {
 		color: var(--color-text-secondary, #6c757d)
 		margin: 10px 0
 
+	// El recordatorio usa el mismo verde que las cifras positivas de cada paleta.
+	.informe-acciones__recordatorio
+		color: var(--informe-tono-ok)
+		border-color: var(--informe-tono-ok)
+		// Texto y fondo se invierten juntos sin pasar por colores de bajo contraste.
+		transition-property: box-shadow
+
+		// Igualar los estados de Bootstrap y sumar la especificidad del informe.
+		&:not(:disabled):not(.disabled):active,
+		&:not(:disabled):hover, &:not(:disabled):active
+			color: var(--bg-card)
+			background-color: var(--informe-tono-ok)
+			border-color: var(--informe-tono-ok)
+
+		&:focus-visible
+			outline: 2px solid var(--color-primary)
+			outline-offset: 2px
+
 html.dark-mode .informe
-	--informe-tono-ok: #57b48d
-	--informe-tono-alerta: #ffa14d
+	--color-text-secondary: var(--informe-texto-secundario, #aab2bd)
+	--color-primary: var(--informe-acento, #8cc7ff)
+	--informe-tono-ok: var(--informe-ok, #83d4ad)
+	--informe-tono-alerta: var(--informe-alerta, #ffb66f)
 </style>

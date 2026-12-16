@@ -175,7 +175,7 @@ export default {
 				timeout: 10000,
 			}).then(respuesta => {
 				const actualizado = respuesta.data && respuesta.data.primer_recorrido
-				if (!actualizado || actualizado.video_id !== this.recorrido.video_id) return
+				if (this._isDestroyed || !actualizado || actualizado.video_id !== this.recorrido.video_id) return
 
 				this.confirmados = fusionar_tramos(this.confirmados.concat(tramos))
 				const actual = this.pendiente
@@ -186,7 +186,11 @@ export default {
 					: null
 				this.persistir_pendiente_local()
 				this.$emit('progreso', actualizado)
-				/* Si llegaron más tramos mientras el pedido viajaba, quedan para la próxima pausa o guardado periódico. */
+				/* Si el video terminó durante un envío, se confirma el último tramo sin esperar otro intervalo. */
+				if (this.pendiente && this.$refs.video && this.$refs.video.ended) {
+					this.guardando = null
+					return this.guardar()
+				}
 			}).catch(() => {
 				/* El lote queda pendiente y se vuelve a intentar sin perder los tramos anteriores. */
 			}).finally(() => {
