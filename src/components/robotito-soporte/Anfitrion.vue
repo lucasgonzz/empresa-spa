@@ -58,6 +58,8 @@ export default {
 	components: { CabeceraTarjeta, Pregunta, Valoracion },
 	props: {
 		usuario_id: { type: [Number, String], default: null },
+		/* Este identificador habilita solo la guía local del dueño que contrató durante la prueba. */
+		local_welcome_id: { type: [Number, String], default: null },
 	},
 	data() {
 		return {
@@ -78,10 +80,11 @@ export default {
 	computed: {
 		/** Espera a que la sesión sea propia y a que termine cualquier guía o valoración previa. */
 		welcome_key() {
-			if (!this.usuario_id || this.activa || this.para_valorar || this.ocupado || this.modal_prioritario) return null
+			const owner_id = this.usuario_id || this.local_welcome_id
+			if (!owner_id || this.activa || this.para_valorar || this.ocupado || this.modal_prioritario) return null
 			if (['login', 'passwordReset', 'pruebaTerminada'].includes(this.$route.name)) return null
 			const user = this.$store.state.auth.user
-			return user && user.id === this.usuario_id && welcome_tour_pending(recorrido_del_dueno(user))
+			return user && user.id === owner_id && welcome_tour_pending(recorrido_del_dueno(user))
 				? clave_del_recorrido(user) : null
 		},
 		pendiente() {
@@ -108,10 +111,17 @@ export default {
 		this._capas_ocultas = new Set()
 	},
 	mounted() {
-		if (!this.usuario_id) return
+		if (!this.usuario_id && !this.local_welcome_id) return
 		this.$root.$on('bv::modal::show', this.modal_mostrado)
 		this.$root.$on('bv::modal::hidden', this.modal_cerrado)
 		this.$root.$on('bv::modal::hidden', this.start_welcome)
+		/* Sin permiso remoto, no pedir pendientes, abrir canales ni enviar eventos de guías. */
+		if (!this.usuario_id) {
+			window.addEventListener('focus', this.start_welcome)
+			document.addEventListener('visibilitychange', this.start_welcome)
+			this.start_welcome()
+			return
+		}
 		this.refrescar()
 		this._consulta = setInterval(this.refrescar, 45000)
 		window.addEventListener('online', this.refrescar)
@@ -123,6 +133,8 @@ export default {
 		this.$root.$off('bv::modal::show', this.modal_mostrado)
 		this.$root.$off('bv::modal::hidden', this.modal_cerrado)
 		this.$root.$off('bv::modal::hidden', this.start_welcome)
+		window.removeEventListener('focus', this.start_welcome)
+		document.removeEventListener('visibilitychange', this.start_welcome)
 		window.removeEventListener('online', this.refrescar)
 		window.removeEventListener('focus', this.refrescar)
 		document.removeEventListener('visibilitychange', this.refrescar)

@@ -2,7 +2,10 @@
 	<div>
         <update-features></update-features>
 		
-		<robotito-soporte :key="usuario_robotito || 'sin-sesion'" :usuario_id="usuario_robotito">
+		<robotito-soporte
+		:key="usuario_robotito || (local_welcome_id ? 'bienvenida-' + local_welcome_id : 'sin-sesion')"
+		:usuario_id="usuario_robotito"
+		:local_welcome_id="local_welcome_id">
 			<template #default="tour">
 				<nav-vertical>
 					<template #nav_top>
@@ -42,7 +45,7 @@
 	</div>
 </template>
 <script>
-import { recorrido_del_dueno, show_welcome_video } from '@/components/prueba/primer-recorrido'
+import { recorrido_del_dueno, show_welcome_video, contracted_welcome } from '@/components/prueba/primer-recorrido'
 import RobotitoSoporte from '@/components/robotito-soporte/Anfitrion'
 
 export default {
@@ -64,6 +67,14 @@ export default {
 		welcome_available() {
 			const auth = this.$store.state.auth
 			return auth.authenticated && !auth.version_bloqueada && !auth.sesion_sin_conexion && show_welcome_video(recorrido_del_dueno(auth.user))
+		},
+		/** La bienvenida local sigue montada durante los cinco pasos, aun después de guardar el primero. */
+		local_welcome_id() {
+			const auth = this.$store.state.auth
+			const user = auth.user
+			return auth.authenticated && !auth.version_bloqueada && !auth.sesion_sin_conexion
+				&& contracted_welcome(user) && user.robotito_soporte_habilitado === false && recorrido_del_dueno(user)
+				? user.id : null
 		},
 		usuario_robotito() {
 			const auth = this.$store.state.auth

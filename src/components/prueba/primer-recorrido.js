@@ -17,11 +17,18 @@ export const CAPITULOS = [
 	{ ms: 3374767, titulo: 'Primeros pasos y soporte' },
 ]
 
+/** Al contratar se conserva la prueba sin vencimiento. Solo la API nueva autoriza continuar su video. */
+export function contracted_welcome(user) {
+	const trial = user && user.prueba
+	return Boolean(trial && trial.activa === true && trial.vence_at === null && !trial.vencida
+		&& !user.es_sesion_demo && supports_welcome(trial.primer_recorrido))
+}
+
 /** Devuelve el recorrido publicado para el dueño en una sesión propia y vigente. */
 export function recorrido_del_dueno(user) {
 	if (!user || user.owner_id || user.es_acceso_maestro || user.es_sesion_soporte) return null
 	/* Las pruebas ingresan también por token. Una demo compartida no habilita un alta paga. */
-	const recorrido = prueba_vigente(user) ? user.prueba.primer_recorrido
+	const recorrido = prueba_vigente(user) || contracted_welcome(user) ? user.prueba.primer_recorrido
 		: !user.es_sesion_demo && !user.prueba ? user.primer_recorrido : null
 	return recorrido && recorrido.video_id && recorrido.url ? recorrido : null
 }
