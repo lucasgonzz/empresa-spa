@@ -170,6 +170,9 @@ export default {
 	font-size: 1rem
 	font-weight: 600
 
+html.dark-mode .cobro-al-vender .btn-link
+	color: var(--color-primary)
+
 .cobro-al-vender__renglon + .cobro-al-vender__renglon
 	margin-top: 12px
 
