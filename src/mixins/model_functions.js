@@ -1387,19 +1387,6 @@ export default {
             return model?.online_store_seo_editable === true && typeof model[prop.key] != 'undefined'
         },
         /**
-         * En el guardado de SEO sólo se incluyen los campos que recibieron una edición en este formulario.
-         *
-         * @param {object} prop Campo modificado.
-         * @param {object} model Configuración o artículo del formulario.
-         * @param {string} value Texto nuevo, incluido un vacío explícito.
-         */
-        registrar_cambio_seo_tienda(prop, model, value) {
-            this.$set(model, 'online_store_seo_changes', {
-                ...model.online_store_seo_changes,
-                [prop.key]: value,
-            })
-        },
-        /**
          * Muestra el SEO propio sólo si el comercio usa la tienda y su API puede guardar el campo.
          * En el alta, la configuración de la portada confirma la misma migración para un catálogo vacío.
          *

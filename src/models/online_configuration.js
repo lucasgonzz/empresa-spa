@@ -111,7 +111,7 @@ export default {
 			key: 'home_seo_title',
 			type: 'text',
 			v_if_function: 'mostrar_campo_seo_tienda',
-			on_input: 'registrar_cambio_seo_tienda',
+			request_changes_group: 'online_store_seo_changes',
 			descripcion_visible: 'Hasta 70 caracteres. Incluí qué vendés y dónde. Si lo dejás vacío, se usa el nombre del comercio.',
 		},
 		{
