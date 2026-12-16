@@ -1,5 +1,5 @@
 <template>
-    <div>
+    <div class="cc-text-editor">
         <vue-editor
             ref="editor"
             v-model="local_value"
@@ -133,4 +133,78 @@ export default {
 .ql-editor {
     min-height: 200px;
 }
+</style>
+
+<style lang="sass">
+// Quill agrega estos nodos después del montaje. La clase del componente limita
+// las reglas al editor compartido y el tema oscuro activa los colores del sistema.
+html.dark-mode .cc-text-editor
+	.ql-editor
+		color: var(--color-text-primary)
+
+	.ql-editor.ql-blank::before
+		color: var(--color-text-secondary)
+
+	.ql-editor a
+		color: var(--color-primary)
+
+	.ql-container.ql-snow,
+	.ql-toolbar.ql-snow
+		border-color: var(--color-border)
+
+	.ql-toolbar.ql-snow
+		button,
+		.ql-picker
+			color: var(--color-text-secondary)
+
+		.ql-picker-label,
+		.ql-picker-item
+			color: inherit
+
+		button:hover,
+		button:focus-visible,
+		button.ql-active,
+		.ql-picker.ql-expanded .ql-picker-label,
+		.ql-picker-label:hover,
+		.ql-picker-label:focus-visible,
+		.ql-picker-label.ql-active,
+		.ql-picker-item:hover,
+		.ql-picker-item.ql-selected
+			color: var(--color-primary)
+
+		button:focus-visible,
+		.ql-picker-label:focus-visible
+			outline: 2px solid var(--color-primary)
+			outline-offset: -2px
+
+		// Los iconos siguen al control. Quill conserva los colores de la paleta
+		// y los que asigna en línea al aplicar un formato.
+		.ql-stroke-miter,
+		.ql-stroke
+			stroke: currentColor
+
+		.ql-fill
+			fill: currentColor
+
+		.ql-picker-options
+			background: var(--bg-card)
+			border-color: var(--color-border)
+
+		.ql-color-picker .ql-picker-item:hover,
+		.ql-color-picker .ql-picker-item.ql-selected
+			border-color: var(--color-text-primary)
+
+	.ql-snow .ql-tooltip
+		background: var(--bg-card)
+		color: var(--color-text-primary)
+		border-color: var(--color-border)
+		box-shadow: 0 1px 4px var(--shadow-color)
+
+		a
+			color: var(--color-primary)
+
+		input[type=text]
+			background: var(--bg-section)
+			color: var(--color-text-primary)
+			border-color: var(--color-border)
 </style>
