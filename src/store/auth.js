@@ -3,7 +3,7 @@ import { env } from '@/runtime_config'
 import { set_canales_en_vivo } from '@/utils/canales_en_vivo'
 import { leer_sesion, es_falta_de_conexion } from '@/offline/sesion_sin_conexion'
 import { es_respuesta_de_bloqueo } from '@/utils/sistema_bloqueado'
-import { recorrido_del_dueno } from '@/components/prueba/primer-recorrido'
+import { recorrido_del_dueno, clave_del_recorrido, merge_welcome_progress } from '@/components/prueba/primer-recorrido'
 import Vue from 'vue'
 axios.defaults.withCredentials = true
 
@@ -113,6 +113,13 @@ export default {
 				Vue.set(state.user, 'prueba', prueba)
 			}
 		},
+		/** Actualiza el resumen de la cuenta que inició el envío sin activar modo prueba en instalaciones pagas. */
+		setWelcomeProgress(state, { key, video }) {
+			const current = recorrido_del_dueno(state.user)
+			if (!current || clave_del_recorrido(state.user) !== key || video.video_id !== current.video_id) return
+			const target = state.user.prueba || state.user
+			Vue.set(target, 'primer_recorrido', merge_welcome_progress(current, video))
+		},
 		/* Ver el comentario de `sesion_sin_conexion` en el state. */
 		set_sesion_sin_conexion(state, value) {
 			state.sesion_sin_conexion = value
@@ -165,7 +172,7 @@ export default {
 				cartel de pago en plena prueba gratuita.
 			*/
 			if (user && state.user && user.id === state.user.id) {
-				['skip_offline_articles_sync', 'master_login_mode', 'es_acceso_maestro', 'es_sesion_soporte', 'asistente_personal_autorizado', 'soporte_agentes_privado', 'robotito_soporte_habilitado', 'prueba'].forEach(clave => {
+				['skip_offline_articles_sync', 'master_login_mode', 'es_acceso_maestro', 'es_sesion_soporte', 'asistente_personal_autorizado', 'soporte_agentes_privado', 'robotito_soporte_habilitado', 'prueba', 'primer_recorrido'].forEach(clave => {
 					if (typeof user[clave] === 'undefined' && typeof state.user[clave] !== 'undefined') user[clave] = state.user[clave]
 				})
 			}

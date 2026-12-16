@@ -30,9 +30,9 @@
 						@descartar="tour.descartar(tour.pendiente)"></aviso-robotito>
 						<acceso-agentes movil></acceso-agentes>
 					</template>
-					<!-- <template #nav_bottom>
-						<btn-version-estable></btn-version-estable>
-					</template> -->
+					<template #nav_bottom>
+						<welcome-video v-if="welcome_available"></welcome-video>
+					</template>
 				</nav-vertical>
 			</template>
 		</robotito-soporte>
@@ -42,11 +42,13 @@
 	</div>
 </template>
 <script>
+import { recorrido_del_dueno, show_welcome_video } from '@/components/prueba/primer-recorrido'
 import RobotitoSoporte from '@/components/robotito-soporte/Anfitrion'
 
 export default {
 	components: {
 		RobotitoSoporte,
+		WelcomeVideo: () => import('@/components/prueba/WelcomeVideo'),
 		AvisoRobotito: () => import('@/components/robotito-soporte/Aviso'),
 		AccesoAgentes: () => import('@/components/asistente-ia/Acceso'),
 		NavComponent: () => import('@/common-vue/components/nav/Index'),
@@ -58,6 +60,11 @@ export default {
 		UpdateFeatures: () => import('@/components/common/UpdateFeatures'),
 	},
 	computed: {
+		/** La misma ranura aparece arriba del nombre en el menú de escritorio y en el móvil. */
+		welcome_available() {
+			const auth = this.$store.state.auth
+			return auth.authenticated && !auth.version_bloqueada && !auth.sesion_sin_conexion && show_welcome_video(recorrido_del_dueno(auth.user))
+		},
 		usuario_robotito() {
 			const auth = this.$store.state.auth
 			const usuario = auth.user

@@ -16,12 +16,13 @@
 		scrollable
 		hide-footer
 		no-close-on-backdrop
+		@shown="record_presentation"
 		@hidden="al_ocultar_invitacion">
 			<template #modal-title>
 				<span class="prueba-modal__encabezado">
 					<i class="bi bi-stars prueba-modal__insignia" aria-hidden="true"></i>
 					<span>
-						<span class="prueba-modal__etiqueta">Prueba gratuita</span>
+						<span class="prueba-modal__etiqueta">{{ prueba_del_usuario ? 'Prueba gratuita' : 'ComercioCity' }}</span>
 						{{ recorrido && recorrido.posicion_ms > 0 ? 'Continuá tu primer recorrido' : '¡Bienvenido a tu sistema!' }}
 					</span>
 				</span>
@@ -34,11 +35,18 @@
 				adelante (queda el botón «Importar mi información» en el Listado mientras haya datos de ejemplo).
 			-->
 			<div v-if="recorrido" class="prueba-primer-ingreso">
-				<h6 class="prueba-primer-ingreso__pregunta">ComercioCity: Primer recorrido</h6>
+				<h6 class="prueba-primer-ingreso__pregunta">Conocé la plataforma con Lucas · 57 min 38 s</h6>
+				<template v-if="supports_welcome(recorrido)">
+					<p class="mb-0">Podés ver el video de a poco. Si lo cerrás, guardamos dónde quedaste. Cada vez que entres, buscá <strong>Continuar con Lucas</strong> junto a tu nombre en la barra de navegación.</p>
+					<div class="prueba-modal__bloque">
+						<i class="bi bi-robot prueba-modal__icono" aria-hidden="true"></i>
+						<p class="mb-0">Cuando termines el video o elijas <strong>Quitar de la barra</strong>, Robotito te va a mostrar cómo pedir ayuda a Soporte y encontrar los tutoriales.</p>
+					</div>
+				</template>
 				<p class="mb-0" v-if="recorrido.posicion_ms > 0">
 					Retomá desde {{ tiempo_visible(posicion_recorrido) }}.
 				</p>
-				<p class="mb-0" v-else>Conocé el sistema y elegí qué capítulos querés ver.</p>
+				<p class="mb-0" v-else-if="!supports_welcome(recorrido)">Conocé el sistema y elegí qué capítulos querés ver.</p>
 				<div class="prueba-primer-ingreso__botones">
 					<b-button variant="primary" class="prueba-primer-ingreso__boton" @click="abrir_recorrido">
 						<i class="bi bi-play-fill" aria-hidden="true"></i>
@@ -112,7 +120,7 @@
 import prueba from '@/mixins/prueba'
 import PrimerRecorridoModal from '@/components/prueba/PrimerRecorridoModal'
 import {
-	recorrido_del_dueno, invitar_al_recorrido, posicion_para_retomar, tiempo_visible, clave_del_recorrido,
+	recorrido_del_dueno, invitar_al_recorrido, posicion_para_retomar, tiempo_visible, clave_del_recorrido, supports_welcome, save_welcome_action,
 } from '@/components/prueba/primer-recorrido'
 
 export default {
@@ -123,7 +131,7 @@ export default {
 		return {
 			/* Se marca una sola vez por montaje: @hidden también dispara después de cualquiera de los botones. */
 			marcado: false,
-			/* El nuevo recorrido vuelve a ofrecerse al comenzar otra sesión. */
+			/* Compatibilidad con el servidor anterior, que no guardaba la presentación. */
 			recorrido_pospuesto: false,
 			abrir_reproductor_al_cerrar: false,
 		}
@@ -213,6 +221,11 @@ export default {
 	},
 	methods: {
 		tiempo_visible,
+		supports_welcome,
+		/** El montaje puede anticiparse al modal. Solo el evento shown confirma la presentación. */
+		record_presentation() {
+			if (this.recorrido && !this.recorrido.presentado) return save_welcome_action(this, 'presentar')
+		},
 		/** Cierra la invitación antes de abrir el reproductor para mantener un solo modal. */
 		abrir_recorrido() {
 			this.abrir_reproductor_al_cerrar = true
@@ -235,7 +248,10 @@ export default {
 		/** Publica el avance confirmado para que la invitación y la bandeja muestren la misma posición. */
 		actualizar_recorrido(recorrido) {
 			if (!this.recorrido || this.recorrido.video_id !== recorrido.video_id) return
-			this.$store.commit('auth/setPrueba', Object.assign({}, this.prueba_del_usuario, { primer_recorrido: recorrido }))
+			const just_finished = !this.recorrido.completo && recorrido.completo && supports_welcome(recorrido)
+			this.$store.commit('auth/setWelcomeProgress', { key: this.clave_recorrido, video: recorrido })
+			/* El anfitrión espera a que Bootstrap quite el modal antes de señalar el menú. */
+			if (just_finished) this.$bvModal.hide('prueba-primer-recorrido')
 		},
 		mostrar() {
 			let self = this
@@ -244,7 +260,7 @@ export default {
 				return
 			}
 			this.$nextTick(() => {
-				self.$bvModal.show('prueba-primer-ingreso')
+				if (self.debe_mostrarse) self.$bvModal.show('prueba-primer-ingreso')
 			})
 		},
 		/**
