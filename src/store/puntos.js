@@ -3,6 +3,9 @@ import { env } from '@/runtime_config'
 axios.defaults.withCredentials = true
 axios.defaults.baseURL = env('VUE_APP_API_URL')
 
+/* Consulta de /api/puntos/disponible en curso (se comparte entre los consumidores del mismo cliente). */
+let disponible_en_vuelo = null
+
 /**
  * Store del modulo de puntos para clientes.
  *
@@ -47,6 +50,16 @@ export default {
 
 		/* La API ya decide si el cliente puede canjear (saldo >= minimo_canje): no se repite la cuenta acá */
 		puede_canjear: false,
+
+		/**
+		 * true si el programa activo da puntos sólo por los medios de pago elegidos
+		 * (`filtra_por_medio_de_pago` de /api/puntos/disponible). VENDER lo usa para ofrecer
+		 * "Cobrar una parte ahora" en las ventas a cuenta corriente. Default false: una API anterior
+		 * no manda la clave y entonces el panel no aparece (compatibilidad hacia atrás).
+		 */
+		filtra_por_medio_de_pago: false,
+		disponible_client_id: null,
+		disponible_owner_id: null,
 
 		/* Movimientos del cliente para la ficha, paginados y ordenados por created_at DESC */
 		movimientos: [],
@@ -100,6 +113,12 @@ export default {
 		setPuedeCanjear(state, value) {
 			state.puede_canjear = !!value
 		},
+		/* Sólo true si la API manda exactamente true/1: cualquier otra cosa (clave ausente) es false. */
+		setFiltroDePuntosDisponible(state, { client_id, owner_id, filtra_por_medio_de_pago }) {
+			state.disponible_client_id = client_id
+			state.disponible_owner_id = owner_id
+			state.filtra_por_medio_de_pago = [true, 1, '1'].includes(filtra_por_medio_de_pago)
+		},
 
 		setMovimientos(state, value) {
 			state.movimientos = value
@@ -146,11 +165,16 @@ export default {
 		 * si no, el panel de canje sigue mostrando el saldo del cliente anterior.
 		 */
 		limpiarCliente(state) {
+			disponible_en_vuelo = null
+			state.loading = false
 			state.client_id = null
 			state.saldo_cliente = 0
 			state.equivalencia_pesos = 0
 			state.por_vencer_90_dias = 0
 			state.puede_canjear = false
+			state.filtra_por_medio_de_pago = false
+			state.disponible_client_id = null
+			state.disponible_owner_id = null
 			state.movimientos = []
 		},
 	},
@@ -162,18 +186,48 @@ export default {
 		 *
 		 * @param {Number} client_id
 		 */
-		getDisponible({commit}, client_id) {
+		getDisponible({commit, state, rootState}, client_id) {
 			if (!client_id) {
 				commit('limpiarCliente')
 				return Promise.resolve(null)
 			}
 
+			/*
+				Dos consumidores piden lo mismo al elegir cliente: el panel de canje (stage-3/Puntos.vue,
+				que es un elemento opcional del diseño de Vender) y el panel "Cobrar una parte ahora"
+				(que necesita `filtra_por_medio_de_pago` aunque el diseño no tenga ese elemento). Si ya
+				hay una consulta en vuelo para el MISMO cliente se comparte su promesa en vez de repetirla.
+			*/
+			const owner_actual = () => rootState?.auth?.user?.owner_id || rootState?.auth?.user?.id || null
+			const owner_id = owner_actual()
+			if (disponible_en_vuelo && disponible_en_vuelo.client_id == client_id
+				&& disponible_en_vuelo.owner_id == owner_id && state.client_id == client_id) {
+				return disponible_en_vuelo.promesa
+			}
+
+			// Al cambiar de cliente no se arrastra el estado del anterior hasta que llegue la respuesta.
+			if (state.client_id != client_id || state.disponible_owner_id != owner_id) {
+				commit('limpiarCliente')
+			}
+
 			commit('setLoading', true)
 			commit('setClientId', client_id)
 
-			return axios.get('api/puntos/disponible/' + client_id)
+			const consulta = { client_id, owner_id, promesa: null }
+			disponible_en_vuelo = consulta
+			const es_vigente = () => disponible_en_vuelo === consulta && state.client_id == client_id && owner_actual() == owner_id
+			consulta.promesa = axios.get('api/puntos/disponible/' + client_id)
 			.then(res => {
+				if (!es_vigente()) {
+					return null
+				}
+				disponible_en_vuelo = null
 				commit('setLoading', false)
+				commit('setFiltroDePuntosDisponible', {
+					client_id,
+					owner_id,
+					filtra_por_medio_de_pago: res.data.filtra_por_medio_de_pago,
+				})
 				commit('setSaldoCliente', res.data.saldo)
 				commit('setEquivalenciaPesos', res.data.equivalencia_pesos)
 				commit('setConfig', {
@@ -186,12 +240,13 @@ export default {
 			})
 			.catch(err => {
 				console.log(err)
-				commit('setLoading', false)
-				// Se limpia y no se deja el saldo viejo: mostrar puntos de otro cliente es peor
-				// que no mostrar ninguno, porque el vendedor los ofrece en el mostrador.
-				commit('limpiarCliente')
+				if (es_vigente()) {
+					commit('limpiarCliente')
+				}
 				return null
 			})
+
+			return consulta.promesa
 		},
 
 		/**
