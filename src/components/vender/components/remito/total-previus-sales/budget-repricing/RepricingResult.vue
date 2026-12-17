@@ -1,7 +1,24 @@
 <template>
 	<div v-if="summary">
+		<!-- Cambio bloqueado (modo venta): no se aplicó nada, se muestra el total actual. -->
+		<template v-if="summary.blocked">
+			<b-alert
+			show
+			variant="danger"
+			data-testid="recalcular-bloqueado">
+				No se aplicó el cambio: {{ blocked_subject }} precio en «{{ blocked_list_name }}».
+				Cargales precio en esa lista o sacalos de la venta y volvé a intentar.
+			</b-alert>
+			<p
+			data-testid="recalcular-totales"
+			class="mb-2">
+				Total actual <strong>{{ price(summary.total_before) }}</strong>
+			</p>
+		</template>
+
 		<!-- Total de antes y de ahora (el total real de VENDER). -->
 		<p
+		v-else
 		data-testid="recalcular-totales"
 		class="mb-2">
 			Total antes <strong>{{ price(summary.total_before) }}</strong>
@@ -11,7 +28,7 @@
 
 		<!-- Aviso de renglones que conservaron su precio y hay que mirar. -->
 		<b-alert
-		v-if="summary.counts.review"
+		v-if="!summary.blocked && summary.counts.review"
 		show
 		variant="warning">
 			{{ review_text }}
@@ -36,7 +53,9 @@
 				{{ price(data.item.precio_antes) }}
 			</template>
 			<template #cell(precio_ahora)="data">
-				{{ price(data.item.precio_ahora) }}
+				<!-- En las filas bloqueadas no hay precio nuevo: no se aplicó nada. -->
+				<template v-if="data.item.status == 'blocked'">&mdash;</template>
+				<template v-else>{{ price(data.item.precio_ahora) }}</template>
 			</template>
 			<template #cell(status)="data">
 				<b-badge
@@ -48,6 +67,11 @@
 				v-else-if="data.item.status == 'kept'"
 				variant="secondary">
 					Se conserva
+				</b-badge>
+				<b-badge
+				v-else-if="data.item.status == 'blocked'"
+				variant="danger">
+					Sin precio en esta lista
 				</b-badge>
 				<b-badge
 				v-else
@@ -68,7 +92,8 @@
  * Segundo paso del modal «Recalcular precios»: el resultado antes de guardar.
  *
  * Props:
- * - summary: resultado de summarize_repricing ({rows, counts, total_before, total_after}).
+ * - summary: resultado de summarize_repricing ({rows, counts, total_before, total_after}). En el modo
+ *   venta puede traer además `blocked` (true si no se aplicó nada) y `price_type_name`.
  */
 export default {
 	props: {
@@ -93,6 +118,24 @@ export default {
 	},
 	computed: {
 		/**
+		 * Sujeto de la alerta de cambio no aplicado (modo venta), en singular o plural.
+		 *
+		 * @returns {string}
+		 */
+		blocked_subject() {
+			let count = this.summary.counts.blocked
+
+			return count == 1 ? '1 renglón no tiene' : count + ' renglones no tienen'
+		},
+		/**
+		 * Nombre de la lista elegida para la alerta (con un texto genérico si no viene).
+		 *
+		 * @returns {string}
+		 */
+		blocked_list_name() {
+			return this.summary.price_type_name || 'la lista elegida'
+		},
+		/**
 		 * Texto del aviso de renglones por revisar, en singular o plural.
 		 *
 		 * @returns {string}
@@ -109,12 +152,16 @@ export default {
 	},
 	methods: {
 		/**
-		 * Clase de la fila: las que requieren revisión se resaltan.
+		 * Clase de la fila: las que requieren revisión se resaltan en amarillo y las bloqueadas en rojo.
 		 *
 		 * @param {Object} item Fila de la tabla.
 		 * @returns {string}
 		 */
 		row_class(item) {
+			if (item && item.status == 'blocked') {
+				return 'table-danger'
+			}
+
 			return item && item.status == 'review' ? 'table-warning' : ''
 		},
 	},
