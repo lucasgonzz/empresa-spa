@@ -525,6 +525,7 @@ export default {
 			}
 		},
 		onModalClosed() {
+			this.$refs?.formulario?.clear_request_changes()
 			if (!this.compra_guardado_en_curso) this.clearSaveCheckAlert()
 			this.$root.$emit(this.model_name+'-modal-closed');
 		},
@@ -854,6 +855,9 @@ export default {
 			return this.routeString(this.model_name)
 		},
 		finalizar_guardado(info, model, modelo_enviado) {
+			if (this.model === modelo_enviado) {
+				this.$refs?.formulario?.clear_request_changes()
+			}
 			if (info.close) {
 				setTimeout(() => {
 					this.$bvModal.hide(this.modal_id || this.model_name)
@@ -881,7 +885,8 @@ export default {
 		},
 		getModelToSend() {
 			let model_to_send = {
-				...this.model
+				...this.model,
+				...this.$refs?.formulario?.request_changes,
 			}
 			let store = this.$store.state[this.model_name]
 			if (typeof store != 'undefined') {

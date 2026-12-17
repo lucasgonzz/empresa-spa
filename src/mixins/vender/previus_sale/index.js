@@ -430,7 +430,7 @@ export default {
 			this.$store.commit('vender/setPriceType', lista_del_comprobante ? lista_del_comprobante : null)
 
 			this.$store.commit('vender/setSellerId', model.seller_id)
-			
+
 			if (model.current_acount_payment_method_id) {
 				this.$store.commit('vender/setCurrentAcountPaymentMethodId', model.current_acount_payment_method_id)
 			} else {

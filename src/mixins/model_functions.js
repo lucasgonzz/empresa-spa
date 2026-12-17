@@ -1376,6 +1376,48 @@ export default {
         mostrar_si_la_api_manda_la_clave(prop, model) {
             return !!model && typeof model[prop.key] != 'undefined'
         },
+        mostrar_filtro_de_puntos_por_medio(prop, model) {
+            if (model.id) {
+                return Object.prototype.hasOwnProperty.call(model, 'filtrar_por_medio_de_pago')
+                    && Array.isArray(model.current_acount_payment_methods)
+            }
+            return this.$store.state.sistema_de_puntos.filtrado_por_medio_de_pago_disponible
+        },
+        mostrar_medios_de_puntos(prop, model) {
+            return this.mostrar_filtro_de_puntos_por_medio(prop, model)
+                && Boolean(Number(model.filtrar_por_medio_de_pago))
+        },
+        /**
+         * Una columna migrada puede viajar en el modelo de una API que todavía no la sabe guardar.
+         *
+         * @param {object} prop Campo SEO declarado en el modelo.
+         * @param {object} model Configuración o artículo de la API.
+         * @returns {boolean} Si el campo llegó con soporte explícito de escritura.
+         */
+        mostrar_campo_seo_tienda(prop, model) {
+            return model?.online_store_seo_editable === true && typeof model[prop.key] != 'undefined'
+        },
+        /**
+         * Muestra el SEO propio sólo si el comercio usa la tienda y su API puede guardar el campo.
+         * En el alta, la configuración de la portada confirma la misma migración para un catálogo vacío.
+         *
+         * @param {object} prop Campo SEO declarado en el modelo.
+         * @param {object} model Artículo actual o formulario de alta.
+         * @returns {boolean} Si corresponde editar el campo.
+         */
+        mostrar_seo_tienda_propia(prop, model) {
+            if (!model || !this.cumple_extension_de_la_prop(prop)) {
+                return false
+            }
+            if (model.id) {
+                return this.mostrar_campo_seo_tienda(prop, model)
+            }
+
+            // La portada identifica el soporte para el primer artículo. También sirven filas del catálogo ya cargadas.
+            const articulos = this.$store?.state?.article?.models || []
+            return this.mostrar_campo_seo_tienda({ key: 'home_seo_title' }, this.owner?.online_configuration)
+                || articulos.some(articulo => this.mostrar_campo_seo_tienda(prop, articulo))
+        },
         /**
          * ¿La API que respondió es la que guarda una descripción por canal? (misión
          * descripcion-articulo-por-canal). El artículo que llega trae `general_description` (aunque

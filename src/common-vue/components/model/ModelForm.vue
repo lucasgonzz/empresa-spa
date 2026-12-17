@@ -216,13 +216,13 @@
 									v-else-if="prop.type == 'text' || prop.type == 'number' || prop.type == 'password'"
 									:model_name="model_name"
 									:prop="prop"
-									:value="model[prop.key]"
+									:value="text_field_value(prop)"
 									:disabled="isDisabled(prop, form_to_filter)"
 									:prop_text="propText(prop)"
 									:price_value="price(model[prop.key])"
 									:has_bar_code_scanner="hasExtencion('bar_code_scanner')"
 									:placeholder="passwordPlaceholder(prop)"
-									@input="$set(model, prop.key, $event)"
+									@input="set_text_field_value(prop, $event)"
 									@search-cuit="searchCUIT"
 									@chequear-cotizacion-dolar="$bvModal.show('cotizacion-dolar')"
 									@set-bar-code="setBarCode"
@@ -236,7 +236,8 @@
 							        :disabled="isDisabled(prop, form_to_filter)"
 									:rows="10"
 									:type="prop.type"
-									v-model="model[prop.key]"></b-form-textarea>
+									:value="text_field_value(prop)"
+									@update="set_text_field_value(prop, $event)"></b-form-textarea>
 
 									<text-editor
 									:id="model_name+'-'+prop.key"
@@ -684,6 +685,8 @@ export default {
 	},
 	data() {
 		return {
+			/* Ediciones que sólo se incluyen en el payload del formulario abierto. */
+			request_changes: {},
 			/* Fila seleccionada que espera el cierre de su buscador. */
 			relacion_pendiente_de_foco: null,
 			/*
@@ -766,6 +769,10 @@ export default {
 		},
 	},
 	watch: {
+		/** Un cambio de registro descarta las ediciones pendientes del modelo anterior. */
+		model() {
+			this.clear_request_changes()
+		},
 		/**
 		 * Recalcula selección de grupo cuando cambian las props del modelo.
 		 */
@@ -1790,6 +1797,36 @@ export default {
 				this.$emit('save', {close: true})
 				// this.$emit('save')
 			}
+		},
+		/**
+		 * Devuelve el borrador para campos con grupo de escritura explícito, o el valor del modelo.
+		 *
+		 * @param {Object} prop Propiedad declarada del formulario.
+		 * @returns {String|Number|null|undefined} Valor del control.
+		 */
+		text_field_value(prop) {
+			const changes = this.request_changes[prop.request_changes_group]
+			return changes && Object.prototype.hasOwnProperty.call(changes, prop.key)
+				? changes[prop.key]
+				: this.model[prop.key]
+		},
+		/**
+		 * Escribe el valor del control en el modelo o en el borrador del formulario.
+		 *
+		 * @param {Object} prop Propiedad declarada del formulario.
+		 * @param {String|Number} value Valor emitido por el campo.
+		 */
+		set_text_field_value(prop, value) {
+			const group = prop.request_changes_group
+			if (group) {
+				this.$set(this.request_changes, group, { ...this.request_changes[group], [prop.key]: value })
+			} else {
+				this.$set(this.model, prop.key, value)
+			}
+		},
+		/** Descarta el borrador cuando se cierra el modal o se confirma el guardado. */
+		clear_request_changes() {
+			this.request_changes = {}
 		},
 		/*
 			Dispara el chequeo de repetidos cuando el input pierde foco.
