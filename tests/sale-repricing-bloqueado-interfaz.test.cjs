@@ -104,9 +104,19 @@ test('bloqueado: las filas bloqueadas siguen igual (— y «Sin precio en esta l
 	assert.match(celda('status', BLOQUEADO, FILA_BLOQUEADA), /Sin precio en esta lista/)
 })
 
-test('bloqueado: una fila conservada tampoco muestra precio nuevo ni «Recalculado»', () => {
+test('bloqueado: «Tiene precio en esta lista» es sólo de las filas repriced; kept y review conservan su badge', () => {
+	const FILA_REVISION = { name: 'Combo', status: 'review', precio_antes: 90, precio_ahora: 90 }
+	// Ahora = «—» para todas las filas, también las conservadas y las de revisión.
 	assert.equal(celda('precio_ahora', BLOQUEADO, FILA_CONSERVADA), '—')
-	assert.doesNotMatch(celda('status', BLOQUEADO, FILA_CONSERVADA), /Recalculado/)
+	assert.equal(celda('precio_ahora', BLOQUEADO, FILA_REVISION), '—')
+	// kept: se conserva (no se valida su precio de lista), nunca «Tiene precio» ni «Recalculado».
+	const conservada = celda('status', BLOQUEADO, FILA_CONSERVADA)
+	assert.match(conservada, /Se conserva/)
+	assert.doesNotMatch(conservada, /Tiene precio en esta lista|Recalculado/)
+	// review: sigue pidiendo revisión.
+	const revision = celda('status', BLOQUEADO, FILA_REVISION)
+	assert.match(revision, /Requiere revisión/)
+	assert.doesNotMatch(revision, /Tiene precio en esta lista|Recalculado/)
 })
 
 test('no bloqueado (presupuesto y venta aplicada): queda idéntico, «Recalculado» y el precio nuevo', () => {
