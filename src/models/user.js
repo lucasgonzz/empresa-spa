@@ -459,6 +459,22 @@ export default {
 			key: 'mostrar_vendedor_en_venta_pdf',
 			type: 'checkbox',
 		},
+		// Ticket 205 (m77): preferencia del comercio, vive en la fila del dueno. Prendida, la columna
+		// "Precio" de los PDF de ventas, presupuestos y facturas muestra el unitario ya rebajado con el
+		// descuento del renglon. Nace apagada. La proteccion real es el guard de UserController::update();
+		// el v_if_function solo evita mostrarle al empleado un control que no le corresponde.
+		{
+			text: 'Mostrar en la columna Precio de los PDF el precio unitario con el descuento del renglón',
+			key: 'pdf_unit_price_with_line_discount',
+			type: 'checkbox',
+			value: 0,
+			v_if_function: 'is_owner_v_if_function',
+			descriptions: [
+				'En ventas, presupuestos y facturas, la columna «Precio» muestra el precio de cada renglón ya rebajado con su descuento: $611 con 8 % sale $562,12. El subtotal y el total no cambian.',
+				'Los descuentos y recargos de toda la venta siguen apareciendo aparte, al pie. En las facturas, las columnas de precio sin IVA y con IVA siguen el cálculo fiscal de siempre.',
+				'Apagada, la columna «Precio» muestra el precio del renglón antes del descuento, como siempre.',
+			],
+		},
 		{
 			text: 'Incluir cliente y número de venta en el nombre del PDF de cuenta corriente',
 			key: 'current_acount_sale_pdf_name_with_client_and_num',
