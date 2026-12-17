@@ -58,14 +58,14 @@
 				<template v-else>{{ price(data.item.precio_ahora) }}</template>
 			</template>
 			<template #cell(status)="data">
-					<!-- Con el cambio bloqueado, las filas que sí tienen precio no se recalcularon: badge neutro. -->
-					<b-badge
-					v-if="summary.blocked && data.item.status != 'blocked'"
-					variant="secondary">
-						Tiene precio en esta lista
-					</b-badge>
-					<b-badge
-					v-else-if="data.item.status == 'repriced'"
+				<!-- Con el cambio bloqueado, las filas que sí tienen precio no se recalcularon: badge neutro. Las conservadas y las de revisión no se tocan. -->
+				<b-badge
+				v-if="summary.blocked && data.item.status == 'repriced'"
+				variant="secondary">
+					Tiene precio en esta lista
+				</b-badge>
+				<b-badge
+				v-else-if="data.item.status == 'repriced'"
 				variant="success">
 					Recalculado
 				</b-badge>
