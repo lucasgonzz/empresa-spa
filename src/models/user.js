@@ -459,6 +459,22 @@ export default {
 			key: 'mostrar_vendedor_en_venta_pdf',
 			type: 'checkbox',
 		},
+		// Ticket 205 (m77): preferencia del comercio, vive en la fila del dueno. Prendida, la columna
+		// "Precio" de los PDF de ventas, presupuestos y facturas muestra el unitario ya rebajado con el
+		// descuento del renglon. Nace apagada. La proteccion real es el guard de UserController::update();
+		// el v_if_function solo evita mostrarle al empleado un control que no le corresponde.
+		{
+			text: 'Mostrar en la columna Precio de los PDF el precio unitario con el descuento del renglón',
+			key: 'pdf_unit_price_with_line_discount',
+			type: 'checkbox',
+			value: 0,
+			v_if_function: 'is_owner_v_if_function',
+			descriptions: [
+				'En ventas, presupuestos y facturas, la columna «Precio» muestra el precio de cada renglón ya rebajado con su descuento: $611 con 8 % sale $562,12. El subtotal y el total no cambian.',
+				'Los descuentos y recargos de toda la venta siguen apareciendo aparte, al pie. En las facturas, las columnas de precio sin IVA y con IVA siguen el cálculo fiscal de siempre.',
+				'Apagada, la columna «Precio» muestra el precio del renglón antes del descuento, como siempre.',
+			],
+		},
 		{
 			text: 'Incluir cliente y número de venta en el nombre del PDF de cuenta corriente',
 			key: 'current_acount_sale_pdf_name_with_client_and_num',
@@ -491,6 +507,21 @@ export default {
 				'Al abrir el PDF de una venta (de contado o a cuenta corriente), de un presupuesto o de una factura, el archivo se sugiere con el cliente y el número: «Juan Pérez - Venta 223.pdf», «Juan Pérez - Presupuesto 45.pdf» o «Juan Pérez - Factura A 00001-00000027.pdf».',
 				'No cambia el contenido de los PDF; incluye lo que hace la opción de cuenta corriente de arriba.',
 				'Apagada, cada PDF vuelve a salir con el nombre de siempre.',
+			],
+		},
+		{
+			text: 'Mostrar el IVA de la Factura A mientras se carga en Vender',
+			key: 'vender_factura_a_iva_summary',
+			type: 'checkbox',
+			value: 0,
+			// Solo lo ve el dueño (misma razón que el campo de arriba): es una preferencia del comercio y
+			// vive en la fila del dueño; el guard de UserController::update() es la protección real.
+			v_if_function: 'is_owner_v_if_function',
+			descriptions:
+			[
+				'Con Factura A elegida en Vender, muestra al lado del total el subtotal sin IVA, el IVA de cada alícuota y el total con IVA, calculados como los va a facturar ARCA.',
+				'Es sólo de consulta: no guarda la venta ni emite nada.',
+				'Apagada, Vender queda como siempre.',
 			],
 		},
 		{

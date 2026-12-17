@@ -63,6 +63,14 @@
 						:title="cell_inner_title(prop, models[data.index])"
 						:style="left_options_content_style(prop, 10)"
 						class="cont-tr table-component-cell-inner">
+							<!--
+								Marca opcional de fila (slot `row_marker`, opt-in): se dibuja al comienzo de la primera columna útil.
+								Sin ese slot la celda es la de siempre.
+							-->
+							<slot
+							v-if="is_row_marker_cell(prop, prop_index)"
+							name="row_marker"
+							:model="models[data.index]"></slot>
 							<slot
 							v-if="prop.key === 'table_left_options'"
 							name="table_left_options"
@@ -551,6 +559,17 @@ mixins: [column_editing_table],
 		visible_properties_for_table() {
 			return this.propertiesToShow(this.properties, true)
 		},
+		/**
+		 * Índice (dentro de las columnas visibles) de la primera columna útil: la primera que no es de opciones ni de
+		 * imágenes. Es donde se dibuja el slot `row_marker`. -1 si no hay ninguna.
+		 *
+		 * @returns {Number}
+		 */
+		row_marker_prop_index() {
+			return this.visible_properties_for_table.findIndex(prop => {
+				return prop.key !== 'table_left_options' && !this.isImageProp(prop)
+			})
+		},
 		skeleton_props() {
 			if (this.theme_dark) {
 				return { bordered: false, striped: false }
@@ -655,6 +674,16 @@ mixins: [column_editing_table],
 		},
 	},
 	methods: {
+		/**
+		 * Indica si la celda es la de la primera columna útil y quien usa la tabla pasó el slot `row_marker`.
+		 *
+		 * @param {Object} prop Propiedad (columna) de la celda.
+		 * @param {Number} prop_index Posición de la columna entre las visibles.
+		 * @returns {Boolean}
+		 */
+		is_row_marker_cell(prop, prop_index) {
+			return !!this.$scopedSlots.row_marker && prop_index === this.row_marker_prop_index
+		},
 		left_options_content_style,
 		/**
 		 * Recalcula la altura disponible del contenedor de tabla según su posición en viewport.

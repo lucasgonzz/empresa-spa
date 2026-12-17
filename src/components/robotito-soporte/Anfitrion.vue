@@ -8,7 +8,7 @@
 			:paso="activa.paso || 1"
 			:total="activa.total"></cabecera-tarjeta>
 			<pregunta
-			v-if="activa && hasExtencion('support_chat')"
+			v-if="activa && !activa.welcome && hasExtencion('support_chat')"
 			ref="pregunta"
 			v-model="pregunta"
 			:error="error_pregunta"
@@ -36,6 +36,8 @@ import { pasos_de_soporte, tema_de_soporte_conocido } from '@/tours/soporte'
 import { TEMA_GUIA_DINAMICA } from '@/tours/soporte-dinamico'
 import { TEMA_REVERTIR_IMPORTACION } from '@/tours/importacion-soporte'
 import { despejar_paso } from '@/tours/capas-de-soporte'
+import { welcome_steps } from '@/tours/welcome'
+import { recorrido_del_dueno, clave_del_recorrido, welcome_tour_pending, save_welcome_action } from '@/components/prueba/primer-recorrido'
 import { tarjeta_va_arriba } from './posicion-tarjeta'
 
 const RUTA = '/api/support-tour/'
@@ -56,6 +58,8 @@ export default {
 	components: { CabeceraTarjeta, Pregunta, Valoracion },
 	props: {
 		usuario_id: { type: [Number, String], default: null },
+		/* Este identificador habilita solo la guía local del dueño que contrató durante la prueba. */
+		local_welcome_id: { type: [Number, String], default: null },
 	},
 	data() {
 		return {
@@ -74,11 +78,24 @@ export default {
 		}
 	},
 	computed: {
+		/** Espera a que la sesión sea propia y a que termine cualquier guía o valoración previa. */
+		welcome_key() {
+			const owner_id = this.usuario_id || this.local_welcome_id
+			if (!owner_id || this.activa || this.para_valorar || this.ocupado || this.modal_prioritario) return null
+			if (['login', 'passwordReset', 'pruebaTerminada'].includes(this.$route.name)) return null
+			const user = this.$store.state.auth.user
+			return user && user.id === owner_id && welcome_tour_pending(recorrido_del_dueno(user))
+				? clave_del_recorrido(user) : null
+		},
 		pendiente() {
 			return this.activa || this.para_valorar ? null : this.pendientes[0] || null
 		},
 	},
 	watch: {
+		/** Una confirmación del video o de su retiro puede llegar en cualquier pantalla. */
+		welcome_key(key) {
+			if (key) this.start_welcome()
+		},
 		'$route.name'(ruta, anterior) {
 			// Al cambiar de pantalla el modal se puede desmontar sin emitir hidden.
 			if (MODALES_ANTES_DE_VALORAR[this.modal_prioritario] === anterior && ruta !== anterior) {
@@ -94,9 +111,17 @@ export default {
 		this._capas_ocultas = new Set()
 	},
 	mounted() {
-		if (!this.usuario_id) return
+		if (!this.usuario_id && !this.local_welcome_id) return
 		this.$root.$on('bv::modal::show', this.modal_mostrado)
 		this.$root.$on('bv::modal::hidden', this.modal_cerrado)
+		this.$root.$on('bv::modal::hidden', this.start_welcome)
+		/* Sin permiso remoto, no pedir pendientes, abrir canales ni enviar eventos de guías. */
+		if (!this.usuario_id) {
+			window.addEventListener('focus', this.start_welcome)
+			document.addEventListener('visibilitychange', this.start_welcome)
+			this.start_welcome()
+			return
+		}
 		this.refrescar()
 		this._consulta = setInterval(this.refrescar, 45000)
 		window.addEventListener('online', this.refrescar)
@@ -107,6 +132,9 @@ export default {
 		this._detenido = true
 		this.$root.$off('bv::modal::show', this.modal_mostrado)
 		this.$root.$off('bv::modal::hidden', this.modal_cerrado)
+		this.$root.$off('bv::modal::hidden', this.start_welcome)
+		window.removeEventListener('focus', this.start_welcome)
+		document.removeEventListener('visibilitychange', this.start_welcome)
 		window.removeEventListener('online', this.refrescar)
 		window.removeEventListener('focus', this.refrescar)
 		document.removeEventListener('visibilitychange', this.refrescar)
@@ -126,8 +154,37 @@ export default {
 		modal_cerrado(evento, id) {
 			if (id === this.modal_prioritario) this.modal_prioritario = null
 		},
+		/** No inicia la bienvenida encima del reproductor, de otro modal ni de un recorrido activo. */
+		welcome_available() {
+			return !this._detenido && this.welcome_key && !document.hidden
+				&& !document.querySelector('.modal.show, .modal-backdrop, .driver-popover, dialog[open]')
+		},
+		/** La guía vive en este cliente. No crea tickets, ofertas de soporte ni eventos de valoración. */
+		start_welcome() {
+			const key = this.welcome_key
+			if (!key || this._welcome_started === key || this._welcome_loading) return
+			let self = this
+			this.$nextTick(function () {
+				if (self._welcome_loading || self._welcome_started === key || self.welcome_key !== key || !self.welcome_available()) return
+				self._welcome_loading = true
+				const engine = self._motor ? Promise.resolve(self._motor) : import('@/tours/motor')
+				engine.then(function (motor) {
+					if (self.welcome_key !== key || !self.welcome_available()) return
+					self._motor = motor
+					self._welcome_started = key
+					self.iniciar_motor({ titulo: 'Conocé la ayuda de ComercioCity' }, true)
+				}).catch(function () {
+					if (!self._detenido) self.$toast.error('No pudimos abrir la bienvenida de Robotito. Vamos a volver a intentar.')
+				}).finally(function () {
+					self._welcome_loading = false
+				})
+			})
+		},
 		refrescar() {
-			if (!document.hidden) this.cargar()
+			if (!document.hidden) {
+				this.cargar()
+				this.start_welcome()
+			}
 			this.vaciar_eventos().catch(() => {})
 		},
 		cargar() {
@@ -250,18 +307,19 @@ export default {
 				self.$toast.error('No pudimos iniciar el recorrido de Robotito. Volvé a intentar.')
 			}).then(function () { self.ocupado = false })
 		},
-		iniciar_motor(guia) {
-			const pasos = pasos_de_soporte(guia, Boolean(document.querySelector('[data-tour="soporte.encabezado"]')))
+		iniciar_motor(guia, welcome = false) {
+			const pasos = welcome ? welcome_steps(this.hasExtencion('support_chat'))
+				: pasos_de_soporte(guia, Boolean(document.querySelector('[data-tour="soporte.encabezado"]')))
 			const claves = guia.tema === TEMA_GUIA_DINAMICA && pasos.length ? guia.pasos.map(paso => paso.clave) : []
-			this.retirar(guia.uuid)
-			const corrida = { guia: guia, paso: null, mostrados: new Set(), total: pasos.length, pregunta_registrada: false, fin_pendiente: null }
+			if (!welcome) this.retirar(guia.uuid)
+			const corrida = { welcome, guia: guia, paso: null, mostrados: new Set(), total: pasos.length, pregunta_registrada: false, fin_pendiente: null }
 			this.activa = corrida
 			this.pregunta = ''
 			this.pregunta_bloqueada = false
 			this.error_pregunta = ''
 			this._tarjeta_arriba = false
 			this._tarjeta_forzada = null
-			if (guia.tema === 'centro_recursos' || claves.includes('tutoriales.abrir')) document.body.classList.add(CLASE_TUTORIALES)
+			if (welcome || guia.tema === 'centro_recursos' || claves.includes('tutoriales.abrir')) document.body.classList.add(CLASE_TUTORIALES)
 			const self = this
 			this.$nextTick(function () {
 				if (self._detenido) return
@@ -274,7 +332,7 @@ export default {
 					// Guía armada para la consulta: un paso sin control que señalar (o cuyo control no
 					// apareció) va en una tarjeta acoplada, sin fondo y con el sistema usable. Los
 					// guiones fijos no la usan: todos sus pasos tienen ancla.
-					indicacion_acoplada: guia.tema === TEMA_GUIA_DINAMICA,
+					indicacion_acoplada: guia.tema === TEMA_GUIA_DINAMICA || welcome,
 					preparar_capas: paso => {
 						if (paso.ancla && paso.ancla.indexOf('soporte.') === 0) self.restaurar_capas()
 					},
@@ -292,6 +350,11 @@ export default {
 			corrida.paso = paso
 			if (corrida.mostrados.has(paso)) return
 			corrida.mostrados.add(paso)
+			if (corrida.welcome) {
+				/* Confirmar al mostrar, no al descargar el motor. Una vuelta atrás no duplica el registro. */
+				if (corrida.mostrados.size === 1) return save_welcome_action(this, 'tour_visto')
+				return
+			}
 			this.evento(corrida.guia.uuid, { event: 'step', step: paso })
 		},
 		decorar_tarjeta(popover, refrescar, estado) {
@@ -471,6 +534,10 @@ export default {
 			this.limpiar_espera()
 			this.restaurar_capas()
 			this.activa = null
+			if (corrida.welcome) {
+				if (!corrida.mostrados.size) this._welcome_started = null
+				return
+			}
 			if (corrida.reemplazo) {
 				this.aceptar_guia(corrida.reemplazo)
 				return
