@@ -186,3 +186,65 @@ test('sin permiso, sin margen, con configuración apagada o API vieja no se escr
 	articulo.provider.percentage_gain = null
 	assert.equal(estado_de_lista(payload(articulo), 7), undefined)
 })
+
+test('elegir Setear precio final durante el alta mantiene el precio manual al remontar la tarjeta', () => {
+	const articulo = articulo_nuevo()
+	const vista = abrir(articulo, listas[0])
+	assert.equal(vista.usa_margen_proveedor, true)
+	vista.cambiar_modo_precio_final(true)
+	articulo.price = 880
+	assert.equal(articulo.percentage_gain, null)
+	assert.equal(articulo.apply_provider_percentage_gain, 0)
+	vista.$destroy()
+	assert.equal(abrir(articulo, listas[0]).precio_final_manual, true)
+	const enviado = payload(articulo)
+	assert.equal(enviado.price, 880)
+	assert.equal(estado_de_lista(enviado, 7), undefined)
+	assert.equal(estado_de_lista(enviado, 8), true)
+})
+
+test('precio manual de una lista propia no se autoactiva, incluso si el default está prendido', () => {
+	const articulo = articulo_nuevo({
+		price_types: [{ id: 8, pivot: { setear_precio_final: 1, final_price: 990, percentage: 25 } }],
+	})
+	assert.equal(abrir(articulo, listas[1]).usa_margen_proveedor, false)
+	const enviado = payload(articulo)
+	assert.equal(estado_de_lista(enviado, 7), true)
+	assert.equal(estado_de_lista(enviado, 8), undefined)
+	assert.equal(enviado.price_types.find(fila => fila.id === 8).pivot.final_price, 990)
+})
+
+test('una lista por moneda conserva el valor manual y aplica el default a la moneda con margen', () => {
+	const articulo = articulo_nuevo({
+		price_type_monedas: [
+			{ price_type_id: 8, moneda_id: 1, setear_precio_final: 1, final_price: 990, cotizar_desde_otra_moneda: 0 },
+			{ price_type_id: 8, moneda_id: 2, setear_precio_final: 0, percentage: 25, cotizar_desde_otra_moneda: 0 },
+		],
+	})
+	const enviado = payload(articulo)
+	assert.equal(estado_de_lista(enviado, 8), true)
+	assert.deepEqual(enviado.price_type_monedas, articulo.price_type_monedas)
+	articulo.price_type_monedas[1].setear_precio_final = 1
+	articulo.price_type_monedas[1].final_price = 10
+	assert.equal(estado_de_lista(payload(articulo), 8), undefined)
+})
+
+test('el hook conserva el filtro de descripciones aun cuando también agrega márgenes por defecto', () => {
+	const articulo = articulo_nuevo({ general_description: null, descripcion: 'vieja', online_store_description: '<p>Nuevo</p>' })
+	const { marcar_descripcion_editada } = cargar('utils/descripcion_por_canal.js')
+	marcar_descripcion_editada(articulo, 'online_store_description')
+	const enviado = payload(articulo)
+	assert.equal(enviado.online_store_description, '<p>Nuevo</p>')
+	assert.equal('general_description' in enviado, false)
+	assert.equal('descripcion' in enviado, false)
+	assert.equal(estado_de_lista(enviado, 7), true)
+})
+
+test('la configuración no se muestra al editar o crear listas en una API anterior con listas cargadas', () => {
+	const prop = modelo_lista.properties.find(campo => campo.key === 'default_use_provider_margin')
+	assert.ok(prop)
+	const vieja = { id: 1, es_precio_final: 1 }
+	const ctx = { $store: { state: { price_type: { models: [vieja] } } } }
+	assert.equal(model_functions[prop.v_if_function].call(ctx, prop, vieja), false)
+	assert.equal(model_functions[prop.v_if_function].call(ctx, prop, {}), false)
+})
