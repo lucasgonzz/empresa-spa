@@ -5,17 +5,14 @@
 
 
 		<!--
-			Imágenes y descripciones inteligentes: las valida/genera un modelo de IA, así que
-			exigen la extensión «Agentes de IA» (agentes_ia), igual que el backend (403 sin ella).
-			El v-if va acá, en el contenedor, y no en cada disparador, para que no quede ni el
-			divisor ni el título de la sección (cada componente los trae en su raíz). hasExtencion
-			devuelve undefined mientras auth/me no resolvió: se lee como «no» y no parpadea.
+			Imágenes y descripciones inteligentes: exigen la extensión «Agentes de IA» (agentes_ia),
+			igual que el backend (403 sin ella). Desde el 18/12/2026 se OFRECEN siempre: sin la
+			extensión, cada disparador muestra un aviso de que hay que habilitar los agentes
+			(mixin aviso_agentes_ia) en vez de ocultar la opción.
 		-->
-		<search-image-automatica
-		v-if="hasExtencion('agentes_ia')"></search-image-automatica>
+		<search-image-automatica></search-image-automatica>
 
-		<search-description-automatica
-		v-if="hasExtencion('agentes_ia')"></search-description-automatica>
+		<search-description-automatica></search-description-automatica>
 
 
 		<!-- <articles-pdf-option-drop-down></articles-pdf-option-drop-down> -->
