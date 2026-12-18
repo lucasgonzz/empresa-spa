@@ -888,11 +888,27 @@ export default {
 				...this.model,
 				...this.$refs?.formulario?.request_changes,
 			}
-			let store = this.$store.state[this.model_name]
-			if (typeof store != 'undefined') {
-				let selected_model = this.$store.state[this.model_name].selected_model 
-				if (typeof selected_model != 'undefined') {
-					model_to_send.model_id = selected_model.id 
+			/*
+			 * `model_id` le dice a la API de qué padre cuelga lo que se guarda.
+			 *
+			 * Misión soporte-t243-m79 (ticket 243, Ferretotal): en el modal de un has_many (la factura
+			 * dentro de la compra, la alícuota dentro de la factura) el padre real es
+			 * `has_many_parent_model`. Antes se mandaba siempre `selected_model` del store del hijo, pero
+			 * ese valor solo lo escribe `create()` al tocar "Agregar" y nadie lo limpia: quedaba la ÚLTIMA
+			 * compra donde se agregó una factura, y al guardar una factura de otra compra la API la
+			 * reubicaba ahí. Si el padre todavía no tiene id (compra nueva sin guardar) no se manda nada:
+			 * la API genera el temporal_id y el padre engancha al hijo al guardarse.
+			 * Sin padre has_many se conserva el comportamiento de siempre (selected_model del store).
+			 */
+			if (this.has_many_parent_model) {
+				model_to_send.model_id = this.has_many_parent_model.id
+			} else {
+				let store = this.$store.state[this.model_name]
+				if (typeof store != 'undefined') {
+					let selected_model = this.$store.state[this.model_name].selected_model 
+					if (typeof selected_model != 'undefined') {
+						model_to_send.model_id = selected_model.id 
+					}
 				}
 			}
 
