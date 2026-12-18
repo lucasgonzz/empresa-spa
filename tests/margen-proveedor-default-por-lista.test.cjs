@@ -40,7 +40,8 @@ function abrir(articulo, lista, permiso = true) {
 		...tarjeta,
 		propsData: { price_type: lista },
 		beforeCreate() {
-			this.$store = { state: { article: { model: articulo }, global_notification: {} } }
+			// Vuex observa también el objeto contenedor, para recibir nuevas propiedades del modelo.
+			this.$store = { state: Vue.observable({ article: { model: articulo }, global_notification: {} }) }
 			this.$api = { get: () => Promise.resolve({ data: { model: articulo } }) }
 		},
 		methods: {
