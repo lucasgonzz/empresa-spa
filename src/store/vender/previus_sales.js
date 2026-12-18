@@ -35,6 +35,15 @@ export default {
 			(limpiar_vender commitea setPreviusSale({})).
 		*/
 		cotizacion_editada_a_mano: false,
+		/*
+			La acción «Recalcular precios» pasó esta venta de un pedido web a otra lista (misión
+			soporte-t205-m68). Con la bandera prendida el PUT declara `cambio_de_lista_de_precios: true`
+			y el servidor valida permiso y precio en la lista de cada renglón antes de guardar. Sin ella la
+			clave no viaja y la edición es la de siempre.
+
+			Vuelve a false con cada setPreviusSale: al abrir otra venta y al limpiar VENDER.
+		*/
+		list_changed_in_bulk: false,
 	},
 	getters: {
 		/*
@@ -55,11 +64,19 @@ export default {
 			state.previus_sale = value
 			// Otra venta (o ninguna): lo que el vendedor tipeo en el campo USD era de la anterior.
 			state.cotizacion_editada_a_mano = false
+			// Lo mismo con el cambio de lista en bloque: era de la venta anterior.
+			state.list_changed_in_bulk = false
 			console.log('store/setPreviusSale')
 			console.log(state.previus_sale)
 		},
 		set_cotizacion_editada_a_mano(state, value) {
 			state.cotizacion_editada_a_mano = value
+		},
+		/**
+		 * Prende o apaga la bandera del cambio de lista en bloque (acción «Recalcular precios» de una venta).
+		 */
+		set_list_changed_in_bulk(state, value) {
+			state.list_changed_in_bulk = Boolean(value)
 		},
 		setPreviusReturnedArticles(state, value) {
 			state.previus_returned_articles = value
@@ -126,7 +143,8 @@ export default {
 			commit('setUpdating', true)
 			console.log('observations:')
 			console.log(info.observations)
-			return axios.put('/api/sale/'+state.previus_sale.id, {
+			// Cuerpo del PUT en una variable: la clave del cambio de lista en bloque se suma sólo si hace falta.
+			let sale_body = {
 				selected_payment_methods: info.selected_payment_methods,
 				client_id: info.client_id,
 				items: info.items,
@@ -266,7 +284,18 @@ export default {
 			descuento_puntos: info.descuento_puntos,
 			// Auditoría de acciones realizadas en vender durante la edición de la venta.
 			log: rootState.vender.sale_log,
-		}, {
+			}
+
+			/*
+				Cambio de lista en bloque (misión soporte-t205-m68): la clave se manda SÓLO si el vendedor
+				aplicó «Recalcular precios» en esta edición. Sin ella la clave NO existe en el cuerpo y el
+				servidor se comporta exactamente como siempre (no valida nada nuevo).
+			*/
+			if (state.list_changed_in_bulk) {
+				sale_body.cambio_de_lista_de_precios = true
+			}
+
+			return axios.put('/api/sale/'+state.previus_sale.id, sale_body, {
 			/*
 				El aviso global del interceptor de main.js se apaga para este PUT: el rechazo
 				(409 de venta facturada o cerrada, 422 sin lista de precios, sin cotizacion o con

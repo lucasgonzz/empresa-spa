@@ -252,7 +252,7 @@ export function apply_repricing(items, response_rows) {
  * @returns {{rows: Object[], counts: {repriced: number, kept: number, review: number}, total_before: number, total_after: number}}
  */
 export function summarize_repricing(rows, prices_before, prices_after, total_before, total_after) {
-	let counts = { repriced: 0, kept: 0, review: 0 }
+	let counts = { repriced: 0, kept: 0, review: 0, blocked: 0 }
 	let summary_rows = []
 
 	rows.forEach(row => {
