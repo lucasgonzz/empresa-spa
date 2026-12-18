@@ -34,10 +34,7 @@ export default {
 			type: 'checkbox',
 			value: 0,
 			v_if_function: 'mostrar_default_margen_proveedor_por_lista',
-			descriptions: [
-				'Al crear un artículo y elegir un proveedor con margen, queda tildada automáticamente la opción de usar el margen del proveedor para esta lista. Podés destildarla en la ficha antes de guardar.',
-				'Esta configuración no modifica los artículos ya creados.',
-			],
+			descripcion_visible: 'Al elegir un proveedor con margen, se tilda esta opción en el alta manual de artículos. Podés destildarla antes de guardar. Los artículos existentes conservan su configuración.',
 		},
 		{
 			text: 'Setear el precio final',
