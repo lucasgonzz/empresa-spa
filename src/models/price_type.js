@@ -29,6 +29,17 @@ export default {
 			]
 		},
 		{
+			text: 'Usar margen del proveedor por defecto en artículos nuevos',
+			key: 'default_use_provider_margin',
+			type: 'checkbox',
+			value: 0,
+			v_if_function: 'mostrar_default_margen_proveedor_por_lista',
+			descriptions: [
+				'Al crear un artículo y elegir un proveedor con margen, queda tildada automáticamente la opción de usar el margen del proveedor para esta lista. Podés destildarla en la ficha antes de guardar.',
+				'Esta configuración no modifica los artículos ya creados.',
+			],
+		},
+		{
 			text: 'Setear el precio final',
 			key: 'setear_precio_final',
 			type: 'checkbox',

@@ -71,7 +71,7 @@
 	:properties_to_show="properties_to_show"
 	:extra_properties_for_modal="price_type_modal_extra_properties"
 	:hidden_properties_for_modal="hidden_price_properties"
-	props_to_send_on_save_function="props_descripcion_por_canal_a_enviar"
+	props_to_send_on_save_function="props_articulo_listado_a_enviar"
 	@addressMovement="addressMovement"
 	:show_empty_text="show_empty_text"
 	:filtros_fijos_por_defecto="filtros_fijos_por_defecto"
