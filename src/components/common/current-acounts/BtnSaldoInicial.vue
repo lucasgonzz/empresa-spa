@@ -101,7 +101,9 @@ export default {
 		 * @returns {Boolean}
 		 */
 		mostrar() {
-			return this.tiene_movimientos === false
+			// El empleado de sólo lectura (clientes asignados) no carga saldos iniciales.
+			return !this.assigned_clients_scope
+				&& this.tiene_movimientos === false
 				&& this.credit_account_id !== null
 				&& this.cuenta_consultada_id == this.credit_account_id
 				&& this.cantidad_cargada == 0

@@ -118,6 +118,18 @@ export default {
         es_monotributista() {
             return !!(this.user && this.user.condicion_iva_precios == 'MT')
         },
+        /**
+         * ¿El empleado es de sólo lectura sobre las cuentas corrientes de sus clientes asignados?
+         * Lo informa la API en el payload de sesión (`user.assigned_clients_scope === true`) sólo
+         * cuando el dueño prendió la opción y el empleado tiene el permiso «Ver sólo los clientes
+         * asignados». Sin la clave (API vieja, dueño, otros empleados) es false y nada cambia.
+         * 🔴 Sólo decide QUÉ SE VE: la que autoriza es la API.
+         *
+         * @returns {Boolean}
+         */
+        assigned_clients_scope() {
+            return !!(this.user && this.user.assigned_clients_scope === true)
+        },
         owner_extencions() {
             if (this.is_owner) {
                 return this.user.extencions 

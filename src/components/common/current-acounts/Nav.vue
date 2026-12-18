@@ -165,7 +165,9 @@
 			<btn-saldo-inicial
 			class="cc-toolbar__btn"></btn-saldo-inicial>
 
+			<!-- «Chequear saldos» recalcula y escribe: el empleado de sólo lectura no lo ve. -->
 			<btn-loader
+			v-if="!assigned_clients_scope"
 			class="cc-toolbar__btn"
 			:block="false"
 			:disabled="!from_credit_account.id"

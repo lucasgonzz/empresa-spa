@@ -132,7 +132,7 @@ class="cc-lista">
                 variant="success">Factura {{ ticket.code }}</b-badge>
 
                 <cerrar-venta
-                v-if="slotProps.model.sale"
+                v-if="slotProps.model.sale && !assigned_clients_scope"
                 :sale="slotProps.model.sale"></cerrar-venta>
 
                 <btn-payment-methods-info
@@ -448,6 +448,10 @@ export default {
          * autorizó (sin CAE ni número) sí se puede eliminar.
          */
         canDelete(current_acount) {
+            // El empleado de sólo lectura (clientes asignados) no elimina movimientos.
+            if (this.assigned_clients_scope) {
+                return false
+            }
             return current_acount.status == 'pago_from_client' 
                     || (
                         current_acount.status == 'nota_credito'
