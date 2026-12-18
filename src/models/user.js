@@ -680,6 +680,17 @@ export default {
 			group_title: 'Generales',
 		},
 		{
+			text: 'Vendedores: consulta de cuentas corrientes sólo de sus clientes asignados',
+			key: 'assigned_clients_scope_enabled',
+			type: 'checkbox',
+			value: 0,
+			v_if_function: 'is_owner_v_if_function',
+			descriptions: [
+				'Activala y, en Empleados, dale a cada vendedor el permiso «Ver sólo los clientes asignados». Ese empleado ve únicamente los clientes asignados a su Perfil de Vendedor (con su saldo y su cuenta corriente) y sólo puede consultar: no cobra, no carga notas ni saldo inicial, no elimina movimientos ni edita clientes. Para Vender y Presupuestos sigue eligiendo cualquier cliente, sin ver el saldo de los que no son suyos.',
+				'Un empleado sin Perfil de Vendedor no ve ningún cliente. Para que no vea otras ventas ni cobros, no le des otros permisos (Ventas, Presupuestos, Alertas…). Al apagarla, el permiso deja de tener efecto y todo vuelve a funcionar como antes.',
+			],
+		},
+		{
 			text: 'C/C Ultimas arriba',
 			key: 'cc_ultimas_arriba',
 			type: 'checkbox',
