@@ -8,6 +8,8 @@ import { initial_total_from_afip_tickets } from '@/utils/provider_order_total_fr
 import { es_perfil_de_ticket } from '@/constants/vender_print_shortcut_options'
 import { condicion_de_venta } from '@/utils/condicion_de_venta'
 import { payload_con_descripciones_editadas } from '@/utils/descripcion_por_canal'
+import { payload_con_margen_proveedor_por_defecto } from '@/utils/margen_proveedor_por_lista'
+import { usa_lista_de_precios } from '@/common-vue/helpers/article_dynamic_table_columns'
 /* Formas de envío del pedido: Zipnova o forma propia, y el costo a convenir (misión formas-envio-direcciones-maps). */
 import { es_forma_propia_a_convenir, envio_va_por_zipnova, envio_va_por_andreani, precio_de_forma_propia_del_pedido } from '@/utils/formas_de_envio'
 import { texto_estado_sync_meli, clase_color_sync_meli } from '@/utils/estado_sync_meli'
@@ -1483,6 +1485,34 @@ export default {
                 return model_to_send
             }
             return payload_con_descripciones_editadas(model_to_send, this.model)
+        },
+        /**
+         * La presencia de la preferencia distingue una API que permite configurarla.
+         * Al crear la primera lista, puede usarse la opción aunque todavía no exista un catálogo.
+         * @param {Object} prop Propiedad declarada en el formulario.
+         * @param {Object} model Lista del formulario.
+         * @returns {Boolean}
+         */
+        mostrar_default_margen_proveedor_por_lista(prop, model) {
+            if (model && model.id) {
+                return typeof model.default_use_provider_margin !== 'undefined'
+            }
+            const modelos = this.$store.state.price_type.models
+            return !modelos.length || modelos.some(lista => typeof lista.default_use_provider_margin !== 'undefined')
+        },
+        /**
+         * Prepara el envío de la ficha manual del Listado, aun sin abrir la solapa Precios.
+         * Mantiene el filtro de descripciones por canal y usa las listas del comercio actual.
+         * @param {Object} model_to_send
+         * @returns {Object}
+         */
+        props_articulo_listado_a_enviar(model_to_send) {
+            const payload = this.props_descripcion_por_canal_a_enviar(model_to_send)
+            if (payload.id || (!this.ownerUsesListasDePrecio() && !usa_lista_de_precios(this))) {
+                return payload
+            }
+            return payload_con_margen_proveedor_por_defecto(payload, this.$store.getters['price_type/listas'],
+                this.can('article.percentage_gain'))
         },
         mostrar_permitir_pedidos_sin_stock(prop, model) {
             return !!model && typeof model.permitir_pedidos_sin_stock != 'undefined'

@@ -156,6 +156,7 @@
 </template>
 <script>
 import { usa_algun_margen, usa_precio_manual } from '@/utils/criterio_de_precio'
+import { margen_proveedor_actual, margen_proveedor_por_defecto } from '@/utils/margen_proveedor_por_lista'
 import PriceModeSwitch from './PriceModeSwitch.vue'
 import ProviderMarginSwitch from './ProviderMarginSwitch.vue'
 
@@ -210,29 +211,22 @@ export default {
 		preferencia_proveedor() {
 			return this.article_price_type ? this.article_price_type.pivot.use_provider_margin : null
 		},
-		/** Las listas propias arrancan apagadas; Precio final hereda el tilde del artículo. */
+		/** El default automático se vuelve a evaluar al elegir proveedor; el pivote explícito prima. */
+		margen_proveedor_automatico() {
+			return Boolean(this.article_price_type)
+				&& margen_proveedor_por_defecto(this.article, this.price_type, this.article_price_type.pivot,
+					this.can('article.percentage_gain'))
+		},
+		/** El comportamiento histórico se conserva cuando no corresponde un default automático. */
 		usa_margen_proveedor() {
 			const preferencia = this.preferencia_proveedor
-			return this.mostrar_margen_proveedor && Number(preferencia == null
+			return this.mostrar_margen_proveedor && (this.margen_proveedor_automatico || Number(preferencia == null
 				? this.es_precio_final && this.article.apply_provider_percentage_gain
-				: preferencia) === 1
+				: preferencia) === 1)
 		},
 		/** Obtiene el margen vigente, con prioridad para la lista asignada del mismo proveedor. */
 		margen_proveedor() {
-			const lista = this.article.provider_price_list
-			const proveedor = this.article.provider
-			const proveedor_id = this.article.provider_id
-			let valor = null
-			if (proveedor_id) {
-				if (lista && lista.provider_id == proveedor_id && lista.percentage != null && lista.percentage !== '') {
-					valor = lista.percentage
-				} else if (proveedor && proveedor.id == proveedor_id) {
-					valor = proveedor.percentage_gain
-				}
-			}
-			return valor != null && String(valor).trim() !== '' && Number.isFinite(Number(valor))
-				? Number(valor)
-				: null
+			return margen_proveedor_actual(this.article)
 		},
 		/** Si desapareció el margen del proveedor, muestra el valor de respaldo sin pisarlo. */
 		margen_proveedor_aplicado() {
@@ -246,7 +240,8 @@ export default {
 		/** La fórmula heredada puede sumar los dos márgenes hasta que se cambie el modo. */
 		conserva_margen_propio_legacy() {
 			return this.es_precio_final && this.usa_margen_proveedor
-				&& this.preferencia_proveedor == null && Number(this.article.percentage_gain) !== 0
+				&& this.preferencia_proveedor == null && !this.margen_proveedor_automatico
+				&& Number(this.article.percentage_gain) !== 0
 		},
 		mostrar_precio_final_por_moneda() {
 			return this.article.id && this.article_price_type
