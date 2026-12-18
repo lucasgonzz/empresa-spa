@@ -7,8 +7,7 @@
 	model_name="sync_to_meli_article">
 		<!-- Campo del artículo en el detalle: botón con el nombre que abre el modal del artículo para editarlo -->
 		<template #article_id="props">
-			<div v-if="props.model && props.model.article_id" class="m-b-15">
-				<label class="d-block">Artículo</label>
+			<div v-if="props.model && props.model.article_id">
 				<button
 				type="button"
 				class="btn btn-link p-0 text-left"
