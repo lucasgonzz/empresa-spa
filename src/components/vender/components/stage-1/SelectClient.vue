@@ -170,21 +170,28 @@ export default {
 		// tambien a los clientes sin sucursal asignada: la regla unica del sistema es que un
 		// cliente sin sucursal aparece en TODAS las sucursales (decision de Lucas, 11/8/2026).
 		props_to_send_to_api() {
+			// Marca de buscador de selección: la API devuelve el catálogo completo (sin saldos de
+			// clientes ajenos) al empleado de sólo lectura; para los demás la ignora.
+			let props = [
+				{
+					key: 'catalogo_de_seleccion',
+					value: 1,
+				},
+			]
 			if (!this.hasExtencion('filtrar_clientes_por_sucursal_en_vender')) {
-				return []
+				return props
 			}
 			let address_id = this.$store.state.vender.address_id
 			// Sin sucursal elegida en VENDER (arranca en 0) no se filtra nada: un negocio que
 			// todavia no eligio sucursal no puede quedarse sin clientes en el buscador.
 			if (!address_id) {
-				return []
+				return props
 			}
-			return [
-				{
-					key: 'address_id_con_nulos',
-					value: address_id
-				}
-			]
+			props.push({
+				key: 'address_id_con_nulos',
+				value: address_id
+			})
+			return props
 		},
 		/*
 			Determina si se puede elegir/cambiar el cliente en VENDER.

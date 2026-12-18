@@ -23,6 +23,14 @@ export default {
 			show_btn_create: true,
 			use_to_filter_in_modal: true,
 			only_show: true,
+			// Marca de buscador de selección: la API devuelve el catálogo completo sin saldos ajenos al
+			// empleado de sólo lectura (clientes asignados); para los demás la ignora.
+			props_to_send_to_api: [
+				{
+					key: 'catalogo_de_seleccion',
+					value: 1,
+				},
+			],
 		},
 		{
 			text: 'Sucursal',
