@@ -47,6 +47,7 @@
 </template>
 <script>
 import listado_articles_source from '@/mixins/listado/listado_articles_source'
+import aviso_agentes_ia from '@/mixins/aviso_agentes_ia'
 import { normalizar_tope_demo, aviso_de_tope_demo, mensaje_de_tope_demo_agotado } from '@/store/image_assignment'
 
 /**
@@ -68,7 +69,7 @@ import { normalizar_tope_demo, aviso_de_tope_demo, mensaje_de_tope_demo_agotado 
  * procesaría los seleccionados.
  */
 export default {
-	mixins: [listado_articles_source],
+	mixins: [listado_articles_source, aviso_agentes_ia],
 	components: {
 		DropdownSectionTitle: () => import('@/components/listado/components/selected-filtered-options/DropdownSectionTitle'),
 		DropdownOptionItem: () => import('@/components/listado/components/selected-filtered-options/DropdownOptionItem'),
@@ -98,6 +99,9 @@ export default {
 	 * `get_tope_demo` en el store).
 	 */
 	mounted() {
+		if (!this.hasExtencion('agentes_ia')) {
+			return
+		}
 		this.actualizar_tope_demo()
 		this.$root.$on('bv::dropdown::show', this.al_abrir_un_menu)
 	},
@@ -137,6 +141,11 @@ export default {
 		 * @return {void}
 		 */
 		start_batch_flow() {
+			// Sin «Agentes de IA» no se busca nada (usa Serper): se avisa qué hay que habilitar.
+			if (!this.exigir_agentes_ia('asignar imágenes automáticamente')) {
+				return
+			}
+
 			let articles_source = this.resolve_articles()
 
 			if (!articles_source || !articles_source.length) {

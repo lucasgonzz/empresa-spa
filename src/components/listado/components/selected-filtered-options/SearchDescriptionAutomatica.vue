@@ -27,6 +27,7 @@
 </template>
 <script>
 import listado_articles_source from '@/mixins/listado/listado_articles_source'
+import aviso_agentes_ia from '@/mixins/aviso_agentes_ia'
 
 /**
  * Disparador de la generación masiva de descripciones, y NADA MÁS que el disparador.
@@ -48,7 +49,7 @@ import listado_articles_source from '@/mixins/listado/listado_articles_source'
  * procesaría los seleccionados.
  */
 export default {
-	mixins: [listado_articles_source],
+	mixins: [listado_articles_source, aviso_agentes_ia],
 	components: {
 		DropdownSectionTitle: () => import('@/components/listado/components/selected-filtered-options/DropdownSectionTitle'),
 		DropdownOptionItem: () => import('@/components/listado/components/selected-filtered-options/DropdownOptionItem'),
@@ -67,6 +68,11 @@ export default {
 		* @return {void}
 		*/
 		start_batch_flow(overwrite) {
+			// Sin «Agentes de IA» no se genera nada (usa Serper): se avisa qué hay que habilitar.
+			if (!this.exigir_agentes_ia('generar descripciones con IA')) {
+				return
+			}
+
 			let articles_source = this.resolve_articles()
 
 			if (!articles_source || !articles_source.length) {

@@ -75,9 +75,9 @@ export default {
 			}
 			return ''
 		},
-		/** «Generar con IA» exige la extensión «Agentes de IA» y un artículo guardado en el editor de Categoría. */
+		/** «Generar con IA» se ofrece siempre en el editor de Categoría; sin «Agentes de IA» el botón avisa que hay que habilitarlos. */
 		show_ai_btn() {
-			return this.field == 'general_description' && !!this.hasExtencion('agentes_ia')
+			return this.field == 'general_description'
 		},
 	},
 	methods: {

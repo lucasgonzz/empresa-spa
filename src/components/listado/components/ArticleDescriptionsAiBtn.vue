@@ -127,8 +127,10 @@
 </template>
 <script>
 import { marcar_descripcion_editada } from '@/utils/descripcion_por_canal'
+import aviso_agentes_ia from '@/mixins/aviso_agentes_ia'
 export default {
 	name: 'ArticleDescriptionsAiBtn',
+	mixins: [aviso_agentes_ia],
 	props: {
 		/**
 		 * Articulo dueño de las descripciones. Es el mismo objeto reactivo que edita el HasMany
@@ -227,6 +229,11 @@ export default {
 		 * @return {void}
 		 */
 		generate_preview() {
+			// Sin «Agentes de IA» no se genera nada (usa Serper): se avisa qué hay que habilitar.
+			if (!this.exigir_agentes_ia('generar descripciones con IA')) {
+				return
+			}
+
 			// Guarda: sin articulo guardado no hay id contra el que generar.
 			if (!this.article_saved) {
 				return
