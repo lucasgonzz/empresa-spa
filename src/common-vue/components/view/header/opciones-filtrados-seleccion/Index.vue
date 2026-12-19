@@ -234,13 +234,41 @@ export default {
 			}
 			return base + 'Causa: el servidor respondió con el error ' + err.response.status + ' (' + (err.response.statusText || 'sin detalle') + ').'
 		},
+		/**
+		 * Elimina los registros seleccionados o filtrados (entrada del modal de confirmación).
+		 * Delega en send_delete_request sin la confirmación de "borrar todo".
+		 *
+		 * @returns {Promise}
+		 */
 		deleteModels() {
+			return this.send_delete_request(false)
+		},
+		/**
+		 * Arma y envía el PUT delete/<modelo>. Se usa para el pedido inicial y para el reintento
+		 * cuando la API exige confirmar que el borrado alcanza a TODOS los registros activos.
+		 *
+		 * @param {boolean} confirm_delete_all true sólo en el reintento tras confirmar "Eliminar todo".
+		 * @returns {Promise}
+		 */
+		send_delete_request(confirm_delete_all) {
 			this.$store.commit('auth/setMessage', 'Eliminando '+this.plural(this.model_name))
 			this.$store.commit('auth/setLoading', true)
-			this.$api.put('delete/'+this.model_name, {
+
+			// Cuerpo del pedido; confirm_delete_all viaja sólo si el usuario ya lo confirmó.
+			let payload = {
 				from_filter: this.from_filter,
 				filter_form: this.$store.state[this.model_name].filters,
 				models_id: this.selecteds_id
+			}
+			if (confirm_delete_all === true) {
+				payload.confirm_delete_all = true
+			}
+
+			return this.$api.put('delete/'+this.model_name, payload, {
+				// El catch local es el único que avisa (modal de confirmación o toast con el motivo);
+				// evita que el interceptor global repita el message del servidor en otro toast.
+				skip_global_error_event: true,
+				skip_global_validation_toast: true,
 			})
 			.then(res => {
 				this.$store.commit('auth/setLoading', false)
@@ -292,10 +320,44 @@ export default {
 				return this.refresh_filter_results()
 			})
 			.catch(err => {
-				this.$toast.error('Error al eliminar '+this.plural(this.model_name))
 				this.$store.commit('auth/setLoading', false)
 				this.$store.commit('auth/setMessage', '')
 				console.log(err)
+
+				// Datos de la respuesta de error (si el servidor respondió).
+				let error_data = err && err.response && err.response.data ? err.response.data : null
+
+				// La API pide confirmar porque el borrado alcanza a todos los registros activos.
+				if (error_data && error_data.code === 'delete_all_requires_confirmation') {
+					return this.confirm_delete_all(error_data.message)
+				}
+
+				// Cualquier otro error: se muestra el motivo real del servidor; sin motivo, el genérico.
+				let motivo = error_data && typeof err.response.data.message === 'string' && err.response.data.message.trim() !== ''
+					? err.response.data.message
+					: 'Error al eliminar '+this.plural(this.model_name)
+				this.$toast.error(motivo, { duration: 10000 })
+			})
+		},
+		/**
+		 * Pide confirmación explícita para eliminar TODOS los registros y, si acepta, repite el
+		 * pedido con confirm_delete_all: true. Si cancela no se envía nada.
+		 *
+		 * @param {string} message Texto que devolvió la API (explica el alcance del borrado).
+		 * @returns {Promise}
+		 */
+		confirm_delete_all(message) {
+			return this.$bvModal.msgBoxConfirm(message || 'Esta acción elimina todos los registros.', {
+				title: 'Confirmá la eliminación de todo',
+				okTitle: 'Eliminar todo',
+				okVariant: 'danger',
+				cancelTitle: 'Cancelar',
+				centered: true,
+			})
+			.then(accepted => {
+				if (accepted) {
+					return this.send_delete_request(true)
+				}
 			})
 		},
 	}
