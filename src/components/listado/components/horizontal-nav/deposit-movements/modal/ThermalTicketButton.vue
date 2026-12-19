@@ -126,7 +126,11 @@ export default {
 			self.$store.commit('auth/setMessage', 'Armando el ticket del movimiento')
 			self.$store.commit('auth/setLoading', true)
 
-			self.$api.get('deposit-movement/' + self.model.id + '/thermal-ticket?ancho_mm=' + encodeURIComponent(ancho))
+			// Los errores se muestran una sola vez (en este botón): se apagan el aviso global y el toast de validación.
+			self.$api.get('deposit-movement/' + self.model.id + '/thermal-ticket?ancho_mm=' + encodeURIComponent(ancho), {
+				skip_global_error_event: true,
+				skip_global_validation_toast: true,
+			})
 			.then(function (res) {
 				self.content = payload_to_content(res.data.payload_base64)
 
