@@ -1031,9 +1031,25 @@ export default {
 		setNewArticle(state, value) {
 			state.new_article = value
 		},
+		/**
+		 * Agrega un renglon al remito.
+		 *
+		 * Mision soporte-t205-m68 (ronda 2): si el vendedor ya aplico «Recalcular precios» en esta edicion
+		 * (bandera previus_sales.list_changed_in_bulk prendida) y el renglon es un combo, se lo marca con
+		 * `added_after_list_change: true`. Es el flujo que indica la vista previa para un combo (sacarlo,
+		 * aplicar la lista y volver a agregarlo): Vender ya lo precia con la lista vigente, y la marca viaja
+		 * en el PUT para que la API no lo bloquee. Sin la bandera (edicion habitual, venta nueva) y para
+		 * cualquier renglon que no sea combo no se agrega nada.
+		 *
+		 * @param {Object} state Estado del modulo vender (trae el submodulo previus_sales).
+		 * @param {Object} item Renglon a agregar.
+		 */
 		addItem(state, item) {
 			console.log('addItem:')
 			console.log(item)
+			if (item && item.is_combo && state.previus_sales && state.previus_sales.list_changed_in_bulk) {
+				item = { ...item, added_after_list_change: true }
+			}
 			state.items.unshift(item)
 			/* Esta venta ya tiene contenido: no le corresponden mas los defaults */
 			state.venta_en_curso_inicializada = true

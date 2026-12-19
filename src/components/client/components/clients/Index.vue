@@ -4,6 +4,7 @@
 		<view-component
 		show_filter_modal
 		show_excel_drop_down
+		:show_btn_create="!assigned_clients_scope"
 		model_name="client">
 
 			<template #options_drop_down_seleccion>
@@ -20,7 +21,9 @@
 	    		:model="slotProps.model"
 	    		model_name="client"></comercio-city-user> -->
 
+	    		<!-- Crear comprador de la tienda es una escritura: el empleado de sólo lectura no lo ve. -->
 	    		<create-buyer  
+	    		v-if="!assigned_clients_scope"
 	    		:model="slotProps.model"></create-buyer>
 			</template>
 

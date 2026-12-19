@@ -459,6 +459,22 @@ export default {
 			key: 'mostrar_vendedor_en_venta_pdf',
 			type: 'checkbox',
 		},
+		// Ticket 205 (m77): preferencia del comercio, vive en la fila del dueno. Prendida, la columna
+		// "Precio" de los PDF de ventas, presupuestos y facturas muestra el unitario ya rebajado con el
+		// descuento del renglon. Nace apagada. La proteccion real es el guard de UserController::update();
+		// el v_if_function solo evita mostrarle al empleado un control que no le corresponde.
+		{
+			text: 'Mostrar en la columna Precio de los PDF el precio unitario con el descuento del renglón',
+			key: 'pdf_unit_price_with_line_discount',
+			type: 'checkbox',
+			value: 0,
+			v_if_function: 'is_owner_v_if_function',
+			descriptions: [
+				'En ventas, presupuestos y facturas, la columna «Precio» muestra el precio de cada renglón ya rebajado con su descuento: $611 con 8 % sale $562,12. El subtotal y el total no cambian.',
+				'Los descuentos y recargos de toda la venta siguen apareciendo aparte, al pie. En las facturas, las columnas de precio sin IVA y con IVA siguen el cálculo fiscal de siempre.',
+				'Apagada, la columna «Precio» muestra el precio del renglón antes del descuento, como siempre.',
+			],
+		},
 		{
 			text: 'Incluir cliente y número de venta en el nombre del PDF de cuenta corriente',
 			key: 'current_acount_sale_pdf_name_with_client_and_num',
@@ -475,6 +491,22 @@ export default {
 				'Al abrir el PDF de una venta a cuenta corriente, el archivo se sugiere como «Nombre del cliente - Venta 223.pdf», listo para guardarlo o reenviarlo sin renombrarlo.',
 				'No cambia el contenido del PDF ni el nombre de las facturas, las ventas de contado, los presupuestos o los recibos.',
 				'Apagada, el PDF sale con el nombre de siempre.',
+			],
+		},
+		{
+			text: 'Incluir cliente y número en el nombre de los PDF de ventas, presupuestos y facturas',
+			key: 'pdf_name_extended_with_client_and_num',
+			type: 'checkbox',
+			value: 0,
+			// Solo lo ve el dueño (ticket 205, misión 76): igual que la opción de cuenta corriente de
+			// arriba, vive en la fila del dueño y quien protege el dato es el guard de
+			// UserController::update(); esto sólo evita mostrarle al empleado un control que miente.
+			v_if_function: 'is_owner_v_if_function',
+			descriptions:
+			[
+				'Al abrir el PDF de una venta (de contado o a cuenta corriente), de un presupuesto o de una factura, el archivo se sugiere con el cliente y el número: «Juan Pérez - Venta 223.pdf», «Juan Pérez - Presupuesto 45.pdf» o «Juan Pérez - Factura A 00001-00000027.pdf».',
+				'No cambia el contenido de los PDF; incluye lo que hace la opción de cuenta corriente de arriba.',
+				'Apagada, cada PDF vuelve a salir con el nombre de siempre.',
 			],
 		},
 		{
@@ -662,6 +694,17 @@ export default {
 
 		{
 			group_title: 'Generales',
+		},
+		{
+			text: 'Vendedores: consulta de cuentas corrientes sólo de sus clientes asignados',
+			key: 'assigned_clients_scope_enabled',
+			type: 'checkbox',
+			value: 0,
+			v_if_function: 'is_owner_v_if_function',
+			descriptions: [
+				'Activala y, en Empleados, dale a cada vendedor el permiso «Ver sólo los clientes asignados». Ese empleado ve únicamente los clientes asignados a su Perfil de Vendedor (con su saldo y su cuenta corriente) y sólo puede consultar: no cobra, no carga notas ni saldo inicial, no elimina movimientos ni edita clientes. Para Vender y Presupuestos sigue eligiendo cualquier cliente, sin ver el saldo de los que no son suyos.',
+				'Un empleado sin Perfil de Vendedor no ve ningún cliente. Para que no vea otras ventas ni cobros, no le des otros permisos (Ventas, Presupuestos, Alertas…). Al apagarla, el permiso deja de tener efecto y todo vuelve a funcionar como antes.',
+			],
 		},
 		{
 			text: 'C/C Ultimas arriba',

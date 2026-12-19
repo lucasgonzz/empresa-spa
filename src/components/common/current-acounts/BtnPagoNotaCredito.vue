@@ -8,6 +8,7 @@
             forma mas facil de errarle al clic.
         -->
         <div
+        v-if="!assigned_clients_scope"
         class="cc-footer__grupo">
             <!--
                 Las dos notas venian en rojo: una outline y la otra maciza. El rojo del sistema es
@@ -51,6 +52,7 @@
             siendo la unica con acento: el pago es la accion principal del modal.
         -->
         <div
+        v-if="!assigned_clients_scope"
         class="cc-footer__grupo cc-footer__grupo--acciones">
         <b-button
         v-if="puede_consolidar"

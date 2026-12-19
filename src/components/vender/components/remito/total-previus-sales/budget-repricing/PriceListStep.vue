@@ -4,7 +4,10 @@
 		<p>
 			Los artículos ya cargados toman el precio vigente de la lista que elijas, igual que si los agregaras ahora.
 			Cantidades, variantes y descuentos se mantienen.
-			Nada se guarda hasta que toques «Guardar presupuesto».
+			Nada se guarda hasta que toques «{{ save_label }}».
+			<template v-if="strict">
+				Si algún artículo no tiene precio en la lista elegida, no se aplica ningún cambio.
+			</template>
 		</p>
 
 		<!-- Lista elegida: bloqueada con el mismo permiso que el selector principal de VENDER. -->
@@ -30,6 +33,8 @@
  * Props:
  * - price_types: listas del negocio ({id, name}).
  * - value: id de la lista elegida (v-model).
+ * - save_label: rótulo del botón que guarda lo editado («Guardar presupuesto» o «Actualizar venta»).
+ * - strict: true en el modo venta, donde un artículo sin precio en la lista impide todo el cambio.
  * Eventos:
  * - input: id de la lista elegida.
  */
@@ -43,6 +48,16 @@ export default {
 		// Id de la lista elegida.
 		value: {
 			default: null,
+		},
+		// Rótulo del botón que guarda lo editado, para decir cuándo se guarda de verdad.
+		save_label: {
+			type: String,
+			default: 'Guardar presupuesto',
+		},
+		// Modo venta: avisa que sin precio en la lista no se aplica nada.
+		strict: {
+			type: Boolean,
+			default: false,
 		},
 	},
 	computed: {

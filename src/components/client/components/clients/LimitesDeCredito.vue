@@ -21,7 +21,9 @@
 		placeholder="Sin límite"
 		class="limites-de-credito__input"></b-form-input>
 
+		<!-- Guardar un límite es una escritura: el empleado de sólo lectura no la ve. -->
 		<b-button
+		v-if="!assigned_clients_scope"
 		size="sm"
 		variant="primary"
 		:disabled="guardando_moneda_id === credit_account.moneda_id"
