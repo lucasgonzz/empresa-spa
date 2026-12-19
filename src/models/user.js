@@ -618,6 +618,19 @@ export default {
 				'Es sólo informativa: no cambia el total, los cobros ni la facturación.',
 			],
 		},
+		// Ticket de control (sin precios) de un movimiento de depósito guardado, en la térmica del puesto (t249).
+		{
+			text: 'Imprimir ticket de control en movimientos de depósito',
+			key: 'deposit_movement_thermal_ticket',
+			type: 'checkbox',
+			value: 0,
+			// Sólo lo ve el dueño: es preferencia del comercio y vive en la fila del dueño (mismo criterio que t221).
+			v_if_function: 'is_owner_v_if_function',
+			descriptions: [
+				'Suma el botón «Imprimir ticket» en los movimientos de depósito guardados: sale por la impresora de tickets de cada puesto, sin precios.',
+				'No mueve stock ni cambia el movimiento. El PDF A4 sigue igual.',
+			],
+		},
 
 
 
