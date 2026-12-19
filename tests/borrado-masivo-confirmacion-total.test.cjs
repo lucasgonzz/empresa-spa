@@ -42,3 +42,8 @@ test('mantiene queued, not_deleted y refresh_filter_results', () => {
 	assert.ok(cuerpo.includes('not_deleted'))
 	assert.ok(cuerpo.includes('refresh_filter_results'))
 })
+
+test('el PUT desactiva los avisos globales para no duplicar el toast', () => {
+	assert.match(cuerpo, /skip_global_error_event:\s*true/)
+	assert.match(cuerpo, /skip_global_validation_toast:\s*true/)
+})

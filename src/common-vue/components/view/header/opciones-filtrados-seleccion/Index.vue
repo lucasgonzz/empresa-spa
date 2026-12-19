@@ -264,7 +264,12 @@ export default {
 				payload.confirm_delete_all = true
 			}
 
-			return this.$api.put('delete/'+this.model_name, payload)
+			return this.$api.put('delete/'+this.model_name, payload, {
+				// El catch local es el único que avisa (modal de confirmación o toast con el motivo);
+				// evita que el interceptor global repita el message del servidor en otro toast.
+				skip_global_error_event: true,
+				skip_global_validation_toast: true,
+			})
 			.then(res => {
 				this.$store.commit('auth/setLoading', false)
 				this.$store.commit('auth/setMessage', '')
