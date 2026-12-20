@@ -145,7 +145,7 @@
                         <b-form-select
                             :data-testid="'pago-caja-'+index"
                             :value="payment_method.caja_id"
-                            :options="get_caja_options(payment_method.current_acount_payment_method_id, address_id, resolve_payment_method_moneda_id(payment_method))"
+                            :options="get_caja_options(payment_method.current_acount_payment_method_id, address_id, resolve_payment_method_moneda_id(payment_method), regla_de_cajas)"
                             @change="update_caja_id(index, $event, payment_method)"
                         ></b-form-select>
 
@@ -211,6 +211,7 @@
 <script>
 import caja_por_defecto from '@/mixins/caja_por_defecto'
 import { sirve_en_sucursal } from '@/utils/sucursales_de_caja'
+import { ve_en_tesoreria } from '@/utils/visibilidad_de_caja'
 /*
     🔴 CheckInfo y Cuotas van estaticos: se dibujan en cada fila, y las filas aparecen recien cuando
     se abre el reparto. Asincronos, sus chunks se pedian en ese momento y una venta de Vender sin
@@ -260,6 +261,14 @@ export default {
             default: null,
         },
         address_id: Number,
+        /**
+         * Regla de visibilidad de las cajas del selector: `'vender'` (por defecto) o `'tesoreria'` (gastos y
+         * Agenda). Con `'tesoreria'` tampoco se propone como caja por defecto una que el usuario no ve.
+         */
+        regla_de_cajas: {
+            type: String,
+            default: 'vender',
+        },
         /**
          * Ofrece "Retencion" en el desplegable. La usa el resto del componente; el filtro de la
          * lista vive en `payment-methods/Index.vue`.
@@ -548,7 +557,7 @@ export default {
                 let caja_id = Number(payment_method.caja_id) || 0
 
                 if (caja_id) {
-                    let opciones = this.get_caja_options(method_id, this.address_id, moneda_id)
+                    let opciones = this.get_caja_options(method_id, this.address_id, moneda_id, this.regla_de_cajas)
                     let sigue_valida = opciones.some(opcion => Number(opcion.value) === caja_id)
 
                     if (sigue_valida) {
@@ -796,6 +805,13 @@ export default {
             )
 
             if (caja_de_otra_sucursal) {
+                this.$emit('update_caja_id', index, 0)
+                return
+            }
+
+            // Con la regla de Tesorería, una caja por defecto que el empleado no ve tampoco se propone (quedaría
+            // cargada en la fila sin que el selector la muestre y el servidor la rechazaría con 403).
+            if (this.regla_de_cajas === 'tesoreria' && !ve_en_tesoreria(caja_por_defecto, this.user)) {
                 this.$emit('update_caja_id', index, 0)
                 return
             }

@@ -19,7 +19,7 @@
  * Funciones puras, sin store ni componente: las usan `get_caja_options` (mixins/generals.js),
  * PaymentMethodsStep.vue, el chequeo de cajas de Vender y la prueba tests/sucursales-de-caja.test.cjs.
  */
-import { opera_en_vender } from '@/utils/visibilidad_de_caja'
+import { opera_en_vender, ve_en_tesoreria } from '@/utils/visibilidad_de_caja'
 import { cajas_de_la_unidad } from '@/utils/unidades_de_negocio'
 
 /**
@@ -94,10 +94,15 @@ export function rechaza_por_sucursal(caja, address_id) {
  * @param {Object} opciones.user Usuario logueado.
  * @param {Array<Object>} opciones.addresses Sucursales del store (para la unidad de negocio).
  * @param {Boolean} opciones.multiempresa ¿El comercio tiene la extensión `multiempresa`?
+ * @param {String} [opciones.regla] Regla de visibilidad del último filtro: `'vender'` (por defecto, «Quiénes la usan en
+ *   Vender») o `'tesoreria'` (gastos, Agenda y transferencias: «Quiénes la ven en Tesorería», misión soporte-t249-m81).
  * @returns {Array<Object>} Subconjunto de las mismas cajas.
  */
 export function cajas_para_el_selector(cajas, opciones) {
 	let { address_id, moneda_id, user, addresses, multiempresa } = opciones
+
+	// Regla de visibilidad del último filtro: sin la opción es la de Vender, igual que siempre.
+	let regla_de_tesoreria = opciones.regla === 'tesoreria'
 
 	// Sólo las cajas abiertas.
 	let disponibles = (cajas || []).filter(function(caja) {
@@ -125,8 +130,9 @@ export function cajas_para_el_selector(cajas, opciones) {
 	}
 
 	// Sólo las que el usuario puede operar (administrador siempre; con lista de empleados, sólo los de la lista).
+	// Con la regla de Tesorería se usa la lista de «Quiénes la ven en Tesorería» (con herencia de la de Vender).
 	return disponibles.filter(function(caja) {
-		return opera_en_vender(caja, user)
+		return regla_de_tesoreria ? ve_en_tesoreria(caja, user) : opera_en_vender(caja, user)
 	})
 }
 
