@@ -4,7 +4,7 @@ export default {
 			text: 'Caja ORIGEN',
 			key: 'from_caja_id',
 			// Agrego el nombre del empleado a la caja para que no se confundan
-			get_options_function: 'get_cajas_abiertas_options',
+			get_options_function: 'get_cajas_de_tesoreria_options',
 			type: 'select',
 			store: 'caja',
 			use_store_models: true,
@@ -13,7 +13,7 @@ export default {
 		{
 			text: 'Caja DESTINO',
 			key: 'to_caja_id',
-			get_options_function: 'get_cajas_abiertas_options',
+			get_options_function: 'get_cajas_de_tesoreria_options',
 			type: 'select',
 			store: 'caja',
 			use_store_models: true,

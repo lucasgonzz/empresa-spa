@@ -49,6 +49,7 @@
             :total_a_repartir="total_a_repartir"
             :base_moneda="base_moneda"
             :address_id="effective_address_id"
+            :regla_de_cajas="regla_de_cajas"
             :show_retencion="show_retencion"
             :show_datos_retencion="show_datos_retencion"
             :permitir_endoso="permitir_endoso"
@@ -92,6 +93,14 @@ export default {
         value: {
             type: Array,
             required: true,
+        },
+        /**
+         * Regla de visibilidad de las cajas del selector: `'vender'` (por defecto, «Quiénes la usan en
+         * Vender») o `'tesoreria'` (gastos y Agenda: «Quiénes la ven en Tesorería»). Se pasa al paso.
+         */
+        regla_de_cajas: {
+            type: String,
+            default: 'vender',
         },
         total_a_repartir: {
             type: Number,

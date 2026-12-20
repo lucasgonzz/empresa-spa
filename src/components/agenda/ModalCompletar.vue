@@ -55,6 +55,7 @@
 			:parent_modal_id="'agenda-completar'"
 			:show_decimal_help="false"
 			:address_id="address_id"
+			regla_de_cajas="tesoreria"
 			:base_moneda="base_moneda"
 			:show_cash_box="true"
 			@changed="on_payment_methods_changed"></multi-payment-methods>
