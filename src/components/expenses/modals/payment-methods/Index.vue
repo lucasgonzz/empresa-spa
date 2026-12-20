@@ -11,6 +11,7 @@
             parent-modal-id="payment-method-modal"
             :show_decimal_help="true"
             :address_id="address_id"
+            regla_de_cajas="tesoreria"
 
 
             :base_moneda="base_moneda"

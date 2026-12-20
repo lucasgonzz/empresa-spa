@@ -4,6 +4,7 @@ import { vende_en_dolares } from '@/utils/vende_en_dolares'
 import moment from 'moment'
 import { env } from '@/runtime_config'
 import { cajas_para_el_selector } from '@/utils/sucursales_de_caja'
+import { ve_en_tesoreria } from '@/utils/visibilidad_de_caja'
 /* Código de barras sin espacios y siempre como texto: un campo vacío no tira (misión prueba-defectos-asistente-y-vender). */
 import { codigo_escaneado } from '@/utils/codigo_de_barras'
 /* El criterio unico de las ofertas por cantidad, espejo del helper de empresa-api. */
@@ -527,7 +528,16 @@ export default {
             }
         },
 
-        get_caja_options(payment_method_id = null, address_id = null, moneda_id = null) {
+        /**
+         * Opciones del selector de caja con su regla de visibilidad.
+         *
+         * @param {Number|null} payment_method_id Se ignora (compatibilidad con los llamadores).
+         * @param {Number|null} address_id Sucursal elegida.
+         * @param {Number|null} moneda_id Moneda del cobro.
+         * @param {String} regla `'vender'` (por defecto) o `'tesoreria'` (gastos y Agenda, misión soporte-t249-m81).
+         * @returns {Array<Object>} Opciones `{ value, text }`.
+         */
+        get_caja_options(payment_method_id = null, address_id = null, moneda_id = null, regla = 'vender') {
 
             let options = [{
                 value: 0,
@@ -543,6 +553,7 @@ export default {
                 user: this.user,
                 addresses: this.$store.state.address.models,
                 multiempresa: !!this.hasExtencion('multiempresa'),
+                regla: regla,
             })
 
             // Formate de nombres, se agrega nombre de empleado (en caso que pertenezca a uno) y la moneda (en caso de que sea USD) y la sucursal
@@ -564,6 +575,40 @@ export default {
                 options.push({
                     value: caja.id,
                     text: name,
+                })
+            })
+
+            return options
+        },
+
+        /**
+         * Cajas abiertas que el usuario ve en Tesorería, para las transferencias entre cajas.
+         * Igual que get_cajas_abiertas_options pero sin las cajas que el empleado no ve en Tesorería
+         * (dueño y administrador ven todas). Misión soporte-t249-m81.
+         *
+         * @returns {Array<Object>} Opciones `{ value, text }` (la primera es «Seleccione Caja»).
+         */
+        get_cajas_de_tesoreria_options() {
+            let cajas_visibles = this.$store.state.caja.models.filter(caja => {
+                return caja.abierta && ve_en_tesoreria(caja, this.user)
+            })
+
+            let options = [{
+                value: 0,
+                text: 'Seleccione Caja'
+            }]
+
+            cajas_visibles.forEach(caja => {
+
+                let text = caja.name
+
+                if (caja.employee) {
+                    text += ' ' + caja.employee.name
+                }
+
+                options.push({
+                    value: caja.id,
+                    text: text
                 })
             })
 

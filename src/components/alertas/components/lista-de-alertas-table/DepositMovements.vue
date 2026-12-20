@@ -26,7 +26,9 @@
 			@modelSaved="modelSaved"
 			:show_previus_days="false">
 				<template #modal_buttons>
-					<pdf-button></pdf-button>		
+					<pdf-button></pdf-button>
+					<!-- Ticket #249: reimpresión del movimiento guardado en la térmica del puesto, sin precios. -->
+					<thermal-ticket-button></thermal-ticket-button>
 				</template>
 
 				<template #model_modal_header="{ model }">
@@ -64,6 +66,7 @@ export default {
 	components: {
 		ViewComponent: () => import('@/common-vue/components/view/Index'),
 		PdfButton: () => import('@/components/listado/components/horizontal-nav/deposit-movements/modal/PdfButton'),
+		ThermalTicketButton: () => import('@/components/listado/components/horizontal-nav/deposit-movements/modal/ThermalTicketButton'),
 		AvisoStockMovido: () => import('@/components/listado/components/horizontal-nav/deposit-movements/modal/AvisoStockMovido'),
 		ArticulosSoloLectura: () => import('@/components/listado/components/horizontal-nav/deposit-movements/modal/ArticulosSoloLectura'),
 		AccionesDeFila: () => import('@/components/listado/components/horizontal-nav/deposit-movements/modal/acciones-de-fila/Index'),
