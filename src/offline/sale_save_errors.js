@@ -27,6 +27,29 @@ export function is_session_problem(status, data) {
 }
 
 /**
+ * ¿El texto de "caja cerrada" nombra una caja que ya no existe? Ver is_closed_cash_box_rejection().
+ *
+ * @param {string} texto Mensaje de la API.
+ * @param {Object} [contexto] `{caja_ids, cajas}`.
+ * @returns {boolean}
+ */
+function is_missing_cash_box_text(texto, contexto) {
+	/** Id que el texto nombra como "N° <id>" (null si nombra una caja por su nombre). */
+	let coincidencia = /^La caja N° (\d+) /.exec(texto)
+	if (!coincidencia || !contexto || !Array.isArray(contexto.cajas) || !contexto.cajas.length) {
+		return false
+	}
+	let id = coincidencia[1]
+	let ids_de_la_venta = (contexto.caja_ids || []).map(String)
+	if (ids_de_la_venta.indexOf(id) === -1) {
+		return false
+	}
+	/** La caja en el catálogo del equipo, si está. */
+	let caja = contexto.cajas.find(c => String(c.id) === id)
+	return !caja || caja.name !== 'N° ' + id
+}
+
+/**
  * ¿El rechazo del servidor es "la caja está cerrada" (misión vender-offline-cajas)?
  *
  * Una venta hecha sin conexión con la caja cerrada sube con un 422 cuando la caja sigue cerrada: el
@@ -38,11 +61,21 @@ export function is_session_problem(status, data) {
  * Cualquier otro caso (incluido "la caja no se usa en la sucursal", que también viene en `errors.caja_id`)
  * NO lo es y sigue siendo un rechazo: si no se reconoce, la venta cae al camino de hoy y nunca se pierde.
  *
+ * 🔴 Una caja que YA NO EXISTE contesta el mismo texto que una cerrada pero nombrada "N° <id>"
+ * (`$nombre = $caja ? $caja->name : 'N° '.$id`): abrir nada la arregla, así que tiene que ser un rechazo
+ * visible y no una espera eterna. Como una caja puede llamarse literalmente "N° 5", el texto solo no
+ * alcanza: es inexistente si el texto nombra "N° <id>", ese id es una caja de la venta y el catálogo cargado
+ * del equipo no tiene esa caja o la tiene con otro nombre (si existiera, el servidor habría dicho su nombre).
+ * Con el catálogo sin cargar no se puede saber y se espera, con el motivo a la vista. El cobro al vender
+ * con una caja inexistente contesta "Elegí una caja de este comercio…", que no se reconoce: ya es un rechazo.
+ *
  * @param {number} status Código HTTP.
  * @param {Object} [data] Cuerpo de la respuesta.
+ * @param {Object} [contexto] `{caja_ids: ids de las cajas de la venta, cajas: catálogo del equipo}`. Sin él,
+ *        no se distingue la caja inexistente (comportamiento anterior).
  * @returns {boolean}
  */
-export function is_closed_cash_box_rejection(status, data) {
+export function is_closed_cash_box_rejection(status, data, contexto) {
 	if (status !== 422 || !data || typeof data !== 'object') {
 		return false
 	}
@@ -58,7 +91,10 @@ export function is_closed_cash_box_rejection(status, data) {
 		if (typeof texto !== 'string') {
 			return false
 		}
-		if (/está cerrada o no tiene una apertura vigente/.test(texto) || /no tiene ninguna apertura registrada/.test(texto)) {
+		if (/está cerrada o no tiene una apertura vigente/.test(texto)) {
+			return !is_missing_cash_box_text(texto, contexto)
+		}
+		if (/no tiene ninguna apertura registrada/.test(texto)) {
 			return true
 		}
 		return data.cobro_al_vender_invalido === true && /Abrí la caja .+ antes de registrar el cobro al vender/.test(texto)

@@ -200,7 +200,8 @@ export function guardar_catalogos(catalogos) {
 		registros.push({
 			key: PREFIJO_CATALOGO + catalogo.model_name,
 			value: {
-				models: copia_plana(catalogo.models),
+				// Igual que la copia en vivo: sin descuentos/recargos borrados y con el porcentaje vigente.
+				models: copia_plana(filas_para_la_copia(catalogo.model_name, catalogo.models)),
 			},
 		})
 	})
@@ -434,7 +435,7 @@ export function plugin_de_sesion_sin_conexion(store) {
 			}
 			/*
 				Copia en vivo (misión vender-offline-cajas): un cambio en un catálogo (abrir una caja, un
-				cliente nuevo) se refleja en la copia a los 2 s, sin esperar la próxima recarga con internet.
+				descuento nuevo) se refleja en la copia a los 2 s, sin esperar la próxima recarga con internet.
 			*/
 			let partes = String(mutation.type).split('/')
 			if (

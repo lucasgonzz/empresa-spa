@@ -50,6 +50,43 @@ export function generar_offline_uuid() {
 const CAMPOS_LOCALES = ['id', 'created_at', 'created_at_elegido', 'rechazada_at', 'rechazo_mensaje', 'adjuntos_pendientes', 'owner_id_local', ...CAMPOS_LOCALES_DE_REINTENTO, ...CAMPOS_LOCALES_DE_ESPERA_DE_CAJA]
 
 /**
+ * Ids de las cajas que usa una venta: la única (`caja_id`) y las de las filas del reparto.
+ *
+ * @param {Object} venta Registro de `db.sales`.
+ * @returns {Array<string>} Ids como texto, sin repetir ni vacíos.
+ */
+function ids_de_cajas_de_la_venta(venta) {
+    /** Ids de la venta. */
+    let ids = []
+    ;[venta.caja_id].concat((venta.selected_payment_methods || []).map(fila => fila && fila.caja_id)).forEach(id => {
+        if (id && ids.indexOf(String(id)) === -1) {
+            ids.push(String(id))
+        }
+    })
+    return ids
+}
+
+/**
+ * Catálogo de cajas del store (vacío si no hay store de cajas).
+ *
+ * @param {Object} store El store de Vuex.
+ * @returns {Array}
+ */
+function catalogo_de_cajas(store) {
+    return store && store.state && store.state.caja && Array.isArray(store.state.caja.models) ? store.state.caja.models : []
+}
+
+/**
+ * Ids (como texto) de las cajas abiertas del store en este momento.
+ *
+ * @param {Object} store El store de Vuex.
+ * @returns {Array<string>}
+ */
+function cajas_abiertas_ahora(store) {
+    return catalogo_de_cajas(store).filter(caja => caja.abierta).map(caja => String(caja.id))
+}
+
+/**
  * Cuenta las ventas guardadas en el equipo y lo deja en el store: `auth.ventas_sin_subir` (todas)
  * y `auth.ventas_rechazadas` (las que el servidor ya rechazó con un 4xx). Las muestra el aviso de
  * conexión; App.vue usa la diferencia para no frenar el cambio de versión por una venta rechazada
@@ -260,6 +297,8 @@ export default {
                 console.log(pending_sales)
 
                 let ventas_sincronizadas = []
+                /** Ids de caja abiertos en el store cuando salió el último POST. */
+                let cajas_abiertas_antes = []
                 /** Ventas que entraron a esperar su caja en ESTA corrida por primera vez (un solo aviso). */
                 let ventas_que_entran_a_esperar_caja = []
                 /** Ventas que el servidor acepto pero no devolvio. Ver el comentario de abajo. */
@@ -333,6 +372,8 @@ export default {
                                 precios" --o cualquier otro rechazo-- salia como un toast generico en
                                 cada reconexion, sin decir que era una venta offline ni cual.
                             */
+                            /** Cajas de la venta que figuran abiertas al salir el POST (ver la espera de caja, más abajo). */
+                            cajas_abiertas_antes = cajas_abiertas_ahora(this.$store)
                             const response = await this.$api.post('/sale', sale_to_sync, {
                                 skip_global_error_event: true,
                                 skip_global_validation_toast: true,
@@ -449,7 +490,10 @@ export default {
                             let es_problema_de_sesion = is_session_problem(status, error && error.response ? error.response.data : null)
 
                             let cuerpo_del_error = error && error.response ? error.response.data : null
-                            if (is_closed_cash_box_rejection(status, cuerpo_del_error)) {
+                            if (is_closed_cash_box_rejection(status, cuerpo_del_error, {
+                                caja_ids: ids_de_cajas_de_la_venta(sale),
+                                cajas: catalogo_de_cajas(this.$store),
+                            })) {
                                 /*
                                     Misión vender-offline-cajas: el servidor rechazó la venta (y revirtió
                                     todo) porque su caja está cerrada. NO es un rechazo definitivo: la venta
@@ -460,7 +504,13 @@ export default {
                                 if (!sale.espera_caja_at) {
                                     ventas_que_entran_a_esperar_caja.push({ message: String(message) })
                                 }
-                                await db.sales.update(sale.id, campos_tras_espera_de_caja(sale, message, Date.now())).catch(err => console.log(err))
+                                /** Campos de la espera; si la caja se abrió mientras el POST estaba en vuelo, sin pausa. */
+                                let campos_de_espera = campos_tras_espera_de_caja(sale, message, Date.now())
+                                if (ids_de_cajas_de_la_venta(sale).some(id => cajas_abiertas_antes.indexOf(id) === -1 && cajas_abiertas_ahora(this.$store).indexOf(id) !== -1)) {
+                                    // Se abrió justo ahora (no figuraba abierta al salir el POST): la toma la vuelta siguiente. Sin bucle: la próxima vez ya figura abierta desde antes.
+                                    campos_de_espera.reintentar_despues_de = null
+                                }
+                                await db.sales.update(sale.id, campos_de_espera).catch(err => console.log(err))
                                 await record_upload_result(db, sale, { tipo: 'esperando_caja', mensaje: String(message) })
                             } else if (status && status >= 400 && status < 500 && !es_problema_de_sesion) {
                                 /*
@@ -515,7 +565,7 @@ export default {
                     */
                     if (ventas_que_entran_a_esperar_caja.length) {
                         let cantidad = ventas_que_entran_a_esperar_caja.length
-                        this.$toast.warning(`${cantidad} ${cantidad === 1 ? 'venta espera' : 'ventas esperan'} que se abra la caja: ${ventas_que_entran_a_esperar_caja[0].message}. ${cantidad === 1 ? 'Sube sola' : 'Suben solas'}.`, {
+                        this.$toast.warning(`${cantidad} ${cantidad === 1 ? 'venta espera' : 'ventas esperan'} que se abra la caja: ${ventas_que_entran_a_esperar_caja[0].message.replace(/[.\s]+$/, '')}. ${cantidad === 1 ? 'Sube sola' : 'Suben solas'}.`, {
                             duration: 12000,
                             position: 'top-right',
                         })
