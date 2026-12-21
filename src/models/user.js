@@ -525,6 +525,22 @@ export default {
 			],
 		},
 		{
+			text: 'Cargar y ver los precios sin IVA en Factura A y en presupuestos a responsables inscriptos',
+			key: 'vender_net_unit_prices',
+			type: 'checkbox',
+			value: 0,
+			// Solo lo ve el dueño (misma razón que el campo de arriba): es una preferencia del comercio y
+			// vive en la fila del dueño; el guard de UserController::update() es la protección real.
+			v_if_function: 'is_owner_v_if_function',
+			descriptions:
+			[
+				'En Vender, con Factura A elegida o en un presupuesto para un cliente Responsable inscripto, cada artículo muestra el precio sin IVA, el IVA y el precio con IVA, y podés escribir el precio sin IVA: si ponés $1.000, el sistema le suma el IVA y deja $1.210.',
+				'Se cobra siempre el precio con IVA: la venta, la caja y la cuenta corriente se guardan igual que siempre. Los PDF de presupuestos y las facturas no cambian.',
+				'También muestra el resumen de IVA de la Factura A al lado del total.',
+				'Apagada, Vender queda como siempre.',
+			],
+		},
+		{
 			text: 'PDF a imprimir al presionar "Imprimir" en la factura ARCA de la venta',
 			key: 'sale_factura_print_option',
 			type: 'select',
