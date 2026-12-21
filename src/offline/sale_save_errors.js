@@ -27,6 +27,45 @@ export function is_session_problem(status, data) {
 }
 
 /**
+ * ¿El rechazo del servidor es "la caja está cerrada" (misión vender-offline-cajas)?
+ *
+ * Una venta hecha sin conexión con la caja cerrada sube con un 422 cuando la caja sigue cerrada: el
+ * servidor revierte TODA la venta y dice por qué. Eso no es un rechazo definitivo: la venta tiene que
+ * esperar a que se abra la caja. Se reconoce por los tres mensajes de la API:
+ * - `errors.caja_id` "La caja X está cerrada o no tiene una apertura vigente…" (MovimientoCajaHelper);
+ * - `errors.caja_id` "La caja X no tiene ninguna apertura registrada…" (MovimientoCajaHelper);
+ * - `cobro_al_vender_invalido` con "Abrí la caja X antes de registrar el cobro al vender." (CobroAlVenderHelper).
+ * Cualquier otro caso (incluido "la caja no se usa en la sucursal", que también viene en `errors.caja_id`)
+ * NO lo es y sigue siendo un rechazo: si no se reconoce, la venta cae al camino de hoy y nunca se pierde.
+ *
+ * @param {number} status Código HTTP.
+ * @param {Object} [data] Cuerpo de la respuesta.
+ * @returns {boolean}
+ */
+export function is_closed_cash_box_rejection(status, data) {
+	if (status !== 422 || !data || typeof data !== 'object') {
+		return false
+	}
+	/** Textos del error de caja y el mensaje general. */
+	let textos = []
+	if (data.errors && data.errors.caja_id) {
+		textos = textos.concat(data.errors.caja_id)
+	}
+	if (typeof data.message === 'string') {
+		textos.push(data.message)
+	}
+	return textos.some(texto => {
+		if (typeof texto !== 'string') {
+			return false
+		}
+		if (/está cerrada o no tiene una apertura vigente/.test(texto) || /no tiene ninguna apertura registrada/.test(texto)) {
+			return true
+		}
+		return data.cobro_al_vender_invalido === true && /Abrí la caja .+ antes de registrar el cobro al vender/.test(texto)
+	})
+}
+
+/**
  * Motivo por el que la venta debe guardarse en el equipo, o null si NO debe.
  *
  * - `sin_respuesta`: error de axios sin respuesta (red caída, timeout).

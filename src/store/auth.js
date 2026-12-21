@@ -91,6 +91,12 @@ export default {
 		 * src/offline/sync_sales.js.
 		 */
 		ventas_rechazadas: 0,
+
+		/**
+		 * De las que siguen en el equipo, cuántas esperan que se abra su caja (el servidor las rechazó
+		 * porque la caja estaba cerrada). Ver `contar_ventas_del_equipo()` en src/offline/sync_sales.js.
+		 */
+		ventas_esperando_caja: 0,
 	},
 	getters: {
 		authenticated(state) {
@@ -131,6 +137,10 @@ export default {
 		/* Ver el comentario de `ventas_rechazadas` en el state. */
 		set_ventas_rechazadas(state, value) {
 			state.ventas_rechazadas = Number(value) || 0
+		},
+		/* Ver el comentario de `ventas_esperando_caja` en el state. */
+		set_ventas_esperando_caja(state, value) {
+			state.ventas_esperando_caja = Number(value) || 0
 		},
 		/* Promesa de arranque en curso (o null). Ver el comentario de arranque_en_curso en el state. */
 		set_arranque_en_curso(state, value) {

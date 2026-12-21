@@ -333,6 +333,26 @@ export default {
             }
         },
         /**
+         * Misión vender-offline-cajas: cuando aparece en el store una caja abierta que antes no estaba
+         * abierta, las ventas que esperaban su caja se intentan YA, sin esperar los hasta 15 minutos de su
+         * pausa. Les saca la pausa y llama a `vigilar_conexion()`, que ya trae las guardas de sesión, red,
+         * soporte y candado: si hay otra subida en curso, las toma la vuelta de 30 s. Mismo offline_uuid.
+         *
+         * @returns {Promise<void>} Nunca rechaza.
+         */
+        liberar_ventas_que_esperan_caja() {
+            return db.sales.toArray()
+            .then(ventas => {
+                /** Ventas en espera de caja (no rechazadas). */
+                let en_espera = ventas.filter(venta => venta.espera_caja_at && !venta.rechazada_at)
+                return Promise.all(en_espera.map(venta => db.sales.update(venta.id, { reintentar_despues_de: null })))
+            })
+            .then(() => {
+                this.vigilar_conexion()
+            })
+            .catch(err => console.log('liberar_ventas_que_esperan_caja', err))
+        },
+        /**
          * Sube las ventas guardadas en el equipo y deja en el store las que hay que facturar.
          *
          * Es el tramo de ventas de `sincronizar_offline()`, separado para que el reintento
@@ -599,6 +619,22 @@ export default {
             this.$store.commit('auth/set_online', false)
         }
         this.actualizar_ventas_sin_subir()
+        /*
+            Observa los ids de las cajas ABIERTAS del store: cuando aparece uno que no estaba (se abrió una
+            caja en esta computadora o llegó el catálogo), las ventas que esperan su caja se intentan ya.
+            Una caja abierta en OTRA computadora no avisa: entra por el reintento (15 minutos como máximo).
+        */
+        this.desuscribir_observador_de_cajas = this.$store.watch(
+            state => ((state.caja && state.caja.models) || []).filter(caja => caja.abierta).map(caja => caja.id).join(','),
+            (ids_nuevos, ids_viejos) => {
+                /** Ids abiertos antes, para detectar los que aparecieron. */
+                let antes = ids_viejos ? ids_viejos.split(',') : []
+                let aparecio_una_caja = ids_nuevos.split(',').some(id => id !== '' && antes.indexOf(id) === -1)
+                if (aparecio_una_caja) {
+                    this.liberar_ventas_que_esperan_caja()
+                }
+            }
+        )
         this.vigilancia_de_conexion_id = setInterval(this.vigilar_conexion, INTERVALO_DE_VIGILANCIA_MS)
     },
     beforeDestroy() {
@@ -609,6 +645,10 @@ export default {
         if (this.vigilancia_de_conexion_id) {
             clearInterval(this.vigilancia_de_conexion_id)
             this.vigilancia_de_conexion_id = null
+        }
+        if (this.desuscribir_observador_de_cajas) {
+            this.desuscribir_observador_de_cajas()
+            this.desuscribir_observador_de_cajas = null
         }
         /** Evita ejecutar timeout tras destruir componente. */
         if (this.offline_articles_sync_progress_timeout_id) {
