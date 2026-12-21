@@ -802,6 +802,15 @@ export default {
 					iva_conditions: this.$store.state.iva_condition ? this.$store.state.iva_condition.models : [],
 					es_monotributista_del_negocio: this.es_monotributista_del_negocio(),
 					editando_venta_previa: getters_de_vender['vender/previus_sales/editando_venta_previa'],
+					// Estado con el que el motor ajusta el personalizado (presupuesto o venta reabiertos): si no es neutro, no hay evidencia.
+					contexto_de_iva: {
+						iva_aplicado: this.iva_aplicado,
+						iva_en_articulos_sin_iva: this.iva_en_articulos_sin_iva,
+						es_monotributista: this.es_monotributista_del_negocio(),
+						previus_sale: vender_state.previus_sales ? vender_state.previus_sales.previus_sale : null,
+						budget: vender_state.budget,
+						from_pivot: !!getters_de_vender['vender/previus_sales/editando_venta_previa'] || !!vender_state.budget,
+					},
 				})
 			}
 			if (price_row.pivot) {

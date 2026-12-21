@@ -602,6 +602,15 @@ export default {
 			return alicuota_del_renglon(item, this.$store.state.iva ? this.$store.state.iva.models : [], {
 				iva_en_articulos_sin_iva: this.iva_en_articulos_sin_iva_de_la_venta,
 				es_monotributista: this.es_monotributista_del_negocio(),
+				// Estado con el que el motor ajusta el personalizado (H4): sólo se ofrece neto si ese ajuste es neutro.
+				contexto_de_iva: {
+					iva_aplicado: this.iva_aplicado_de_la_venta,
+					iva_en_articulos_sin_iva: this.iva_en_articulos_sin_iva_de_la_venta,
+					es_monotributista: this.es_monotributista_del_negocio(),
+					from_pivot: this.from_pivot,
+					previus_sale: (this.$store.state.vender.previus_sales || {}).previus_sale,
+					budget: this.$store.state.vender.budget,
+				},
 			})
 		},
 		/**

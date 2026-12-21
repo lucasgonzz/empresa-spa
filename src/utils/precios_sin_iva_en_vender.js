@@ -15,7 +15,7 @@
 */
 import { TIPOS_FACTURA_A } from '@/utils/vista_fiscal_factura_a'
 import { redondear_a_centavos } from '@/utils/recargos_en_precios'
-import { flag, precio_del_item_incluye_iva } from '@/utils/iva_en_vender'
+import { flag, precio_del_item_incluye_iva, estado_de_iva, estado_de_partida_de_iva, ajustar_precio_por_iva } from '@/utils/iva_en_vender'
 
 /** Alícuotas de IVA gravadas que reconoce ARCA (y por lo tanto la emisión). */
 const ALICUOTAS_CONOCIDAS = [2.5, 5, 10.5, 21, 27]
@@ -166,7 +166,38 @@ export function alicuota_del_renglon(item, iva_models, opciones) {
 	if (item && base.tipo !== 'sin_iva_en_precio' && !precio_del_item_incluye_iva(item, !!config.es_monotributista) && flag(config.iva_en_articulos_sin_iva)) {
 		return Object.assign({}, base, { iva_lo_suma_el_motor: true })
 	}
+	// Generalización (H4): presupuesto o venta reabiertos con otro estado de IVA que el actual. Si el motor ajusta el
+	// personalizado de ese renglón, tampoco se convierte el neto acá (se cobraría el IVA dos veces).
+	if (item && config.contexto_de_iva && TIPOS_CON_DESGLOSE.indexOf(base.tipo) !== -1
+		&& !ajuste_de_iva_del_personalizado_es_neutro(item, base.porcentaje, config.contexto_de_iva)) {
+		return Object.assign({}, base, { iva_lo_suma_el_motor: true })
+	}
 	return base
+}
+
+/**
+ * Dice si el ajuste de IVA que el motor (getPriceVender, rama del personalizado) le aplica a un precio escrito a mano
+ * en ese renglón es neutro: ajustar_precio_segun_iva_aplicado = ajustar_precio_por_iva desde el estado de partida
+ * (estado_de_partida_de_iva) al actual. Se prueba con un valor de muestra con las MISMAS funciones del motor, sin
+ * duplicar la fórmula.
+ *
+ * @param {Object} item Renglón de Vender.
+ * @param {number|null} porcentaje Alícuota del renglón (null o <= 0: el motor no ajusta).
+ * @param {Object} contexto { iva_aplicado, iva_en_articulos_sin_iva, es_monotributista, from_pivot, previus_sale, budget }
+ * @returns {boolean} true si el motor deja el personalizado como está.
+ */
+export function ajuste_de_iva_del_personalizado_es_neutro(item, porcentaje, contexto) {
+	if (!(Number(porcentaje) > 0)) {
+		return true
+	}
+	// Valor de muestra: cualquier precio positivo sirve, el ajuste es un factor.
+	const muestra = 1000
+	const estado_actual = estado_de_iva(contexto.iva_aplicado, contexto.iva_en_articulos_sin_iva)
+	const estado_de_partida = estado_de_partida_de_iva(!!contexto.from_pivot, estado_actual, contexto.previus_sale, contexto.budget)
+	const ajustado = ajustar_precio_por_iva(
+		muestra, porcentaje, precio_del_item_incluye_iva(item, !!contexto.es_monotributista), estado_actual, estado_de_partida,
+	)
+	return Number(ajustado) === muestra
 }
 
 /**
@@ -380,5 +411,9 @@ export function tasa_de_neto_tipeado(item, datos) {
 		return null
 	}
 	const porcentaje = Number(item.neto_personalizado_tipeado.porcentaje)
+	// Si el motor ajusta el personalizado con el estado de IVA de ahora, la alícuota del buffer ya no es la incluida.
+	if (datos.contexto_de_iva && !ajuste_de_iva_del_personalizado_es_neutro(item, porcentaje, datos.contexto_de_iva)) {
+		return null
+	}
 	return isFinite(porcentaje) && porcentaje >= 0 && porcentaje <= 100 ? porcentaje : null
 }
