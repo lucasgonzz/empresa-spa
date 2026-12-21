@@ -25,12 +25,15 @@
 import generals from '@/mixins/generals'
 import listado_articles_source from '@/mixins/listado/listado_articles_source'
 import { env } from '@/runtime_config'
-import { armar_opciones_de_pdf_tabla } from '@/components/listado/components/selected-filtered-options/opciones_de_pdf_tabla'
+import { armar_opciones_de_pdf_tabla, lista_en_juego, texto_aviso_sin_precio } from '@/components/listado/components/selected-filtered-options/opciones_de_pdf_tabla'
 
 /**
  * Lista plantillas PdfColumnProfile (model_name article) y abre PDF tabular.
  * Con listas de precio activas, una opción por plantilla y por price_type, salvo las plantillas
  * atadas a una lista (`price_type_id`): esas son una sola opción y la lista la pone la API.
+ * Modo "listas por extensión" (misión soporte-t179-m47: flag apagado + precios por categoría o rango):
+ * además de las opciones por lista, cada plantilla sin lista fija ofrece "Plantilla" con el precio
+ * general de hoy, y al abrir un PDF por lista se avisa cuántos artículos no tienen precio en ella.
  */
 export default {
 	components: {
@@ -54,6 +57,14 @@ export default {
 			return this.muestra_listas
 		},
 		/**
+		 * ¿Modo "listas por extensión"? (flag apagado + extensión de precios por categoría o rango + listas).
+		 *
+		 * @returns {boolean}
+		 */
+		modo_por_extension() {
+			return !!this.$store.getters['price_type/muestra_listas_por_extension']
+		},
+		/**
 		 * Listas de precios cargadas en store (una opción de PDF por cada una).
 		 *
 		 * @returns {Array}
@@ -67,7 +78,7 @@ export default {
 		 * @returns {Array} [{ clave, texto, profile, price_type_id }]
 		 */
 		opciones_del_menu() {
-			return armar_opciones_de_pdf_tabla(this.article_table_pdf_profiles, this.price_types, this.owner_uses_listas_de_precio)
+			return armar_opciones_de_pdf_tabla(this.article_table_pdf_profiles, this.price_types, this.owner_uses_listas_de_precio, this.modo_por_extension)
 		},
 		article_table_pdf_profiles() {
 			const models = this.$store.state.pdf_column_profile.models || []
@@ -90,7 +101,8 @@ export default {
 			.catch(function () {
 				self.loading_profiles = false
 			})
-		if (self.ownerUsesListasDePrecio() && !self.price_types.length) {
+		// En el modo por extensión el flag está apagado: las listas se piden por tener la extensión.
+		if ((self.ownerUsesListasDePrecio() || self.hasExtencion('lista_de_precios_por_categoria') || self.hasExtencion('lista_de_precios_por_rango_de_cantidad_vendida')) && !self.price_types.length) {
 			self.$store.dispatch('price_type/getModels')
 				.then(function () {})
 				.catch(function () {})
@@ -152,7 +164,39 @@ export default {
 				query += '&articles_id=' + ids.join('-')
 			}
 
+			// El PDF se abre SIEMPRE primero y en el mismo click (si no, el navegador bloquea la ventana).
 			window.open(link + query)
+
+			// El aviso de faltantes sólo existe en el modo por extensión y con una lista en juego.
+			const lista = this.modo_por_extension ? lista_en_juego(profile, price_type_id, this.price_types) : null
+			if (!lista) {
+				return
+			}
+			this.avisar_articulos_sin_precio(lista, 'pdf_column_profile_id=' + profile.id + query)
+		},
+		/**
+		 * Consulta en paralelo cuántos artículos del PDF no tienen precio en la lista y, si falta alguno,
+		 * lo avisa con un toast. Sin overlay de carga, y si la consulta falla no se muestra nada (el PDF
+		 * ya salió; una API vieja responde 404).
+		 *
+		 * @param {Object} lista  Lista en juego ({ id, name }).
+		 * @param {string} query  Misma query del PDF (`pdf_column_profile_id`, lista, filtros o ids), sin el `?` inicial.
+		 * @return {void}
+		 */
+		avisar_articulos_sin_precio(lista, query) {
+			const self = this
+			self.$api.get('/article/table-pdf/sin-precio-de-lista?' + query, { skip_global_error_event: true })
+				.then(function (response) {
+					const datos = response && response.data ? response.data : {}
+					const nombre = datos.lista || lista.name
+					const texto = texto_aviso_sin_precio(datos.sin_precio, nombre)
+					if (texto) {
+						self.$toast.warning(texto, { duration: 8000 })
+					}
+				})
+				.catch(function () {
+					// Se ignora a propósito: el aviso es un extra y el PDF ya se abrió.
+				})
 		},
 	},
 }
