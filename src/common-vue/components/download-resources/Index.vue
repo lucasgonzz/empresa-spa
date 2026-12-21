@@ -444,7 +444,9 @@ export default {
 			let catalogos = []
 			this.models_to_download.forEach(fila => {
 				let modulo = this.$store.state[fila.model_name]
-				if (modulo && Array.isArray(modulo.models)) {
+				// Un catálogo vacío no se manda: pisaría una copia buena con lo que quedó de un pedido que falló.
+				// Un vacío confirmado por el servidor lo escribe la copia en vivo (sesion_sin_conexion.js).
+				if (modulo && Array.isArray(modulo.models) && modulo.models.length) {
 					catalogos.push({
 						model_name: fila.model_name,
 						models: modulo.models,

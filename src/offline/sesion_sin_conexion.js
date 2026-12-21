@@ -30,6 +30,7 @@
 */
 import db from './db'
 import { es_respuesta_de_actualizacion } from '@/utils/actualizacion_del_sistema'
+import catalogos_del_arranque from '@/mixins/call_methods'
 
 /**
  * Clave de la sesión guardada en la tabla `meta`.
@@ -40,6 +41,45 @@ const CLAVE_SESION = 'sesion_sin_conexion'
  * Prefijo de las claves de los catálogos guardados en la tabla `meta`.
  */
 const PREFIJO_CATALOGO = 'catalogo:'
+
+/**
+ * Mutaciones de un store de catálogo que cambian su contenido y, por lo tanto, ensucian la copia del
+ * equipo (misión vender-offline-cajas). `setPosiciones` y `mergeModelsByModelName` son las de los
+ * stores que reordenan o mezclan filas.
+ */
+const MUTACIONES_QUE_CAMBIAN_UN_CATALOGO = ['setModels', 'addModels', 'add', 'delete', 'setPosiciones', 'mergeModelsByModelName']
+
+/**
+ * Cuánto se espera, desde el primer cambio, para escribir la copia: agrupa las ráfagas de commits
+ * (abrir una caja, cargar un descuento) en UNA sola escritura.
+ */
+const ESPERA_DE_COPIA_EN_VIVO_MS = 2000
+
+/**
+ * Catálogos que el plugin mantiene al día: los mismos que baja el panel de recursos, sin los
+ * artículos (tienen su propia tabla). Las entradas de la lista son strings u objetos con `model_name`.
+ */
+const MODELOS_DE_LA_COPIA = (function () {
+	/** Nombres de modelo, sin repetir. */
+	let nombres = []
+	catalogos_del_arranque.forEach(entrada => {
+		let nombre = typeof entrada === 'string' ? entrada : (entrada && entrada.model_name)
+		if (nombre && nombre !== 'article' && nombres.indexOf(nombre) === -1) {
+			nombres.push(nombre)
+		}
+	})
+	return nombres
+})()
+
+/**
+ * Modelos cuyo catálogo cambió desde la última escritura de la copia en vivo.
+ */
+let modelos_sucios = []
+
+/**
+ * Id del timer de la escritura pendiente (null si no hay).
+ */
+let timer_de_copia = null
 
 /**
  * ¿Este usuario puede dejar su sesión guardada para entrar sin internet?
@@ -155,10 +195,13 @@ export function guardar_catalogos(catalogos) {
 		if (!catalogo || !catalogo.model_name || !Array.isArray(catalogo.models)) {
 			return
 		}
+		// Lo que se escribe ahora no hace falta copiarlo de nuevo por la copia en vivo.
+		modelos_sucios = modelos_sucios.filter(modelo => modelo !== catalogo.model_name)
 		registros.push({
 			key: PREFIJO_CATALOGO + catalogo.model_name,
 			value: {
-				models: copia_plana(catalogo.models),
+				// Igual que la copia en vivo: sin descuentos/recargos borrados y con el porcentaje vigente.
+				models: copia_plana(filas_para_la_copia(catalogo.model_name, catalogo.models)),
 			},
 		})
 	})
@@ -240,6 +283,122 @@ export function es_falta_de_conexion(err) {
 }
 
 /**
+ * Lo que se guarda en la copia de un catálogo. Los descuentos y recargos se limpian de lo que una venta
+ * en edición les agrega al catálogo en memoria (previus_sale/index.js): las filas borradas y el
+ * porcentaje histórico de la venta, que no es el vigente. No muta el store.
+ *
+ * @param {String} modelo Nombre del modelo.
+ * @param {Array} models Filas del store.
+ * @returns {Array} Filas para la copia.
+ */
+export function filas_para_la_copia(modelo, models) {
+	if (modelo !== 'discount' && modelo !== 'surchage') {
+		return models
+	}
+	/** Filas vigentes (sin las borradas). */
+	let vigentes = models.filter(fila => fila && !fila.deleted_at)
+	return vigentes.map(fila => {
+		if (fila.updated_percentage === null || typeof fila.updated_percentage === 'undefined') {
+			return fila
+		}
+		// El vigente se guardó en updated_percentage: la copia lo lleva como porcentaje.
+		return Object.assign({}, fila, { percentage: fila.updated_percentage, updated_percentage: null })
+	})
+}
+
+/**
+ * Escribe en la copia los catálogos sucios, si todavía corresponde. Corre al vencer el timer.
+ *
+ * Se descarta todo (sin escribir) con la sesión restaurada, con los catálogos recién restaurados del
+ * equipo (esa bandera se prende DESPUÉS de los commits de la restauración, por eso se mira acá y no al
+ * marcar), sin usuario o sin permiso de guardar sesión. La escritura va en una transacción que relee la
+ * sesión guardada y sólo escribe si sigue existiendo y es del mismo usuario: cubre el cierre de sesión
+ * en esta u otra pestaña. Nunca rechaza.
+ *
+ * @param {Object} store
+ * @returns {Promise<void>}
+ */
+function escribir_copia_en_vivo(store) {
+	timer_de_copia = null
+	/** Modelos a escribir; la lista queda vacía para el próximo ciclo. */
+	let pendientes = modelos_sucios
+	modelos_sucios = []
+	let state = store.state
+	let user = state.auth ? state.auth.user : null
+	if (
+		!pendientes.length
+		|| !user
+		|| state.auth.sesion_sin_conexion
+		|| (state.download_resources && state.download_resources.catalogos_del_equipo)
+		|| !puede_guardar_sesion(user)
+	) {
+		return Promise.resolve()
+	}
+	/** Registros a escribir. */
+	let registros = []
+	pendientes.forEach(modelo => {
+		let modulo = state[modelo]
+		if (!modulo || !Array.isArray(modulo.models)) {
+			return
+		}
+		// Un vacío con el store cargando es el vaciado previo a paginar, no un catálogo vacío.
+		if (!modulo.models.length && modulo.loading) {
+			return
+		}
+		registros.push({
+			key: PREFIJO_CATALOGO + modelo,
+			value: { models: copia_plana(filas_para_la_copia(modelo, modulo.models)) },
+		})
+	})
+	if (!registros.length) {
+		return Promise.resolve()
+	}
+	return Promise.resolve()
+	.then(() => db.transaction('rw', db.meta, () => {
+		return db.meta.get(CLAVE_SESION)
+		.then(sesion => {
+			if (!sesion || !sesion.value || !sesion.value.user || sesion.value.user.id != user.id) {
+				return
+			}
+			return db.meta.bulkPut(registros)
+		})
+	}))
+	.then(() => {})
+	.catch(err => {
+		console.log('No se pudo actualizar la copia de los catalogos', err)
+	})
+}
+
+/**
+ * Marca un catálogo como sucio y agenda (una sola vez por ráfaga) la escritura de la copia.
+ *
+ * @param {Object} store
+ * @param {String} modelo
+ * @returns {void}
+ */
+function marcar_catalogo_sucio(store, modelo) {
+	if (modelos_sucios.indexOf(modelo) === -1) {
+		modelos_sucios.push(modelo)
+	}
+	if (timer_de_copia === null) {
+		timer_de_copia = setTimeout(() => escribir_copia_en_vivo(store), ESPERA_DE_COPIA_EN_VIVO_MS)
+	}
+}
+
+/**
+ * Cancela la escritura pendiente y olvida los catálogos sucios (cierre de sesión).
+ *
+ * @returns {void}
+ */
+function cancelar_copia_en_vivo() {
+	if (timer_de_copia !== null) {
+		clearTimeout(timer_de_copia)
+		timer_de_copia = null
+	}
+	modelos_sucios = []
+}
+
+/**
  * Plugin de Vuex que mantiene la sesión guardada al día mirando las mutaciones de `auth`.
  *
  * Se resuelve acá, en un solo lugar, y no en cada pantalla que inicia sesión (LoginForm, el ingreso
@@ -270,7 +429,25 @@ export function plugin_de_sesion_sin_conexion(store) {
 				return
 			}
 			if (mutation.type === 'auth/setUser' && !mutation.payload) {
+				cancelar_copia_en_vivo()
 				borrar_sesion()
+				return
+			}
+			/*
+				Copia en vivo (misión vender-offline-cajas): un cambio en un catálogo (abrir una caja, un
+				descuento nuevo) se refleja en la copia a los 2 s, sin esperar la próxima recarga con internet.
+			*/
+			let partes = String(mutation.type).split('/')
+			if (
+				partes.length === 2
+				&& MUTACIONES_QUE_CAMBIAN_UN_CATALOGO.indexOf(partes[1]) !== -1
+				&& MODELOS_DE_LA_COPIA.indexOf(partes[0]) !== -1
+			) {
+				// Una respuesta rota (setModels sin array) no es un catálogo: no se toca la copia.
+				if (partes[1] === 'setModels' && !Array.isArray(mutation.payload)) {
+					return
+				}
+				marcar_catalogo_sucio(store, partes[0])
 			}
 		} catch (err) {
 			console.log('plugin_de_sesion_sin_conexion', err)

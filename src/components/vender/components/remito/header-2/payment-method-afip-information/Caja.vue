@@ -4,8 +4,9 @@
 	v-if="cajas.length && !selected_payment_methods.length"
 	prepend="Caja">
 		<!--
-			🔴 Este select ofrece SOLO las cajas abiertas (`cajas_abiertas` en mixins/vender/cajas.js).
-			Con todas cerradas se dibuja habilitado y vacio, sin decir por que.
+			🔴 Con conexion este select ofrece SOLO las cajas abiertas (`cajas_abiertas` en mixins/vender/cajas.js).
+			Con todas cerradas se dibuja habilitado y vacio, sin decir por que. SIN conexion ofrece tambien las
+			cerradas, marcadas "(cerrada)" (mision vender-offline-cajas): la venta queda guardada en el equipo.
 		-->
 		<b-form-select 
 		data-testid="venta-caja"
@@ -247,6 +248,16 @@ export default {
 			}
 
 			let opciones = this.get_caja_options(this.vender_payment_method_id, this.address_id, this.moneda_id)
+
+			/*
+				Sin conexion el desplegable suma las cerradas (marcadas `cerrada`). La eleccion automatica no
+				cambia si hay abiertas: se decide solo entre ellas. Si no hay ninguna abierta, entre todas
+				(una unica caja cerrada se elige igual).
+			*/
+			let solo_abiertas = opciones.filter(opcion => !opcion.cerrada)
+			if (solo_abiertas.some(opcion => opcion.value)) {
+				opciones = solo_abiertas
+			}
 
 			let elegida = caja_unica_a_elegir(opciones, this.cajas, this.vender_payment_method_id, caja_por_defecto, this.caja_id)
 

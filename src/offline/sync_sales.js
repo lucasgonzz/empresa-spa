@@ -3,10 +3,13 @@ import db from './db'
 import moment from 'moment'
 import {
     CAMPOS_LOCALES_DE_REINTENTO,
+    CAMPOS_LOCALES_DE_ESPERA_DE_CAJA,
+    campos_tras_espera_de_caja,
+    campos_para_salir_de_la_espera_de_caja,
     campos_tras_fallo_de_servidor,
     debe_avisar_el_fallo,
 } from './reintentos_de_ventas'
-import { is_session_problem } from './sale_save_errors'
+import { is_session_problem, is_closed_cash_box_rejection } from './sale_save_errors'
 import { filter_sales_to_upload } from './offline_sales_history'
 import { save_history_row, record_upload_result, purge_history } from './offline_sales_history_db'
 
@@ -44,7 +47,44 @@ export function generar_offline_uuid() {
  * Campos que existen solo en la tabla `sales` de IndexedDB y no viajan nunca en el POST /sale.
  * `offline_uuid` NO está: ese sí viaja.
  */
-const CAMPOS_LOCALES = ['id', 'created_at', 'created_at_elegido', 'rechazada_at', 'rechazo_mensaje', 'adjuntos_pendientes', 'owner_id_local', ...CAMPOS_LOCALES_DE_REINTENTO]
+const CAMPOS_LOCALES = ['id', 'created_at', 'created_at_elegido', 'rechazada_at', 'rechazo_mensaje', 'adjuntos_pendientes', 'owner_id_local', ...CAMPOS_LOCALES_DE_REINTENTO, ...CAMPOS_LOCALES_DE_ESPERA_DE_CAJA]
+
+/**
+ * Ids de las cajas que usa una venta: la única (`caja_id`) y las de las filas del reparto.
+ *
+ * @param {Object} venta Registro de `db.sales`.
+ * @returns {Array<string>} Ids como texto, sin repetir ni vacíos.
+ */
+function ids_de_cajas_de_la_venta(venta) {
+    /** Ids de la venta. */
+    let ids = []
+    ;[venta.caja_id].concat((venta.selected_payment_methods || []).map(fila => fila && fila.caja_id)).forEach(id => {
+        if (id && ids.indexOf(String(id)) === -1) {
+            ids.push(String(id))
+        }
+    })
+    return ids
+}
+
+/**
+ * Catálogo de cajas del store (vacío si no hay store de cajas).
+ *
+ * @param {Object} store El store de Vuex.
+ * @returns {Array}
+ */
+function catalogo_de_cajas(store) {
+    return store && store.state && store.state.caja && Array.isArray(store.state.caja.models) ? store.state.caja.models : []
+}
+
+/**
+ * Ids (como texto) de las cajas abiertas del store en este momento.
+ *
+ * @param {Object} store El store de Vuex.
+ * @returns {Array<string>}
+ */
+function cajas_abiertas_ahora(store) {
+    return catalogo_de_cajas(store).filter(caja => caja.abierta).map(caja => String(caja.id))
+}
 
 /**
  * Cuenta las ventas guardadas en el equipo y lo deja en el store: `auth.ventas_sin_subir` (todas)
@@ -60,6 +100,8 @@ export function contar_ventas_del_equipo(store) {
     .then(ventas => {
         store.commit('auth/set_ventas_sin_subir', ventas.length)
         store.commit('auth/set_ventas_rechazadas', ventas.filter(venta => venta.rechazada_at).length)
+        // Las que esperan que se abra su caja (no están rechazadas): el aviso fijo las nombra aparte.
+        store.commit('auth/set_ventas_esperando_caja', ventas.filter(venta => venta.espera_caja_at && !venta.rechazada_at).length)
     })
     .catch(err => {
         console.log('No se pudieron contar las ventas del equipo', err)
@@ -255,6 +297,10 @@ export default {
                 console.log(pending_sales)
 
                 let ventas_sincronizadas = []
+                /** Ids de caja abiertos en el store cuando salió el último POST. */
+                let cajas_abiertas_antes = []
+                /** Ventas que entraron a esperar su caja en ESTA corrida por primera vez (un solo aviso). */
+                let ventas_que_entran_a_esperar_caja = []
                 /** Ventas que el servidor acepto pero no devolvio. Ver el comentario de abajo. */
                 let ventas_sin_confirmar = 0
 
@@ -326,6 +372,8 @@ export default {
                                 precios" --o cualquier otro rechazo-- salia como un toast generico en
                                 cada reconexion, sin decir que era una venta offline ni cual.
                             */
+                            /** Cajas de la venta que figuran abiertas al salir el POST (ver la espera de caja, más abajo). */
+                            cajas_abiertas_antes = cajas_abiertas_ahora(this.$store)
                             const response = await this.$api.post('/sale', sale_to_sync, {
                                 skip_global_error_event: true,
                                 skip_global_validation_toast: true,
@@ -441,7 +489,30 @@ export default {
                             */
                             let es_problema_de_sesion = is_session_problem(status, error && error.response ? error.response.data : null)
 
-                            if (status && status >= 400 && status < 500 && !es_problema_de_sesion) {
+                            let cuerpo_del_error = error && error.response ? error.response.data : null
+                            if (is_closed_cash_box_rejection(status, cuerpo_del_error, {
+                                caja_ids: ids_de_cajas_de_la_venta(sale),
+                                cajas: catalogo_de_cajas(this.$store),
+                            })) {
+                                /*
+                                    Misión vender-offline-cajas: el servidor rechazó la venta (y revirtió
+                                    todo) porque su caja está cerrada. NO es un rechazo definitivo: la venta
+                                    queda en el equipo esperando, con el motivo, y sube sola cuando se
+                                    abra la caja (offline/index.js observa las cajas) o por el reintento
+                                    periódico, con una pausa de hasta 15 minutos. Mismo offline_uuid.
+                                */
+                                if (!sale.espera_caja_at) {
+                                    ventas_que_entran_a_esperar_caja.push({ message: String(message) })
+                                }
+                                /** Campos de la espera; si la caja se abrió mientras el POST estaba en vuelo, sin pausa. */
+                                let campos_de_espera = campos_tras_espera_de_caja(sale, message, Date.now())
+                                if (ids_de_cajas_de_la_venta(sale).some(id => cajas_abiertas_antes.indexOf(id) === -1 && cajas_abiertas_ahora(this.$store).indexOf(id) !== -1)) {
+                                    // Se abrió justo ahora (no figuraba abierta al salir el POST): la toma la vuelta siguiente. Sin bucle: la próxima vez ya figura abierta desde antes.
+                                    campos_de_espera.reintentar_despues_de = null
+                                }
+                                await db.sales.update(sale.id, campos_de_espera).catch(err => console.log(err))
+                                await record_upload_result(db, sale, { tipo: 'esperando_caja', mensaje: String(message) })
+                            } else if (status && status >= 400 && status < 500 && !es_problema_de_sesion) {
                                 /*
                                     Se marca en el equipo que el servidor la rechazo, con el
                                     motivo: el reintento periodico (offline/index.js,
@@ -449,10 +520,10 @@ export default {
                                     segundos. La venta NO se borra; con el evento `online` o al
                                     iniciar sesion se vuelve a intentar, como siempre.
                                 */
-                                await db.sales.update(sale.id, {
+                                await db.sales.update(sale.id, Object.assign({
                                     rechazada_at: new Date().toISOString(),
                                     rechazo_mensaje: String(message),
-                                }).catch(err => console.log(err))
+                                }, campos_para_salir_de_la_espera_de_caja())).catch(err => console.log(err))
                                 await record_upload_result(db, sale, { tipo: 'rechazada', mensaje: String(message) })
 
                                 this.$toast.error(`La venta offline del ${fecha} por ${total} fue rechazada: ${message}. Sigue guardada en este equipo.`, {
@@ -471,7 +542,7 @@ export default {
                                     cajero. El evento `online` y el login la intentan igual.
                                 */
                                 let campos_del_fallo = campos_tras_fallo_de_servidor(sale, message, Date.now())
-                                await db.sales.update(sale.id, campos_del_fallo).catch(err => console.log(err))
+                                await db.sales.update(sale.id, Object.assign({}, campos_del_fallo, campos_para_salir_de_la_espera_de_caja())).catch(err => console.log(err))
                                 await record_upload_result(db, sale, { tipo: 'fallo', mensaje: String(message) })
 
                                 /*
@@ -486,6 +557,18 @@ export default {
                                 }
                             }
                         }
+                    }
+
+                    /*
+                        Un solo aviso por corrida con las que entraron a esperar su caja (no uno por
+                        venta ni uno por intento: las que ya esperaban no vuelven a avisar).
+                    */
+                    if (ventas_que_entran_a_esperar_caja.length) {
+                        let cantidad = ventas_que_entran_a_esperar_caja.length
+                        this.$toast.warning(`${cantidad} ${cantidad === 1 ? 'venta espera' : 'ventas esperan'} que se abra la caja: ${ventas_que_entran_a_esperar_caja[0].message.replace(/[.\s]+$/, '')}. ${cantidad === 1 ? 'Sube sola' : 'Suben solas'}.`, {
+                            duration: 12000,
+                            position: 'top-right',
+                        })
                     }
 
                     /** Notifica solo la cantidad realmente guardada en servidor. */

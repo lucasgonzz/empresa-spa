@@ -40,6 +40,20 @@ export const CAMPOS_LOCALES_DE_REINTENTO = [
 ]
 
 /**
+ * Campos locales de una venta que ESPERA que se abra su caja (misión vender-offline-cajas). Aparte de
+ * `CAMPOS_LOCALES_DE_REINTENTO` a propósito: un test fija los cuatro valores de aquél. Tampoco viajan
+ * en el POST /sale; sync_sales.js los suma a `CAMPOS_LOCALES`.
+ */
+export const CAMPOS_LOCALES_DE_ESPERA_DE_CAJA = [
+	'espera_caja_at',
+	'espera_caja_mensaje',
+	'espera_caja_intentos',
+]
+
+/** Tope de la pausa de una venta que espera su caja: la caja puede abrirse en otra computadora y la API no avisa. */
+const PAUSA_MAXIMA_DE_ESPERA_DE_CAJA_MS = 15 * 60 * 1000
+
+/**
  * La pausa que corresponde después de N fallos seguidos del servidor.
  *
  * @param {Number} cantidad_de_fallos Fallos seguidos, contando el que acaba de pasar (>= 1).
@@ -101,4 +115,42 @@ export function campos_tras_fallo_de_servidor(venta, mensaje, ahora_ms) {
  */
 export function debe_avisar_el_fallo(fallos) {
 	return fallos === 1 || fallos === 5 || (fallos > 5 && fallos % 20 === 0)
+}
+
+/**
+ * Los campos a guardar en una venta que el servidor rechazó porque su caja está cerrada: queda en el
+ * equipo, NO rechazada, con el motivo y una pausa de 1, 2, 5 y 15 minutos (15 es el tope) que sólo frena
+ * al reintento periódico: el evento `online`, el login y la apertura de una caja la intentan igual.
+ *
+ * @param {Object} venta Registro de `db.sales` (con la espera anterior, si la tiene).
+ * @param {String} mensaje Lo que dijo el servidor.
+ * @param {Number} ahora_ms Reloj (Date.now()).
+ * @returns {Object} Para `db.sales.update(id, campos)`.
+ */
+export function campos_tras_espera_de_caja(venta, mensaje, ahora_ms) {
+	let intentos = (Number(venta && venta.espera_caja_intentos) || 0) + 1
+	let pausa = Math.min(pausa_tras_fallos(intentos), PAUSA_MAXIMA_DE_ESPERA_DE_CAJA_MS)
+	return {
+		// La marca conserva desde cuándo espera, aunque se reintente.
+		espera_caja_at: (venta && venta.espera_caja_at) || new Date(ahora_ms).toISOString(),
+		espera_caja_mensaje: String(mensaje),
+		espera_caja_intentos: intentos,
+		reintentar_despues_de: new Date(ahora_ms + pausa).toISOString(),
+		// Ya no es un rechazo (venía rechazada por este mismo motivo en versiones anteriores).
+		rechazada_at: null,
+		rechazo_mensaje: null,
+	}
+}
+
+/**
+ * Los campos que sacan a una venta de la espera de caja (otro rechazo o un fallo del servidor).
+ *
+ * @returns {Object} Para `db.sales.update(id, campos)`.
+ */
+export function campos_para_salir_de_la_espera_de_caja() {
+	return {
+		espera_caja_at: null,
+		espera_caja_mensaje: null,
+		espera_caja_intentos: null,
+	}
 }
