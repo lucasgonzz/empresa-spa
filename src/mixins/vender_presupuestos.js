@@ -1,6 +1,7 @@
 import { instalar_guardia_cotizaciones } from '@/utils/guardia_cotizaciones_articulos'
 import { copiar_cotizacion } from '@/utils/cotizacion_por_articulo'
 import { estado_de_iva, flag, precio_del_item_incluye_iva } from '@/utils/iva_en_vender'
+import { tasa_de_neto_tipeado } from '@/utils/precios_sin_iva_en_vender'
 import vender_mixin from '@/mixins/vender'
 import limpiar_vender from '@/mixins/vender/limpiar_vender'
 
@@ -784,7 +785,19 @@ export default {
 
 			// El importe personalizado puede reemplazar un precio guardado por otro igual de monto.
 			if (price_row === item && item.price_vender_personalizado) {
-				return null
+				// Si el importe salió de un neto tipeado y convertido por Vender (opción de precios sin IVA), el
+				// IVA incluido está acreditado: lo sumó el sistema. Sin vista neta o sin buffer vigente, null como siempre.
+				const vender_state = this.$store.state.vender
+				return tasa_de_neto_tipeado(item, {
+					opcion: this.owner ? this.owner.vender_net_unit_prices : 0,
+					iva_aplicado: this.iva_aplicado,
+					// Esta función arma renglones de un presupuesto: la vista neta se evalúa en ese modo.
+					en_modo_presupuesto: true,
+					client: vender_state.client,
+					iva_conditions: this.$store.state.iva_condition ? this.$store.state.iva_condition.models : [],
+					es_monotributista_del_negocio: this.es_monotributista_del_negocio(),
+					editando_venta_previa: this.$store.getters['vender/previus_sales/editando_venta_previa'],
+				})
 			}
 			if (price_row.pivot) {
 				return undefined
