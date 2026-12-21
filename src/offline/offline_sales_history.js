@@ -15,6 +15,7 @@ export const HISTORY_STATES = [
 	'pendiente',
 	'fallo',
 	'rechazada',
+	'esperando_caja',
 	'sincronizada',
 	'sin_confirmar',
 	'sincronizada_sin_detalle',
@@ -77,7 +78,7 @@ export function history_row_on_save(sale_data, datos, ahora_iso) {
  *
  * @param {Object|undefined} fila_previa Fila anterior del historial, si existe.
  * @param {Object} venta_del_equipo Registro de `db.sales`.
- * @param {Object} resultado `{tipo: 'sincronizada'|'rechazada'|'fallo'|'sin_confirmar', mensaje, sale_id, sale_num, venta_ya_existia}`.
+ * @param {Object} resultado `{tipo: 'sincronizada'|'rechazada'|'esperando_caja'|'fallo'|'sin_confirmar', mensaje, sale_id, sale_num, venta_ya_existia}`.
  * @param {string} ahora_iso Momento actual en ISO.
  * @returns {Object} La fila nueva (no modifica la previa).
  */
@@ -122,6 +123,9 @@ export function history_row_after_result(fila_previa, venta_del_equipo, resultad
 		fila.ultimo_error = null
 	} else if (resultado.tipo === 'rechazada') {
 		fila.estado = 'rechazada'
+		fila.ultimo_error = resultado.mensaje || null
+	} else if (resultado.tipo === 'esperando_caja') {
+		fila.estado = 'esperando_caja'
 		fila.ultimo_error = resultado.mensaje || null
 	} else if (resultado.tipo === 'sin_confirmar') {
 		fila.estado = 'sin_confirmar'
@@ -194,6 +198,9 @@ export function build_modal_rows(ventas_del_equipo, historial, owner_id) {
 		let estado = 'pendiente'
 		if (venta.rechazada_at) {
 			estado = 'rechazada'
+		} else if (venta.espera_caja_at) {
+			// Esperando que se abra la caja (misión vender-offline-cajas): no es un rechazo ni un fallo.
+			estado = 'esperando_caja'
 		} else if (Number(venta.fallos_de_servidor) > 0) {
 			estado = 'fallo'
 		}
@@ -204,9 +211,9 @@ export function build_modal_rows(ventas_del_equipo, historial, owner_id) {
 			cliente_nombre: previa.cliente_nombre || null,
 			motivo: previa.motivo || 'desconocido',
 			estado: estado,
-			intentos: Number(venta.fallos_de_servidor) || Number(previa.intentos) || 0,
+			intentos: Number(venta.fallos_de_servidor) || Number(venta.espera_caja_intentos) || Number(previa.intentos) || 0,
 			ultimo_intento_at: venta.ultimo_fallo_at || previa.ultimo_intento_at || null,
-			ultimo_error: venta.rechazo_mensaje || venta.ultimo_fallo_de_servidor || previa.ultimo_error || null,
+			ultimo_error: venta.rechazo_mensaje || venta.espera_caja_mensaje || venta.ultimo_fallo_de_servidor || previa.ultimo_error || null,
 			sincronizada_at: null,
 			sale_id: null,
 			sale_num: null,
@@ -223,7 +230,7 @@ export function build_modal_rows(ventas_del_equipo, historial, owner_id) {
 			return
 		}
 		let fila = Object.assign({}, historial_por_uuid[uuid])
-		if (fila.estado === 'pendiente' || fila.estado === 'fallo' || fila.estado === 'rechazada') {
+		if (fila.estado === 'pendiente' || fila.estado === 'fallo' || fila.estado === 'rechazada' || fila.estado === 'esperando_caja') {
 			fila.estado = 'sincronizada_sin_detalle'
 		}
 		fila.en_equipo = false
@@ -246,7 +253,8 @@ export function build_modal_rows(ventas_del_equipo, historial, owner_id) {
 export function summarize_rows(filas) {
 	let resumen = { pendientes: 0, con_error: 0, rechazadas: 0, sincronizadas: 0, en_equipo: 0 }
 	;(filas || []).forEach(fila => {
-		if (fila.estado === 'pendiente') {
+		if (fila.estado === 'pendiente' || fila.estado === 'esperando_caja') {
+			// Esperando que se abra la caja cuenta como "Esperando subir": no está rechazada.
 			resumen.pendientes++
 		} else if (fila.estado === 'fallo') {
 			resumen.con_error++
@@ -403,6 +411,7 @@ const ESTADO_LABELS = {
 	pendiente: 'Pendiente',
 	fallo: 'Falló, se reintenta sola',
 	rechazada: 'Rechazada',
+	esperando_caja: 'Esperando que se abra la caja',
 	sincronizada: 'Sincronizada',
 	sincronizada_sin_detalle: 'Sincronizada (sin detalle)',
 	sin_confirmar: 'Sin confirmar',

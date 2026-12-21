@@ -55,6 +55,14 @@ export default {
 			return this.$store.state.auth.ventas_sin_subir
 		},
 		/**
+		 * De esas, las que esperan que se abra su caja (misión vender-offline-cajas).
+		 *
+		 * @returns {Number}
+		 */
+		ventas_esperando_caja() {
+			return Number(this.$store.state.auth.ventas_esperando_caja) || 0
+		},
+		/**
 		 * @returns {Boolean}
 		 */
 		visible() {
@@ -84,6 +92,10 @@ export default {
 			}
 			if (!this.$store.state.auth.authenticated) {
 				return 'Se suben al iniciar sesión'
+			}
+			// Si todas las que faltan esperan su caja, lo único que las libera es abrirla.
+			if (this.ventas_esperando_caja > 0 && this.ventas_esperando_caja >= this.ventas_sin_subir) {
+				return 'Se suben solas cuando se abra la caja'
 			}
 			return 'Se suben solas en unos segundos'
 		},

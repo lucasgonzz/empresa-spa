@@ -104,7 +104,7 @@ export default {
 			if (this.fila.estado === 'sincronizada_sin_detalle') {
 				return 'sincronizada'
 			}
-			if (this.fila.estado === 'sin_confirmar') {
+			if (this.fila.estado === 'sin_confirmar' || this.fila.estado === 'esperando_caja') {
 				return 'fallo'
 			}
 			return this.fila.estado
@@ -119,6 +119,9 @@ export default {
 			let fila = this.fila
 			if (fila.estado === 'fallo') {
 				return fila.intentos + (fila.intentos === 1 ? ' intento' : ' intentos') + ' · último error: ' + (fila.ultimo_error || 'sin detalle')
+			}
+			if (fila.estado === 'esperando_caja') {
+				return 'Motivo: ' + (fila.ultimo_error || 'sin detalle') + ' · se sube sola cuando se abra la caja'
 			}
 			if (fila.estado === 'rechazada') {
 				return 'Motivo: ' + (fila.ultimo_error || 'sin detalle')
