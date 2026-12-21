@@ -157,6 +157,27 @@ export function vista_neta_aplica(datos) {
  */
 export function alicuota_del_renglon(item, iva_models, opciones) {
 	const config = opciones || {}
+	// Resultado base (alícuota válida o no, sin la marca del motor).
+	const base = alicuota_base_del_renglon(item, iva_models, config)
+	// Artículo sin IVA en su precio de lista (aplicar_iva 0) que el negocio sí grava con «Sumar IVA a los
+	// artículos sin IVA»: el motor (getPriceVender) ya le suma el IVA al precio y también al personalizado, así que
+	// editar el neto y convertirlo acá lo cobraría dos veces. Se marca para que la celda no ofrezca la edición neta
+	// (el desglose sí se muestra, derivado del precio calculado).
+	if (item && base.tipo !== 'sin_iva_en_precio' && !precio_del_item_incluye_iva(item, !!config.es_monotributista) && flag(config.iva_en_articulos_sin_iva)) {
+		return Object.assign({}, base, { iva_lo_suma_el_motor: true })
+	}
+	return base
+}
+
+/**
+ * Alícuota del renglón sin la marca del motor (ver alicuota_del_renglon).
+ *
+ * @param {Object} item Renglón de Vender.
+ * @param {Array} iva_models Lista de IVA del catálogo.
+ * @param {Object} config { iva_en_articulos_sin_iva, es_monotributista }
+ * @returns {{tipo: string, porcentaje: (number|null), etiqueta: string}}
+ */
+function alicuota_base_del_renglon(item, iva_models, config) {
 	const modelos_de_iva = Array.isArray(iva_models) ? iva_models : []
 
 	// Servicios, combos y promociones: la emisión los factura al 21 % fijo.
@@ -242,6 +263,17 @@ export function alicuota_permite_neto(alicuota) {
 }
 
 /**
+ * Dice si el input del renglón puede pasar a ser «Neto personalizado»: la alícuota permite neto y el motor no le
+ * suma el IVA por su cuenta (artículo sin IVA en su precio con «Sumar IVA a los artículos sin IVA»).
+ *
+ * @param {Object|null} alicuota Lo que devuelve alicuota_del_renglon.
+ * @returns {boolean}
+ */
+export function alicuota_permite_edicion_neta(alicuota) {
+	return alicuota_permite_neto(alicuota) && !alicuota.iva_lo_suma_el_motor
+}
+
+/**
  * Factor por el que se multiplica el neto para llegar al final (1 si no suma IVA).
  *
  * @param {Object} alicuota Alícuota válida para el neto.
@@ -283,7 +315,7 @@ export function desglose_unitario(precio_final, alicuota) {
  * @returns {string}
  */
 export function final_desde_neto(neto_tipeado, alicuota) {
-	if (!alicuota_permite_neto(alicuota) || neto_tipeado === null || neto_tipeado === undefined || typeof neto_tipeado === 'boolean') {
+	if (!alicuota_permite_edicion_neta(alicuota) || neto_tipeado === null || neto_tipeado === undefined || typeof neto_tipeado === 'boolean') {
 		return ''
 	}
 	const texto = String(neto_tipeado).trim()
@@ -325,7 +357,7 @@ export function neto_para_el_input(item, alicuota) {
 		return String(item.neto_personalizado_tipeado.tipeado)
 	}
 	const personalizado = item ? item.price_vender_personalizado : ''
-	if (personalizado === undefined || personalizado === null || String(personalizado).trim() === '' || !alicuota_permite_neto(alicuota)) {
+	if (personalizado === undefined || personalizado === null || String(personalizado).trim() === '' || !alicuota_permite_edicion_neta(alicuota)) {
 		return ''
 	}
 	const final = Number(personalizado)

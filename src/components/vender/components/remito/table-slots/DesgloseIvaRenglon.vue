@@ -7,7 +7,7 @@ class="desglose-iva-renglon">
 	v-if="!desglose"
 	class="desglose-iva-linea desglose-iva-aviso"
 	:data-testid="'venta-item-sin-alicuota-' + id_del_renglon">
-		Sin alícuota válida: se carga con IVA
+		{{ texto_del_aviso }}
 	</small>
 
 	<template v-else>
@@ -56,6 +56,13 @@ export default {
 		},
 	},
 	computed: {
+		/* Texto del aviso sin desglose: más preciso si el precio del artículo no lleva IVA adentro. */
+		texto_del_aviso() {
+			if (this.alicuota && this.alicuota.tipo === 'sin_iva_en_precio') {
+				return 'El precio de este artículo no incluye IVA: se carga tal cual'
+			}
+			return 'Sin alícuota válida: se carga con IVA'
+		},
 		/* Id del renglón (con sufijo de variante si tiene), el mismo de los demás data-testid de la tabla. */
 		id_del_renglon() {
 			return id_de_renglon_vender(this.item)

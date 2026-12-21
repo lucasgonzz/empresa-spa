@@ -347,7 +347,7 @@ import { id_de_renglon_vender } from '@/utils/id_de_renglon_vender'
 	renglón, desglose y conversión neto -> final. Las reglas viven en el util para probarlas sin montar la tabla.
 */
 import {
-	vista_neta_aplica, alicuota_del_renglon, alicuota_permite_neto, desglose_unitario, final_desde_neto, neto_para_el_input,
+	vista_neta_aplica, alicuota_del_renglon, alicuota_permite_edicion_neta, desglose_unitario, final_desde_neto, neto_para_el_input,
 } from '@/utils/precios_sin_iva_en_vender'
 import DesgloseIvaRenglon from '@/components/vender/components/remito/table-slots/DesgloseIvaRenglon'
 export default {
@@ -367,6 +367,30 @@ export default {
 	},
 	computed: {
 		/**
+		 * «Precios con IVA» de la venta, leído del store de Vender (el componente no hereda este dato de sus mixins).
+		 *
+		 * @returns {number|string|undefined} 1 si el precio lleva IVA, 0 si no.
+		 */
+		iva_aplicado_de_la_venta() {
+			return this.$store.state.vender.iva_aplicado
+		},
+		/**
+		 * «Sumar IVA a los artículos sin IVA» de la venta, leído del store de Vender.
+		 *
+		 * @returns {number|string|undefined}
+		 */
+		iva_en_articulos_sin_iva_de_la_venta() {
+			return this.$store.state.vender.iva_en_articulos_sin_iva
+		},
+		/**
+		 * Si la venta es un presupuesto (guardando uno nuevo o editando uno existente): getter único del store.
+		 *
+		 * @returns {boolean}
+		 */
+		en_modo_presupuesto_de_la_venta() {
+			return !!this.$store.getters['vender/en_modo_presupuesto']
+		},
+		/**
 		 * Si la vista de precios sin IVA aplica ahora (opción del dueño, Precios con IVA prendido y Factura A
 		 * o presupuesto a un responsable inscripto) y en qué modo. Es sólo lectura: nunca escribe en los renglones.
 		 *
@@ -376,8 +400,8 @@ export default {
 			const state = this.$store.state.vender
 			return vista_neta_aplica({
 				opcion: this.owner ? this.owner.vender_net_unit_prices : 0,
-				iva_aplicado: this.iva_aplicado,
-				en_modo_presupuesto: this.en_modo_presupuesto,
+				iva_aplicado: this.iva_aplicado_de_la_venta,
+				en_modo_presupuesto: this.en_modo_presupuesto_de_la_venta,
 				client: this.client,
 				iva_conditions: this.$store.state.iva_condition ? this.$store.state.iva_condition.models : [],
 				es_monotributista_del_negocio: this.es_monotributista_del_negocio(),
@@ -576,7 +600,7 @@ export default {
 		 */
 		alicuota_del_renglon_neto(item) {
 			return alicuota_del_renglon(item, this.$store.state.iva ? this.$store.state.iva.models : [], {
-				iva_en_articulos_sin_iva: this.iva_en_articulos_sin_iva,
+				iva_en_articulos_sin_iva: this.iva_en_articulos_sin_iva_de_la_venta,
 				es_monotributista: this.es_monotributista_del_negocio(),
 			})
 		},
@@ -597,7 +621,7 @@ export default {
 		 * @returns {boolean}
 		 */
 		ofrece_neto(item) {
-			return this.vista_neta.aplica && !tiene_varios_precios(item) && alicuota_permite_neto(this.alicuota_del_renglon_neto(item))
+			return this.vista_neta.aplica && !tiene_varios_precios(item) && alicuota_permite_edicion_neta(this.alicuota_del_renglon_neto(item))
 		},
 		/**
 		 * Lo que muestra el input de neto: lo tipeado mientras sigue vigente, o el final escrito antes dividido la alícuota.

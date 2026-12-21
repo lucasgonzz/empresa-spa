@@ -367,5 +367,6 @@ test('H3 aplicar_iva 0 y el segundo check apagado: aviso sin neto, como hoy, y t
 	entorno.vm.setTotal()
 	assert.equal(placeholder_del_input(entorno), 'Personalizado')
 	assert.equal(props_del_desglose(entorno, 0).desglose, null)
+	assert.equal(props_del_desglose(entorno, 0).alicuota.tipo, 'sin_iva_en_precio', 'el aviso sabe que el precio no lleva IVA')
 	cerrar(entorno)
 })
