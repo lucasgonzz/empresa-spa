@@ -72,7 +72,7 @@ hide-footer>
     <btn-loader
     @clicked="notaCredito"
     :loader="loading"
-    :disabled="!puede_registrar(destino, sin_destino_confirmado)"
+    :disabled="loading || !puede_registrar(destino, sin_destino_confirmado)"
     text="Registrar nota de credito"></btn-loader>
 </b-modal>
 </template>
@@ -150,14 +150,18 @@ export default {
          * Cambia la compra marcada: vuelve a tildar "aplicar", suelta la confirmacion de "sin
          * compra" y precarga la descripcion (editable) sin pisar lo que la persona ya escribio.
          */
-        destino_id(nuevo) {
-            this.aplicar_a_la_compra = true
-            this.sin_destino_confirmado = false
+        destino_id: {
+            // immediate: si el modal se crea con la compra ya marcada, tambien se precarga.
+            immediate: true,
+            handler(nuevo) {
+                this.aplicar_a_la_compra = true
+                this.sin_destino_confirmado = false
 
-            if (this.form.description == '' || this.form.description == this.descripcion_precargada) {
-                this.descripcion_precargada = nuevo ? 'Aplicada a ' + this.destino.movimiento.detalle : ''
-                this.form.description = this.descripcion_precargada
-            }
+                if (this.form.description == '' || this.form.description == this.descripcion_precargada) {
+                    this.descripcion_precargada = nuevo ? 'Aplicada a ' + this.destino.movimiento.detalle : ''
+                    this.form.description = this.descripcion_precargada
+                }
+            },
         },
     },
     methods: {
@@ -168,6 +172,10 @@ export default {
          * marcada y confirmada; si no, el envio es identico al de siempre.
          */
         notaCredito() {
+            // Un envio en curso no se repite: con doble Enter se registrarian dos notas.
+            if (this.loading) {
+                return
+            }
             if (!puede_registrar(this.destino, this.sin_destino_confirmado)) {
                 return
             }

@@ -137,3 +137,9 @@ test('CA19 sin async/await y con el indicador global de carga', () => {
 	assert.ok(vue.includes("'auth/setMessage'"))
 	assert.ok(vue.includes('error_destino_nota_credito'))
 })
+
+test('CA19 (ronda 2) guarda contra doble envio y precarga la descripcion al crear', () => {
+	assert.match(vue, /notaCredito\(\) \{\s*(\/\/[^\n]*\n\s*)?if \(this\.loading\) \{\s*return/)
+	assert.match(vue, /:disabled="loading \|\| !puede_registrar\(/)
+	assert.match(vue, /destino_id: \{\s*(\/\/[^\n]*\n\s*)?immediate: true/)
+})
