@@ -96,6 +96,9 @@ export function rechaza_por_sucursal(caja, address_id) {
  * @param {Boolean} opciones.multiempresa ¿El comercio tiene la extensión `multiempresa`?
  * @param {String} [opciones.regla] Regla de visibilidad del último filtro: `'vender'` (por defecto, «Quiénes la usan en
  *   Vender») o `'tesoreria'` (gastos, Agenda y transferencias: «Quiénes la ven en Tesorería», misión soporte-t249-m81).
+ * @param {Boolean} [opciones.incluir_cerradas] Sin conexión (misión vender-offline-cajas): suma las cajas cerradas
+ *   DETRÁS de las abiertas, porque la copia del equipo puede estar vieja y la caja pudo abrirse desde otra
+ *   computadora. Sucursal, unidad, moneda y empleado se siguen filtrando igual. Por defecto false: idéntico a siempre.
  * @returns {Array<Object>} Subconjunto de las mismas cajas.
  */
 export function cajas_para_el_selector(cajas, opciones) {
@@ -104,9 +107,10 @@ export function cajas_para_el_selector(cajas, opciones) {
 	// Regla de visibilidad del último filtro: sin la opción es la de Vender, igual que siempre.
 	let regla_de_tesoreria = opciones.regla === 'tesoreria'
 
-	// Sólo las cajas abiertas.
+	// Con la opción se ofrecen también las cerradas (sólo sin conexión); sin ella, sólo las abiertas.
+	let incluir_cerradas = !!opciones.incluir_cerradas
 	let disponibles = (cajas || []).filter(function(caja) {
-		return caja.abierta
+		return caja.abierta || incluir_cerradas
 	})
 
 	if (address_id) {
@@ -131,9 +135,18 @@ export function cajas_para_el_selector(cajas, opciones) {
 
 	// Sólo las que el usuario puede operar (administrador siempre; con lista de empleados, sólo los de la lista).
 	// Con la regla de Tesorería se usa la lista de «Quiénes la ven en Tesorería» (con herencia de la de Vender).
-	return disponibles.filter(function(caja) {
+	let operables = disponibles.filter(function(caja) {
 		return regla_de_tesoreria ? ve_en_tesoreria(caja, user) : opera_en_vender(caja, user)
 	})
+	if (!incluir_cerradas) {
+		return operables
+	}
+	// Las abiertas primero, cada grupo en su orden de siempre.
+	return operables.filter(function(caja) {
+		return caja.abierta
+	}).concat(operables.filter(function(caja) {
+		return !caja.abierta
+	}))
 }
 
 /**

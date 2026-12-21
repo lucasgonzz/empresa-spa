@@ -544,6 +544,14 @@ export default {
                 text: 'Seleccione caja'
             }]
 
+            /*
+                Misión vender-offline-cajas: SIN conexión y vendiendo, el desplegable ofrece también las cajas
+                cerradas (la copia del equipo puede estar vieja y la venta queda guardada hasta que se abra).
+                Con conexión, o con la regla de Tesorería, sólo las abiertas, como siempre.
+            */
+            let auth = this.$store.state.auth
+            let incluir_cerradas = regla === 'vender' && !!auth && auth.online === false
+
             // Cajas que ofrece el desplegable. Un solo lugar, src/utils/sucursales_de_caja.js, con la regla de siempre:
             // abierta -> sucursal (la propia de la caja o una adicional, misión t193) -> unidad de negocio (multiempresa)
             // -> moneda -> las que el usuario puede operar (src/utils/visibilidad_de_caja.js, la misma regla que la API).
@@ -554,6 +562,7 @@ export default {
                 addresses: this.$store.state.address.models,
                 multiempresa: !!this.hasExtencion('multiempresa'),
                 regla: regla,
+                incluir_cerradas: incluir_cerradas,
             })
 
             // Formate de nombres, se agrega nombre de empleado (en caso que pertenezca a uno) y la moneda (en caso de que sea USD) y la sucursal
@@ -572,10 +581,18 @@ export default {
                         name += ' (' + address.street + ')' 
                     }
                 }
-                options.push({
+                // Una caja cerrada (sólo se ofrece sin conexión) lo dice en el nombre y en la opción.
+                if (!caja.abierta) {
+                    name += ' (cerrada)'
+                }
+                let opcion = {
                     value: caja.id,
                     text: name,
-                })
+                }
+                if (!caja.abierta) {
+                    opcion.cerrada = true
+                }
+                options.push(opcion)
             })
 
             return options

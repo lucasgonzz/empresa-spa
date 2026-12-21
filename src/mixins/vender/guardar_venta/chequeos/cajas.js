@@ -20,9 +20,16 @@ export default {
 				return true
 			}
 
+			/*
+				Misión vender-offline-cajas: SIN conexión la caja cerrada no frena la venta. La venta se guarda
+				en el equipo y sube sola cuando la caja se abra (la copia del equipo puede estar vieja). Con
+				conexión, todo igual que siempre.
+			*/
+			let sin_conexion = !!this.$store.state.auth && this.$store.state.auth.online === false
+
 			if (this.cajas.length) {
 
-				if (!this.cajas_abiertas.length) {
+				if (!this.cajas_abiertas.length && !sin_conexion) {
 					this.avisar_que_no_hay_cajas_abiertas()
 					return false 
 				}
@@ -60,13 +67,28 @@ export default {
 						}
 					})
 
+					if (!ok || !this.check_cajas_en_la_sucursal()) {
+						return false
+					}
 
-					return ok && this.check_cajas_en_la_sucursal()
+					if (sin_conexion) {
+						// Sin conexión: cada fila tiene que usar una caja del catálogo; las cerradas avisan.
+						let cajas_de_las_filas = this.selected_payment_methods.map(pay => this.cajas.find(caja => caja.id == pay.caja_id))
+						if (cajas_de_las_filas.some(caja => typeof caja == 'undefined')) {
+							this.$toast.error('Una de las cajas elegidas no existe: elegí otra caja.')
+							return false
+						}
+						this.avisar_si_las_cajas_estan_cerradas(cajas_de_las_filas)
+					}
+
+					return true
 				}
 
 				
 
-				let caja_seleccionada = this.cajas_abiertas.find(caja => caja.id == this.$store.state.vender.caja_id)
+				// Sin conexión se acepta también una caja cerrada (pero que exista en el catálogo).
+				let cajas_elegibles = sin_conexion ? this.cajas : this.cajas_abiertas
+				let caja_seleccionada = cajas_elegibles.find(caja => caja.id == this.$store.state.vender.caja_id)
 				console.log('caja_seleccionada:')
 				console.log(caja_seleccionada)
 				
@@ -77,9 +99,38 @@ export default {
 				}
 
 				// Caja elegida y abierta: que además sirva en la sucursal de la venta (misión t193).
-				return this.check_cajas_en_la_sucursal()
+				if (!this.check_cajas_en_la_sucursal()) {
+					return false
+				}
+
+				// Sin conexión y con la caja cerrada: pasa, avisando que la venta queda en el equipo.
+				if (sin_conexion) {
+					this.avisar_si_las_cajas_estan_cerradas([caja_seleccionada])
+				}
+				return true
 			}
 			return true 
+		},
+		/**
+		 * Sin conexión: avisa que la venta queda guardada en el equipo si alguna de las cajas figura cerrada.
+		 * Un solo aviso con los nombres. Se llama recién cuando los demás chequeos de caja ya pasaron.
+		 *
+		 * @param {Array<Object>} cajas_usadas Cajas que usa la venta (la única o las de las filas del reparto).
+		 * @returns {void}
+		 */
+		avisar_si_las_cajas_estan_cerradas(cajas_usadas) {
+			// Nombres de las cajas cerradas, sin repetir.
+			let nombres = []
+			cajas_usadas.forEach(caja => {
+				if (!caja.abierta && nombres.indexOf(caja.name) === -1) {
+					nombres.push(caja.name)
+				}
+			})
+			if (!nombres.length) {
+				return
+			}
+			let texto = nombres.length === 1 ? 'La caja «' + nombres[0] + '» figura cerrada.' : 'Las cajas «' + nombres.join('», «') + '» figuran cerradas.'
+			this.$toast.warning(texto + ' La venta queda guardada en este equipo y sube sola cuando se abra la caja.', { duration: 10000 })
 		},
 		/**
 		 * Misión t193: una caja con sucursales adicionales sólo se puede usar en su sucursal propia y en esas
