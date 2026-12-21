@@ -370,3 +370,22 @@ test('H3 aplicar_iva 0 y el segundo check apagado: aviso sin neto, como hoy, y t
 	assert.equal(props_del_desglose(entorno, 0).alicuota.tipo, 'sin_iva_en_precio', 'el aviso sabe que el precio no lleva IVA')
 	cerrar(entorno)
 })
+
+// ---------------------------------------------------------------- Nota: reabrir un presupuesto con neto convertido
+
+test('Nota: un renglón reabierto (pivot 1210, sin personalizado ni buffer) manda pdf_iva_rate undefined y la API conserva la tasa', () => {
+	const { methods } = cargar('mixins/vender_presupuestos.js', {
+		'@/mixins/vender': {},
+		'@/mixins/vender/limpiar_vender': {},
+	}).default
+	const contexto = Object.assign({}, methods, {
+		iva_aplicado: 1,
+		iva_en_articulos_sin_iva: 0,
+		es_monotributista_del_negocio: () => false,
+		owner: { vender_net_unit_prices: 1 },
+		$store: { state: { iva: { models: [] }, iva_condition: { models: CONDICIONES }, vender: {} }, getters: {} },
+	})
+	// Lo que trae la API al reabrir: pivot con el precio guardado, sin personalizado y sin el buffer transitorio de la SPA.
+	const reabierto = articulo({ price_vender: 1210, final_price: 1210, pivot: { price: 1210, pdf_iva_rate: 21 } })
+	assert.equal(contexto.tasa_incluida_en_precio_de_presupuesto(reabierto), undefined)
+})
