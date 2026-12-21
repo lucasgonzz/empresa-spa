@@ -22,6 +22,23 @@ function flag_del_dueno(rootState) {
 }
 
 /**
+ * Extensiones del dueño de la sesión: las propias si es dueño (`user.extencions`) o las de su dueño si es
+ * empleado (`user.owner_extencions`), igual que `owner_extencions` del mixin generals. Se reimplementa acá
+ * porque el store no tiene `this` de componente.
+ *
+ * @param {Object} rootState Estado raíz.
+ * @returns {Array} Extensiones ({ slug }); vacío si no hay sesión.
+ */
+function extensiones_del_dueno(rootState) {
+	let auth = rootState && rootState.auth ? rootState.auth : null
+	if (!auth || !auth.authenticated || !auth.user) {
+		return []
+	}
+	let extensiones = auth.user.owner_id ? auth.user.owner_extencions : auth.user.extencions
+	return Array.isArray(extensiones) ? extensiones : []
+}
+
+/**
  * El catálogo no llegó, pero el servidor ya dijo que la única lista de la cuenta es la «Precio final»
  * (`user.solo_lista_precio_final`, que viaja en el login y en GET /api/user). Una API anterior no lo
  * manda: da false y queda como hasta hoy.
@@ -96,6 +113,28 @@ export default __base_store({
 			return flag_del_dueno(rootState)
 				&& !es_solo_lista_precio_final(getters.listas)
 				&& !sin_catalogo_y_con_precio_final_sola(rootState, getters.listas)
+		},
+		/**
+		 * ¿Modo "listas por extensión"? (misión soporte-t179-m47, decisión D1): el flag del dueño apagado,
+		 * pero con la extensión `lista_de_precios_por_categoria` o `lista_de_precios_por_rango_de_cantidad_vendida`
+		 * y con listas que se dibujan (`visibles`: no la «Precio final» sola). Es el criterio de "otro modo de
+		 * listas" de la API. Lo usa el menú del PDF de artículos para ofrecer una lista por catálogo en
+		 * negocios como Gol al Norte. Un empleado usa el flag y las extensiones de su dueño. Con el flag
+		 * prendido da false: ahí manda `muestra_listas`, que no cambia.
+		 *
+		 * @param {Object} state
+		 * @param {Object} getters
+		 * @param {Object} rootState
+		 * @returns {Boolean}
+		 */
+		muestra_listas_por_extension(state, getters, rootState) {
+			if (flag_del_dueno(rootState) || !getters.visibles.length) {
+				return false
+			}
+			return extensiones_del_dueno(rootState).some(function (extension) {
+				return extension.slug === 'lista_de_precios_por_categoria'
+					|| extension.slug === 'lista_de_precios_por_rango_de_cantidad_vendida'
+			})
 		},
 		/**
 		 * ¿La cuenta tiene una sola lista y es la «Precio final»? Ahí Vender precia como un negocio sin
