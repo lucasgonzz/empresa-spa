@@ -124,12 +124,18 @@ export default {
 	},
 	computed: {
 		/**
-		 * Opción del negocio (columna del dueño), 1 prendida.
+		 * Opción del negocio (columna del dueño), 1 prendida. Se prende con la opción de este resumen o con la
+		 * de los precios sin IVA en Vender (misión soporte-t251-m83): quien carga neto también ve el IVA acumulado.
 		 *
 		 * @returns {number}
 		 */
 		opcion() {
-			return this.owner ? this.owner.vender_factura_a_iva_summary : 0
+			if (!this.owner) {
+				return 0
+			}
+			const resumen_prendido = Number(this.owner.vender_factura_a_iva_summary) === 1
+			const precios_sin_iva_prendido = Number(this.owner.vender_net_unit_prices) === 1
+			return resumen_prendido || precios_sin_iva_prendido ? 1 : 0
 		},
 
 		/**
