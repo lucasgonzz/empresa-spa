@@ -1193,7 +1193,8 @@ export default {
         /**
          * `v_if_function` de "Lista de precios del PDF" (src/models/pdf_column_profile.js, misión
          * pdf-articulos-listas-cc): solo se ofrece cuando el negocio muestra listas (el flag, salvo que
-         * la única lista sea la «Precio final»). Si el store de listas está vacío lo pide una vez, así
+         * la única lista sea la «Precio final») o trabaja en el modo "listas por extensión" (flag apagado
+         * + extensión de precios por categoría o rango, misión soporte-t179-m47). Si el store de listas está vacío lo pide una vez, así
          * el select tiene opciones. Va en este mixin GLOBAL por lo mismo que
          * `pdf_column_profile_campo_de_hoja`: showProperty() también se evalúa en la tabla del ABM.
          *
@@ -1202,9 +1203,14 @@ export default {
          * @returns {boolean}
          */
         pdf_column_profile_muestra_listas(prop, model) {
-            const muestra = this.$store.getters['price_type/muestra_listas']
+            // También en el modo "listas por extensión" (flag apagado + precios por categoría o rango, D5).
+            const muestra = this.$store.getters['price_type/muestra_listas'] || this.$store.getters['price_type/muestra_listas_por_extension']
             const listas_cargadas = this.$store.state.price_type && this.$store.state.price_type.models.length
-            if (muestra && !listas_cargadas && !this.pedido_de_listas_del_pdf) {
+            // Con el flag apagado el getter por extensión necesita las listas cargadas para dar true: se piden
+            // también cuando la cuenta tiene una de las dos extensiones de precios por lista.
+            const puede_ser_por_extension = !!this.hasExtencion('lista_de_precios_por_categoria')
+                || !!this.hasExtencion('lista_de_precios_por_rango_de_cantidad_vendida')
+            if ((muestra || puede_ser_por_extension) && !listas_cargadas && !this.pedido_de_listas_del_pdf) {
                 // Marca para pedirlas una sola vez (showProperty se evalúa en cada render).
                 this.pedido_de_listas_del_pdf = true
                 this.$store.dispatch('price_type/getModels')

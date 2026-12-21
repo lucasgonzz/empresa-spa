@@ -140,3 +140,10 @@ export default {
 	},
 }
 </script>
+<style lang="sass">
+// Mismo ancho y centrado que la tarjeta de Estado de Resultados (.cascada-card: 720px).
+.reporte-ventas-eliminadas
+	max-width: 720px
+	margin-left: auto
+	margin-right: auto
+</style>
