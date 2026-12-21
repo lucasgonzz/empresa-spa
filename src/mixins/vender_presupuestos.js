@@ -787,16 +787,21 @@ export default {
 			if (price_row === item && item.price_vender_personalizado) {
 				// Si el importe salió de un neto tipeado y convertido por Vender (opción de precios sin IVA), el
 				// IVA incluido está acreditado: lo sumó el sistema. Sin vista neta o sin buffer vigente, null como siempre.
-				const vender_state = this.$store.state.vender
+				// Con la opción apagada (o sin buffer neto) no se mira nada más: es lo de hoy.
+				if (!this.owner || Number(this.owner.vender_net_unit_prices) !== 1 || !item.neto_personalizado_tipeado) {
+					return null
+				}
+				const vender_state = this.$store.state.vender || {}
+				const getters_de_vender = this.$store.getters || {}
 				return tasa_de_neto_tipeado(item, {
-					opcion: this.owner ? this.owner.vender_net_unit_prices : 0,
+					opcion: this.owner.vender_net_unit_prices,
 					iva_aplicado: this.iva_aplicado,
 					// Esta función arma renglones de un presupuesto: la vista neta se evalúa en ese modo.
 					en_modo_presupuesto: true,
 					client: vender_state.client,
 					iva_conditions: this.$store.state.iva_condition ? this.$store.state.iva_condition.models : [],
 					es_monotributista_del_negocio: this.es_monotributista_del_negocio(),
-					editando_venta_previa: this.$store.getters['vender/previus_sales/editando_venta_previa'],
+					editando_venta_previa: getters_de_vender['vender/previus_sales/editando_venta_previa'],
 				})
 			}
 			if (price_row.pivot) {
