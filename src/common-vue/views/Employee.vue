@@ -35,6 +35,12 @@ export default {
 		if (!this.$store.state.permission.models.length) {
 			this.$store.dispatch('permission/getModels')
 		}
+
+		/*
+			La ficha del empleado avisa si «Sólo dentro del horario laboral» no limita nada porque el negocio
+			no tiene horarios cargados. Se pregunta cada vez que se entra: pueden haberse cargado recién.
+		*/
+		this.$store.dispatch('business_hours/fetch_has_data')
 	},
 	methods: {
 		/*
