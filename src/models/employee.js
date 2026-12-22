@@ -154,6 +154,9 @@ export default {
 			value: 0,
 			not_show: true,
 			if_has_extencion: 'agentes_ia',
+			// showProperty devuelve lo que diga la función sin mirar la extensión: la función la respeta.
+			v_if_function: 'mostrar_solo_horario_laboral_del_agente',
+			nota_function: 'nota_horario_laboral_sin_horarios',
 			description: 'Fuera del horario del negocio (ABM > Horarios), el agente le avisa que vuelva a escribir cuando esté abierto.',
 		},
 		{

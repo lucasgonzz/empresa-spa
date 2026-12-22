@@ -1525,6 +1525,30 @@ export default {
             return !prop.if_has_extencion || !!this.hasExtencion(prop.if_has_extencion)
         },
         /**
+         * `v_if_function` de «Sólo dentro del horario laboral» (src/models/employee.js): con la extensión y sólo
+         * si el empleado puede hablarle al agente; si no puede, el horario no cambia nada.
+         *
+         * @param {object} prop Propiedad declarada en el modelo.
+         * @param {object} model Empleado del formulario.
+         * @returns {boolean}
+         */
+        mostrar_solo_horario_laboral_del_agente(prop, model) {
+            return this.cumple_extension_de_la_prop(prop) && Number(model.agent_chat_enabled) === 1
+        },
+        /**
+         * `nota_function` de «Sólo dentro del horario laboral»: avisa que con el negocio sin horarios cargados el
+         * interruptor no limita nada. Con `has_data` en null (no se sabe) no se afirma nada.
+         *
+         * @param {object} model Empleado del formulario.
+         * @returns {string} La nota, o vacío.
+         */
+        nota_horario_laboral_sin_horarios(model) {
+            if (Number(model.agent_chat_only_business_hours) !== 1 || this.$store.state.business_hours.has_data !== false) {
+                return ''
+            }
+            return 'Tu negocio todavía no tiene horarios cargados: hasta que los cargues en ABM > Horarios, el agente le responde a toda hora.'
+        },
+        /**
          * Editores de descripción por canal y nada más que con la API nueva: con la API anterior
          * no se podrían guardar.
          */
