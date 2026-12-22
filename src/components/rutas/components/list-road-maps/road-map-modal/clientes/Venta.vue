@@ -18,7 +18,7 @@
 		v-if="mostrar_cobrado_y_saldo"
 		class="venta__cobrado-y-saldo"
 		data-testid="venta-cobrado-y-saldo">
-			Cobrado {{ price(cobrado_y_saldo_de_la_venta.cobrado, false) }} · Saldo {{ price(cobrado_y_saldo_de_la_venta.saldo, false) }}
+			Cobrado {{ precio_con_cero(cobrado_y_saldo_de_la_venta.cobrado) }} · Saldo {{ precio_con_cero(cobrado_y_saldo_de_la_venta.saldo) }}
 		</p>
 
 		<b-button
@@ -64,6 +64,19 @@ export default {
 		},
 	},
 	methods: {
+		/**
+		 * Formatea un importe sin decimales mostrando el cero como «$0».
+		 * El `price()` global devuelve '-' para 0 (lo trata como vacío), y acá un cobrado de 0 es un
+		 * dato real: la tarjeta no puede decir «Cobrado - · Saldo $1.000.000».
+		 * @param {Number} importe Monto a formatear.
+		 * @returns {String} Importe formateado; «$0» si es cero.
+		 */
+		precio_con_cero(importe) {
+			if (Number(importe) === 0) {
+				return '$0'
+			}
+			return this.price(importe, false)
+		},
 		show_sale() {
             this.show_model('sale', this.sale.id)
 		},
