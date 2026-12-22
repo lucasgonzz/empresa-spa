@@ -23,6 +23,9 @@ const componente_disenos_de_etiquetas = () => import('@/components/abm/disenos-d
 // modelos con tabla. Ver src/models/vehicle_catalog.js y src/models/buyer_vehicle_report.js.
 const componente_autopartes_vehiculos = () => import('@/components/abm/autopartes/vehicle-catalog/Index')
 const componente_autopartes_vehiculos_de_compradores = () => import('@/components/abm/autopartes/BuyerVehicleReport')
+// Solapa de ABM -> Horarios (misión agente-empleados-horario-laboral): los días y horarios de atención del
+// negocio. No es un modelo con tabla. Ver src/models/business_hours.js.
+const componente_horarios = () => import('@/components/abm/horarios/Index')
 
 export default {
 	computed: {
@@ -303,6 +306,20 @@ export default {
 						'balanza',
 					],
 				},
+				/*
+					Horarios de atención: sólo el dueño o un `admin_access`, que son quienes pueden guardarlos
+					(un empleado no puede estirar el horario que lo limita). Con eso tampoco entra al catálogo de
+					soporte, que se genera sin usuario.
+				*/
+				...(this.is_admin ? [{
+					view: 'horarios',
+					models: [
+						'business_hours',
+					],
+					componentes: {
+						business_hours: componente_horarios,
+					},
+				}] : []),
 			]
 		},
 	}

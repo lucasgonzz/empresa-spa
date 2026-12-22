@@ -30,6 +30,8 @@ import aviso_precios_compra from '@/store/aviso_precios_compra'
 
 import article from '@/store/article'
 import brand from '@/store/brand'
+// Horarios del negocio (misión agente-empleados-horario-laboral): si hay alguno cargado.
+import business_hours from '@/store/business_hours'
 import category from '@/store/category'
 import condition from '@/store/condition'
 import iva from '@/store/iva'
@@ -637,5 +639,6 @@ export default new Vuex.Store({
         puntos,
         vender_layout,
         article_ticket_design,
+        business_hours,
     }
 })
