@@ -46,6 +46,8 @@ export default {
 			key: 'equivalence_text',
 			type: 'text',
 			value: '',
+			// Ancho suficiente para "1 Docena = 12 Unidades": con el de por defecto se cortaba.
+			table_width: 320,
 			only_show: true,
 			not_show_on_form: true,
 			no_usar_en_filtros: true,
