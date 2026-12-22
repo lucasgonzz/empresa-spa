@@ -193,7 +193,9 @@ export default {
 		/**
 		 * Si el formulario del ABM tiene que esconder "Guardar y cerrar" y "Eliminar".
 		 *
-		 * Hoy hay un solo caso (mision movimientos-deposito-auditoria, 3/10/2026): la solapa de
+		 * Hay dos casos. El segundo (misión unidades-medida-familias) es la solapa de unidades de
+		 * medida con una unidad del sistema abierta. El primero (mision movimientos-deposito-auditoria,
+		 * 3/10/2026) es la solapa de
 		 * estados de movimiento de deposito con uno de los estados FIJOS del sistema abierto ("En
 		 * proceso" y "Recibido", los que tienen `user_id` en NULL). Esos no se renombran ni se
 		 * borran --en las bases compartidas los usan muchos comercios a la vez-- y el backend
@@ -211,6 +213,10 @@ export default {
 		 * @returns {Boolean}
 		 */
 		abm_ocultar_guardar_y_eliminar() {
+			// Unidades de medida del sistema: el formulario ya es de sólo lectura.
+			if (this.selected_model === 'unidad_medida') {
+				return this.unidad_medida_es_del_sistema(this.$store.state.unidad_medida.model)
+			}
 			if (this.selected_model !== 'deposit_movement_status') {
 				return false
 			}
