@@ -319,7 +319,8 @@ export default {
 			let self = this
 			this.saving = true
 			this.set_global_loading('Guardando horarios')
-			return this.$api.put('business-hours', { dias: this.days }, { skip_global_error_event: true })
+			/* El error lo muestra esta pantalla. Ante un 422 el toast global se frena con su propia bandera. */
+			return this.$api.put('business-hours', { dias: this.days }, { skip_global_error_event: true, skip_global_validation_toast: true })
 				.then(function (response) {
 					self.set_global_loading('')
 					self.saving = false
@@ -342,9 +343,12 @@ export default {
 	margin: 0 auto
 	padding: 0 12px 24px
 	color: var(--color-text-primary)
+	// La vista del ABM centra el texto; acá son párrafos y listas, que se leen a la izquierda.
+	text-align: left
 
 .business-hours__titulo
 	margin: 12px 0
+	text-align: center
 
 .business-hours__help
 	color: var(--color-text-secondary)

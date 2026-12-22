@@ -3,7 +3,7 @@
 		<h5>Así queda tu semana</h5>
 		<p class="business-hours-week__note">Muestra lo último que guardaste.</p>
 
-		<div v-for="day in week" :key="day.dia" class="business-hours-week__row">
+		<div v-for="day in ordered_week" :key="day.dia" class="business-hours-week__row">
 			<span>{{ day.dia_label }}</span>
 			<span class="business-hours-week__hours">{{ day_text(day) }}</span>
 		</div>
@@ -24,6 +24,19 @@ export default {
 		week: { type: Array, default: () => [] },
 		/* ¿El negocio tiene algún horario guardado? */
 		has_data: { type: Boolean, default: false },
+	},
+	computed: {
+		/**
+		 * La semana de lunes a domingo, como el selector de días (la API la manda desde el domingo, que es
+		 * `dia_semana` 0). Ordena una copia: la prop no se toca.
+		 *
+		 * @returns {Array}
+		 */
+		ordered_week() {
+			return this.week.slice().sort(function (a, b) {
+				return (a.dia_semana + 6) % 7 - (b.dia_semana + 6) % 7
+			})
+		},
 	},
 	methods: {
 		/**
