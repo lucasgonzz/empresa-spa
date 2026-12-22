@@ -72,6 +72,24 @@ export function ve_en_tesoreria(caja, user) {
 }
 
 /**
+ * Cajas que se ofrecen como DESTINO de una transferencia entre cajas (misión soporte-t249-m84).
+ *
+ * Son las cajas abiertas que el usuario ve en Tesorería, más las abiertas marcadas como receptoras
+ * (`recibe_transferencias_de_empleados`) aunque el usuario no las vea. El origen NO usa esta función:
+ * sigue la regla de Tesorería. Con el flag apagado en todas las cajas devuelve el mismo conjunto que
+ * `ve_en_tesoreria`.
+ *
+ * @param {Array<Object>} cajas Cajas del store.
+ * @param {Object} user Usuario logueado.
+ * @returns {Array<Object>} Cajas candidatas a destino.
+ */
+export function cajas_destino_de_transferencia(cajas, user) {
+	return (cajas || []).filter(function (caja) {
+		return !!caja.abierta && (ve_en_tesoreria(caja, user) || !!caja.recibe_transferencias_de_empleados)
+	})
+}
+
+/**
  * ¿El usuario puede usar esta caja en Vender? Si la caja trae `opera_en_vender` se respeta; si no, la
  * regla local.
  *

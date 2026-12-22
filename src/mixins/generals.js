@@ -4,7 +4,7 @@ import { vende_en_dolares } from '@/utils/vende_en_dolares'
 import moment from 'moment'
 import { env } from '@/runtime_config'
 import { cajas_para_el_selector } from '@/utils/sucursales_de_caja'
-import { ve_en_tesoreria } from '@/utils/visibilidad_de_caja'
+import { ve_en_tesoreria, cajas_destino_de_transferencia } from '@/utils/visibilidad_de_caja'
 /* Código de barras sin espacios y siempre como texto: un campo vacío no tira (misión prueba-defectos-asistente-y-vender). */
 import { codigo_escaneado } from '@/utils/codigo_de_barras'
 /* El criterio unico de las ofertas por cantidad, espejo del helper de empresa-api. */
@@ -620,6 +620,39 @@ export default {
                 let text = caja.name
 
                 if (caja.employee) {
+                    text += ' ' + caja.employee.name
+                }
+
+                options.push({
+                    value: caja.id,
+                    text: text
+                })
+            })
+
+            return options
+        },
+
+        /**
+         * Opciones de la caja DESTINO de una transferencia entre cajas (misión soporte-t249-m84).
+         * Incluye las cajas abiertas que el usuario ve en Tesorería y las receptoras de transferencias de
+         * empleados. Una receptora que el usuario no ve se muestra sólo con su nombre (sin empleado ni saldo).
+         *
+         * @returns {Array<Object>} Opciones `{ value, text }` (la primera es «Seleccione Caja»).
+         */
+        get_cajas_destino_de_transferencia_options() {
+            let cajas_destino = cajas_destino_de_transferencia(this.$store.state.caja.models, this.user)
+
+            let options = [{
+                value: 0,
+                text: 'Seleccione Caja'
+            }]
+
+            cajas_destino.forEach(caja => {
+
+                let text = caja.name
+
+                // Sólo las cajas visibles muestran el nombre del empleado; la receptora no visible no.
+                if (caja.employee && ve_en_tesoreria(caja, this.user)) {
                     text += ' ' + caja.employee.name
                 }
 
