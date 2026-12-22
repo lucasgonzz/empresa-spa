@@ -38,6 +38,7 @@ export default {
 			nota_function: 'unidad_medida_nota_equivalencia',
 			not_show: true,
 			no_usar_en_filtros: true,
+			not_use_in_global_search: true,
 		},
 		{
 			// Columna de la tabla con la equivalencia ya redactada por la API.
@@ -48,6 +49,7 @@ export default {
 			only_show: true,
 			not_show_on_form: true,
 			no_usar_en_filtros: true,
+			not_use_in_global_search: true,
 		},
 	],
 	/*
