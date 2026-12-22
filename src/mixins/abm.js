@@ -57,6 +57,7 @@ export default {
 						'brand',
 						'combo',
 						'tipo_envase',
+						'unidad_medida',
 						'article_ubication',
 						'article_property_type',
 						'article_property_value',

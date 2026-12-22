@@ -607,7 +607,7 @@ export default {
 			use_to_update: true,
 			use_store_models: true,
 			value: 1,
-			description: 'Por defecto es UNIDAD. Tambien puede ser "Gramo", "Kilo", "Litro", "Centimetro", "Metro", "Rollo", "Par"',
+			description: 'Por defecto es UNIDAD. Las unidades estan ordenadas por familia (Unidades, Peso, Volumen, Longitud y Otras). Podes crear las tuyas desde ABM > Articulos > Unidades de medida.',
 		},
 		{
 			text: 'Medida (contenido)',
