@@ -72,6 +72,19 @@ data-tour="ventas.contenedor">
 						Acopio
 					</b-badge>
 
+					<!--
+						Distintivo «Por entregar» (ticket #211): con la opción «contar en la caja del día lo cobrado de
+						las ventas pendientes de entrega» prendida, la venta pendiente aparece en el día en que se
+						cargó; este distintivo avisa que todavía no se entregó. Apagada la opción no se muestra.
+					-->
+					<b-badge
+					variant="info"
+					data-testid="badge-por-entregar"
+					v-if="cobros_por_entregar_prendida && !Number(props.model.terminada) && props.model.fecha_entrega">
+						<i class="bi bi-truck"></i>
+						Por entregar
+					</b-badge>
+
 					<b-badge
 					variant="success"
 					title="Correo enviado al cliente"
@@ -135,6 +148,7 @@ import print_sale from '@/mixins/print_sale'
 // import afip_ticket from '@/mixins/afip_ticket'
 import sale from '@/mixins/sale'
 import { texto_badge_devoluciones } from '@/utils/ventas_eliminadas_y_devoluciones'
+import { opcion_activa as cobros_por_entregar_activa } from '@/utils/cobros_por_entregar'
 export default {
 	mixins: [clients, print_sale, sale],
 	components: { 
@@ -350,6 +364,13 @@ export default {
 		next()
 	},
 	computed: {
+		/**
+		 * Opción del comercio «contar en la caja del día lo cobrado de las ventas pendientes de entrega»
+		 * (el empleado toma la de su dueño). Habilita el distintivo «Por entregar» de la fila.
+		 */
+		cobros_por_entregar_prendida() {
+			return cobros_por_entregar_activa(this.$store.state.auth.user)
+		},
 		show_previus_days() {
 			if (this.hasExtencion('sales.hide')) {
 				console.log('ENTRO EN LA hasExtencion sales.hide')
