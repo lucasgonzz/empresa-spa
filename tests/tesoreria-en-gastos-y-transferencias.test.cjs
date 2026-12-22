@@ -119,5 +119,7 @@ test('CA13-4 el modelo de movimiento entre cajas ofrece origen y destino con la 
 	const origen = modelo_movimiento_entre_caja.properties.find(propiedad => propiedad.key === 'from_caja_id')
 	const destino = modelo_movimiento_entre_caja.properties.find(propiedad => propiedad.key === 'to_caja_id')
 	assert.equal(origen.get_options_function, 'get_cajas_de_tesoreria_options')
-	assert.equal(destino.get_options_function, 'get_cajas_de_tesoreria_options')
+	// Misión soporte-t249-m84: el DESTINO tiene su propio selector (suma las cajas que reciben transferencias
+	// de empleados aunque no las vean); el origen sigue con la regla de Tesorería.
+	assert.equal(destino.get_options_function, 'get_cajas_destino_de_transferencia_options')
 })

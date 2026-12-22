@@ -131,6 +131,16 @@ export default {
 				],
 			}
 		},
+		// Misión soporte-t249-m84: la caja puede ser destino de transferencias de empleados que no la ven.
+		{
+			text: 'Puede recibir transferencias de empleados aunque no tengan acceso a verla',
+			key: 'recibe_transferencias_de_empleados',
+			type: 'checkbox',
+			value: 0,
+			descriptions: [
+				'Aparece sólo como destino en «Movimientos entre cajas», con su nombre. Los empleados no ven su saldo, aperturas ni movimientos, y no pueden usarla para gastos, cobros ni retiros. Destildala para volver atrás.',
+			],
+		},
 		// Grupo 223 · Prompt 03: sección "Liquidación y comisiones" (contraparte de frontend del
 		// prompt 02, que ya implementó el cálculo en el backend). El separador `group_title` agrupa
 		// estos campos aparte de los operativos de la caja (mismo mecanismo que usa expense.js).

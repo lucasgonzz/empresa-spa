@@ -13,7 +13,8 @@ export default {
 		{
 			text: 'Caja DESTINO',
 			key: 'to_caja_id',
-			get_options_function: 'get_cajas_de_tesoreria_options',
+			// El destino también ofrece las cajas receptoras de transferencias de empleados
+			get_options_function: 'get_cajas_destino_de_transferencia_options',
 			type: 'select',
 			store: 'caja',
 			use_store_models: true,
