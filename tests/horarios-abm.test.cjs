@@ -323,3 +323,79 @@ test('si la carga falla (API anterior) la solapa muestra el error y apaga el ind
 	assert_loading_balanced(log.commits)
 	vm.$destroy()
 })
+
+// ---------------------------------------------------------------------------------------------------------
+// CA24 (enmienda E4): guardar una pantalla vacía borraría el horario del negocio
+// ---------------------------------------------------------------------------------------------------------
+
+/** Primer botón de la pantalla cuyo texto coincide, con sus atributos y eventos. */
+function find_button(vm, text) {
+	const text_of = node => node.text || (node.children || (node.componentOptions && node.componentOptions.children) || []).map(text_of).join('')
+	let found = null
+	;(function walk(node) {
+		if (!node || found) {
+			return
+		}
+		const options = node.componentOptions
+		const tag = (options && options.tag) || node.tag || ''
+		if ((tag === 'b-button' || tag === 'button') && text.test(text_of(node))) {
+			found = node
+			return
+		}
+		;(node.children || (options && options.children) || []).forEach(walk)
+	})(vm._render())
+	return found
+}
+
+const is_disabled = button => {
+	const attrs = (button.data && button.data.attrs) || {}
+	return attrs.disabled === true || attrs.disabled === '' || attrs.disabled === 'disabled'
+}
+
+test('CA24: si la carga falla, Guardar queda deshabilitado, save() no llama a la API y se puede reintentar', async () => {
+	let fail = true
+	const { vm, log } = await mount({
+		get: () => fail
+			? Promise.reject({ response: { status: 500, data: {} } })
+			: Promise.resolve({ data: payload([{ dia: 'lunes', rangos: [{ desde: '08:00', hasta: '12:00' }] }]) }),
+		put: () => Promise.resolve({ data: payload([]) }),
+	})
+	const save_button = find_button(vm, /Guardar/)
+	assert.ok(save_button, 'Guardar se sigue viendo.')
+	assert.equal(is_disabled(save_button), true, 'Guardar tiene que quedar deshabilitado.')
+	await vm.save()
+	await flush()
+	assert.equal(sent(log).length, 0, 'Con la carga fallida no se puede escribir nada.')
+
+	assert.ok(find_button(vm, /Reintentar/), 'Falta la forma de reintentar.')
+	fail = false
+	await vm.load()
+	await flush()
+	assert.equal(vm.error_message, '')
+	assert.equal(find_button(vm, /Reintentar/), null)
+	assert.equal(is_disabled(find_button(vm, /Guardar/)), false)
+	vm.$destroy()
+})
+
+test('CA24: con horarios cargados, guardar sin ningún día pide confirmación', async () => {
+	const { vm, log } = await mount({
+		get: () => Promise.resolve({ data: payload([{ dia: 'lunes', rangos: [{ desde: '08:00', hasta: '12:00' }] }]) }),
+		put: () => Promise.resolve({ data: payload([]) }),
+	})
+	await vm.remove_day('lunes')
+	await flush()
+	assert.equal(vm.days.length, 0)
+
+	log.confirms = 0
+	log.confirm = false
+	await vm.save()
+	await flush()
+	assert.equal(log.confirms, 1, 'Falta pedir confirmación.')
+	assert.equal(sent(log).length, 0, 'Cancelado, no se envía.')
+
+	log.confirm = true
+	await vm.save()
+	await flush()
+	assert.deepEqual(sent(log).map(request => request[2]), [{ dias: [] }])
+	vm.$destroy()
+})
