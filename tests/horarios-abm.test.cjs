@@ -399,3 +399,37 @@ test('CA24: con horarios cargados, guardar sin ningún día pide confirmación',
 	assert.deepEqual(sent(log).map(request => request[2]), [{ dias: [] }])
 	vm.$destroy()
 })
+
+// ---------------------------------------------------------------------------------------------------------
+// Retoques tras mirar la pantalla: un solo aviso ante un 422 y la semana de lunes a domingo
+// ---------------------------------------------------------------------------------------------------------
+
+test('el guardado apaga los avisos globales: el 422 se muestra una sola vez, en la pantalla', async () => {
+	const { vm } = await mount({
+		get: () => Promise.resolve({ data: payload([{ dia: 'lunes', rangos: [{ desde: '08:00', hasta: '12:00' }] }]) }),
+	})
+	let config = null
+	Vue.prototype.$api.put = (route, body, request_config) => {
+		config = request_config
+		return Promise.reject({ response: { status: 422, data: { message: 'No va.', errors: { dias: ['No va.'] } } } })
+	}
+	await vm.save()
+	await flush()
+	// src/main.js: ante una validación de Laravel, sólo `skip_global_validation_toast` frena ese toast.
+	assert.equal(config.skip_global_validation_toast, true)
+	assert.equal(config.skip_global_error_event, true)
+	vm.$destroy()
+})
+
+test('«Así queda tu semana» va de lunes a domingo sin tocar lo que mandó la API', async () => {
+	const semana = week('08:00', '12:00')
+	const original = JSON.stringify(semana)
+	const component = cargar('components/abm/horarios/ResolvedWeek.vue').default
+	const vm = new Vue(Object.assign({}, component, { propsData: { week: semana, has_data: true } }))
+	const text = await screen(vm)
+	const positions = ['Lunes', 'Martes', 'Miércoles', 'Jueves', 'Viernes', 'Sábado', 'Domingo'].map(label => text.indexOf(label))
+	assert.ok(positions.every(position => position >= 0), 'Faltan días.')
+	assert.deepEqual(positions, positions.slice().sort((a, b) => a - b), 'La semana no arranca en lunes.')
+	assert.equal(JSON.stringify(semana), original, 'La prop no se muta.')
+	vm.$destroy()
+})
