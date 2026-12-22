@@ -158,6 +158,16 @@
 						</span>
 					</template>
 
+					<!--
+						Texto que trae saltos de línea propios y tiene que verse en renglones (opt-in con
+						`table_preserve_lines` en la prop). El span va pegado a las llaves a propósito: con
+						`white-space: pre-line`, los saltos del template aparecerían como renglones vacíos.
+						Sólo aplica con la columna en modo salto de línea (`table_wrap_content`).
+					-->
+					<span
+					v-else-if="prop.table_preserve_lines && prop.table_wrap_content && !prop.is_pivot_prop && !prop.from_pivot && prop.key != 'table_right_options'"
+					class="cell-preserve-lines">{{ propertyText(model, prop) }}</span>
+
 					<template
 					v-else-if="!prop.is_pivot_prop">
 						<template
@@ -436,6 +446,10 @@ export default {
 	word-break: break-word
 	overflow-wrap: anywhere
 	align-items: flex-start
+
+// Respeta los saltos de línea del texto (opt-in `table_preserve_lines`) y sigue cortando las líneas largas.
+.cell-preserve-lines
+	white-space: pre-line
 
 .cell-nowrap
 	white-space: nowrap
