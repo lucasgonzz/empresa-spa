@@ -7,6 +7,7 @@ import { texto_de_calle } from '@/utils/texto_de_calle'
 import { initial_total_from_afip_tickets } from '@/utils/provider_order_total_from_afip_tickets_default'
 import { es_perfil_de_ticket } from '@/constants/vender_print_shortcut_options'
 import { condicion_de_venta } from '@/utils/condicion_de_venta'
+import { cobrado_y_saldo } from '@/utils/cobros_por_entregar'
 import { agrupar_opciones_por_familia, nota_de_equivalencia } from '@/utils/unidades_de_medida'
 import { payload_con_descripciones_editadas } from '@/utils/descripcion_por_canal'
 import { payload_con_margen_proveedor_por_defecto } from '@/utils/margen_proveedor_por_lista'
@@ -509,6 +510,26 @@ export default {
          */
         get_sale_condicion_de_venta(sale, prop) {
             return condicion_de_venta(sale)
+        },
+        /**
+         * Celda de la columna opcional «Cobrado / saldo» del listado de Ventas y de Por entregar.
+         * Usa la regla pura de utils/cobros_por_entregar.js (lee el débito de la cuenta corriente de la venta).
+         *
+         * @param {Object|null} sale Venta de la fila.
+         * @param {Object} prop Propiedad de la columna (no se usa).
+         * @returns {String} 'Contado', 'Cobrado $X · Saldo $Y' o '' si no hay venta o es contenedora.
+         */
+        get_sale_cobrado_y_saldo(sale, prop) {
+            // Una venta sin ninguna condición (contenedora o vacía) no muestra nada.
+            if (!sale || condicion_de_venta(sale) === '') {
+                return ''
+            }
+            let resultado = cobrado_y_saldo(sale)
+            // De contado se cobró todo en el acto: no hay saldo que mostrar.
+            if (!resultado.a_cuenta_corriente) {
+                return 'Contado'
+            }
+            return 'Cobrado ' + this.price(resultado.cobrado) + ' · Saldo ' + this.price(resultado.saldo)
         },
         get_hora(model, prop) {
             return this.hour(model.created_at)

@@ -563,6 +563,28 @@ export default {
 				'Las ventas que no tengan cargada la fecha de entrega siguen apareciendo por su fecha de carga.',
 			],
 		},
+		/*
+		 * Misión soporte-t211-m85 (ticket #211): opción del comercio. Con ella lo cobrado de una venta con
+		 * fecha de entrega cuenta en la caja del día del cobro, no del día de la entrega. La API la guarda en
+		 * users.cobros_por_entregar_en_fecha_de_cobro (0/1, opcional: si la API no la manda, vale apagada).
+		 */
+		{
+			text: 'Contar en la caja del día lo cobrado de las ventas pendientes de entrega',
+			key: 'cobros_por_entregar_en_fecha_de_cobro',
+			type: 'checkbox',
+			value: 0,
+			// Solo lo ve el dueño, igual que fechar_ventas_por_fecha_de_entrega: es preferencia del
+			// comercio y vive en la fila del dueño. El empleado tiene su propia columna, que nadie
+			// escribe nunca. Ojo: esto es para que no vea un control que le miente, NO es la proteccion;
+			// quien impide que el empleado le pise la preferencia al dueño es el guard de UserController::update().
+			v_if_function: 'is_owner_v_if_function',
+			descriptions:
+			[
+				'Si se activa, una venta de contado con fecha de entrega cuenta el día en que se vende, aunque se entregue después.',
+				'En ventas a cuenta corriente podés cobrar una parte al vender; el resto queda en la cuenta del cliente y se cuenta el día en que lo pagan.',
+				'Marcar la venta como entregada no cambia la caja de ningún día.',
+			],
+		},
 
 
 

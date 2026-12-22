@@ -13,6 +13,13 @@
 		<p>
 			{{ sale.articles.length }} articulos
 		</p>
+		<!-- Con la opción de cobros por entregar prendida: cuánto se cobró de la venta y cuánto falta (ticket #211). -->
+		<p
+		v-if="mostrar_cobrado_y_saldo"
+		class="venta__cobrado-y-saldo"
+		data-testid="venta-cobrado-y-saldo">
+			Cobrado {{ price(cobrado_y_saldo_de_la_venta.cobrado, false) }} · Saldo {{ price(cobrado_y_saldo_de_la_venta.saldo, false) }}
+		</p>
 
 		<b-button
 		v-if="!sale.terminada"
@@ -34,10 +41,27 @@
 </template>
 <script>
 import marcar_como_terminada from '@/mixins/sale/marcar_como_terminada'
+import { opcion_activa as cobros_por_entregar_activa, cobrado_y_saldo } from '@/utils/cobros_por_entregar'
 export default {
 	mixins: [marcar_como_terminada],
 	props: {
 		sale: Object,
+	},
+	computed: {
+		/**
+		 * La línea «Cobrado / Saldo» sólo se muestra con la opción del comercio prendida (el empleado toma la
+		 * de su dueño); apagada la tarjeta queda como siempre.
+		 */
+		mostrar_cobrado_y_saldo() {
+			return cobros_por_entregar_activa(this.$store.state.auth.user)
+		},
+		/**
+		 * Lo cobrado y lo que falta de la venta, leído del débito de su cuenta corriente
+		 * (la hoja de ruta ya trae `sale.current_acount`).
+		 */
+		cobrado_y_saldo_de_la_venta() {
+			return cobrado_y_saldo(this.sale)
+		},
 	},
 	methods: {
 		show_sale() {
@@ -60,6 +84,10 @@ export default {
 	padding: 20px
 	border-radius: 10px
 	cursor: pointer
+
+	// Línea «Cobrado · Saldo»: color de texto secundario por token, sin colores fijos (tema claro y oscuro).
+	.venta__cobrado-y-saldo
+		color: var(--color-text-secondary)
 
 	@media screen and (max-width: 768px)
 		width: 94%
