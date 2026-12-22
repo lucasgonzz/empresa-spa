@@ -7,6 +7,7 @@ import { texto_de_calle } from '@/utils/texto_de_calle'
 import { initial_total_from_afip_tickets } from '@/utils/provider_order_total_from_afip_tickets_default'
 import { es_perfil_de_ticket } from '@/constants/vender_print_shortcut_options'
 import { condicion_de_venta } from '@/utils/condicion_de_venta'
+import { agrupar_opciones_por_familia, nota_de_equivalencia } from '@/utils/unidades_de_medida'
 import { payload_con_descripciones_editadas } from '@/utils/descripcion_por_canal'
 import { payload_con_margen_proveedor_por_defecto } from '@/utils/margen_proveedor_por_lista'
 import { usa_lista_de_precios } from '@/common-vue/helpers/article_dynamic_table_columns'
@@ -823,6 +824,65 @@ export default {
             }
             return ''
         },
+        /**
+         * Si una unidad de medida es de las que vienen con el sistema (ya guardada y sin dueño). Esas
+         * no se editan ni se borran. La consumen src/models/unidad_medida.js como
+         * `form_disabled_to_edit_function` y src/common-vue/views/Abm.vue.
+         *
+         * @param {Object} model la unidad de medida.
+         * @returns {Boolean}
+         */
+        unidad_medida_es_del_sistema(model) {
+            return !!(model && model.id && !model.user_id)
+        },
+
+        /**
+         * Nota permanente debajo del "Nombre" de una unidad de medida del sistema.
+         *
+         * @param {Object} model la unidad de medida.
+         * @returns {String} el aviso, o '' si es propia o todavia no se guardo.
+         */
+        unidad_medida_nota_sistema(model) {
+            if (this.unidad_medida_es_del_sistema(model)) {
+                return 'Esta unidad viene con el sistema: no se puede cambiar ni eliminar.'
+            }
+            return ''
+        },
+
+        /**
+         * `v_if_function` del campo "Equivalencia": sólo en las unidades propias de una familia con
+         * conversión.
+         *
+         * @param {Object} prop Definicion declarativa del campo (va por firma comun, no se usa).
+         * @param {Object} model la unidad de medida.
+         * @returns {Boolean}
+         */
+        unidad_medida_muestra_equivalencia(prop, model) {
+            return !this.unidad_medida_es_del_sistema(model) && !(model && model.family === 'other')
+        },
+
+        /**
+         * Nota en vivo debajo del campo "Equivalencia".
+         *
+         * @param {Object} model la unidad de medida que se esta cargando.
+         * @returns {String}
+         */
+        unidad_medida_nota_equivalencia(model) {
+            return nota_de_equivalencia(model)
+        },
+
+        /**
+         * `select_grouping_function` de src/models/unidad_medida.js: agrupa por familia las opciones
+         * de los selects de unidad de medida.
+         *
+         * @param {Array} options Opciones planas [{ value, text }].
+         * @param {Array} models Unidades del store.
+         * @returns {Array} Opciones sueltas y grupos { label, options }.
+         */
+        agrupar_unidades_de_medida_por_familia(options, models) {
+            return agrupar_opciones_por_familia(options, models)
+        },
+
         /**
          * Opciones del select "Estado" de cada insumo de una ruta de receta.
          *

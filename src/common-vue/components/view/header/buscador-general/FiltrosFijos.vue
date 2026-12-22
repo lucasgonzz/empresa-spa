@@ -31,11 +31,25 @@
 			:value="valorActual(filtro)"
 			@change="onRelationChange(filtro, $event)"
 			@keyup.enter="$emit('enter')">
-				<option
-				v-for="option in opcionesRelacion(filtro)"
-				:key="option.value"
-				:value="option.value"
-				:selected="option.value == valorActual(filtro)">{{ option.text }}</option>
+				<!-- Algunas relaciones (unidad de medida) llegan agrupadas: esas entradas traen
+					`options` y se dibujan como <optgroup>. El resto sale plano, como siempre. -->
+				<template v-for="option in opcionesRelacion(filtro)">
+					<optgroup
+					v-if="option.options"
+					:key="'grupo-'+option.label"
+					:label="option.label">
+						<option
+						v-for="child in option.options"
+						:key="child.value"
+						:value="child.value"
+						:selected="child.value == valorActual(filtro)">{{ child.text }}</option>
+					</optgroup>
+					<option
+					v-else
+					:key="option.value"
+					:value="option.value"
+					:selected="option.value == valorActual(filtro)">{{ option.text }}</option>
+				</template>
 			</select>
 
 			<!-- Caso comparacion numerica: etiqueta del operador en texto + input numerico -->
@@ -238,7 +252,8 @@ export default {
 		 * lee `models`, que para provider/client ya no es el catalogo completo.
 		 *
 		 * @param {Object} filtro
-		 * @returns {Array} [{ value, text }]
+		 * @returns {Array} [{ value, text }], o grupos { label, options } si el modelo relacionado
+		 *                  declara `select_grouping_function`.
 		 */
 		opcionesRelacion(filtro) {
 			let model_name = this.modelNameFromRelationKey({ key: filtro.key })
@@ -270,6 +285,12 @@ export default {
 				ya_vistos[item.id] = true
 				opciones.push({ value: item.id, text: item.name })
 			})
+
+			// Mismo agrupamiento que getOptions (hoy sólo unidad de medida).
+			let grouping_function = require('@/models/'+model_name).default.select_grouping_function
+			if (grouping_function && typeof this[grouping_function] == 'function') {
+				return this[grouping_function](opciones, items)
+			}
 
 			return opciones
 		},
