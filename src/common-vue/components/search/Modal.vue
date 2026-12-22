@@ -2491,6 +2491,21 @@ export default {
 				&:hover
 					background: var(--color-primary, #007bff)
 					color: #fff
+
+		// Teléfono (por debajo de sm de Bootstrap, 576px): en Compras la cabecera lleva el buscador,
+		// el botón de columnas y «Nuevo artículo» (nowrap) en una sola fila, y en 360-390 px los dos
+		// botones se quedan con casi todo el ancho y el buscador queda angosto. Acá la cabecera
+		// envuelve: el buscador toma la primera línea entera y los botones bajan a la segunda,
+		// alineados a la derecha. Desde 576px no cambia nada.
+		@media (max-width: 575.98px)
+			flex-wrap: wrap
+			row-gap: 8px
+
+			.buscador-general
+				flex: 1 1 100%
+
+			.search-modal-columnas-btn
+				margin-left: auto
 	// Encabezado de la lista de resultados, entre el input y la tabla.
 	//
 	// Reemplaza al viejo .results-title (1.2em en negrita con el contador entre parentesis), que era
