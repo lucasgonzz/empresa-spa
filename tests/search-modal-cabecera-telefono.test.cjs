@@ -61,3 +61,10 @@ test('CA4: el template conserva el v-if de btn-create-model y el boton de column
 	assert.ok(plantilla.includes('class="search-modal-columnas-btn"'))
 	assert.ok(plantilla.includes('data-testid="search-modal-columnas-btn"'))
 })
+
+test('CA5: el media query va DESPUES de la regla base del boton de columnas (gana en la cascada)', () => {
+	// Misma especificidad: si el media query quedara antes, el margin-left: 10px base le ganaria a auto.
+	const posicion_base = lineas_header.findIndex((l) => /^\t\t\.search-modal-columnas-btn$/.test(l))
+	assert.ok(posicion_base >= 0, 'existe el bloque base .search-modal-columnas-btn')
+	assert.ok(indice_media > posicion_base, 'el @media esta despues del bloque base del boton de columnas')
+})
