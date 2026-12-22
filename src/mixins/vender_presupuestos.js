@@ -1,6 +1,7 @@
 import { instalar_guardia_cotizaciones } from '@/utils/guardia_cotizaciones_articulos'
 import { copiar_cotizacion } from '@/utils/cotizacion_por_articulo'
 import { estado_de_iva, flag, precio_del_item_incluye_iva } from '@/utils/iva_en_vender'
+import { tasa_de_neto_tipeado } from '@/utils/precios_sin_iva_en_vender'
 import vender_mixin from '@/mixins/vender'
 import limpiar_vender from '@/mixins/vender/limpiar_vender'
 
@@ -784,7 +785,33 @@ export default {
 
 			// El importe personalizado puede reemplazar un precio guardado por otro igual de monto.
 			if (price_row === item && item.price_vender_personalizado) {
-				return null
+				// Si el importe salió de un neto tipeado y convertido por Vender (opción de precios sin IVA), el
+				// IVA incluido está acreditado: lo sumó el sistema. Sin vista neta o sin buffer vigente, null como siempre.
+				// Con la opción apagada (o sin buffer neto) no se mira nada más: es lo de hoy.
+				if (!this.owner || Number(this.owner.vender_net_unit_prices) !== 1 || !item.neto_personalizado_tipeado) {
+					return null
+				}
+				const vender_state = this.$store.state.vender || {}
+				const getters_de_vender = this.$store.getters || {}
+				return tasa_de_neto_tipeado(item, {
+					opcion: this.owner.vender_net_unit_prices,
+					iva_aplicado: this.iva_aplicado,
+					// Esta función arma renglones de un presupuesto: la vista neta se evalúa en ese modo.
+					en_modo_presupuesto: true,
+					client: vender_state.client,
+					iva_conditions: this.$store.state.iva_condition ? this.$store.state.iva_condition.models : [],
+					es_monotributista_del_negocio: this.es_monotributista_del_negocio(),
+					editando_venta_previa: getters_de_vender['vender/previus_sales/editando_venta_previa'],
+					// Estado con el que el motor ajusta el personalizado (presupuesto o venta reabiertos): si no es neutro, no hay evidencia.
+					contexto_de_iva: {
+						iva_aplicado: this.iva_aplicado,
+						iva_en_articulos_sin_iva: this.iva_en_articulos_sin_iva,
+						es_monotributista: this.es_monotributista_del_negocio(),
+						previus_sale: vender_state.previus_sales ? vender_state.previus_sales.previus_sale : null,
+						budget: vender_state.budget,
+						from_pivot: !!getters_de_vender['vender/previus_sales/editando_venta_previa'] || !!vender_state.budget,
+					},
+				})
 			}
 			if (price_row.pivot) {
 				return undefined

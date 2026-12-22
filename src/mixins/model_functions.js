@@ -7,6 +7,8 @@ import { texto_de_calle } from '@/utils/texto_de_calle'
 import { initial_total_from_afip_tickets } from '@/utils/provider_order_total_from_afip_tickets_default'
 import { es_perfil_de_ticket } from '@/constants/vender_print_shortcut_options'
 import { condicion_de_venta } from '@/utils/condicion_de_venta'
+import { cobrado_y_saldo } from '@/utils/cobros_por_entregar'
+import { agrupar_opciones_por_familia, nota_de_equivalencia } from '@/utils/unidades_de_medida'
 import { payload_con_descripciones_editadas } from '@/utils/descripcion_por_canal'
 import { payload_con_margen_proveedor_por_defecto } from '@/utils/margen_proveedor_por_lista'
 import { usa_lista_de_precios } from '@/common-vue/helpers/article_dynamic_table_columns'
@@ -509,6 +511,26 @@ export default {
         get_sale_condicion_de_venta(sale, prop) {
             return condicion_de_venta(sale)
         },
+        /**
+         * Celda de la columna opcional «Cobrado / saldo» del listado de Ventas y de Por entregar.
+         * Usa la regla pura de utils/cobros_por_entregar.js (lee el débito de la cuenta corriente de la venta).
+         *
+         * @param {Object|null} sale Venta de la fila.
+         * @param {Object} prop Propiedad de la columna (no se usa).
+         * @returns {String} 'Contado', 'Cobrado $X · Saldo $Y' o '' si no hay venta o es contenedora.
+         */
+        get_sale_cobrado_y_saldo(sale, prop) {
+            // Una venta sin ninguna condición (contenedora o vacía) no muestra nada.
+            if (!sale || condicion_de_venta(sale) === '') {
+                return ''
+            }
+            let resultado = cobrado_y_saldo(sale)
+            // De contado se cobró todo en el acto: no hay saldo que mostrar.
+            if (!resultado.a_cuenta_corriente) {
+                return 'Contado'
+            }
+            return 'Cobrado ' + this.price(resultado.cobrado) + ' · Saldo ' + this.price(resultado.saldo)
+        },
         get_hora(model, prop) {
             return this.hour(model.created_at)
         },
@@ -823,6 +845,65 @@ export default {
             }
             return ''
         },
+        /**
+         * Si una unidad de medida es de las que vienen con el sistema (ya guardada y sin dueño). Esas
+         * no se editan ni se borran. La consumen src/models/unidad_medida.js como
+         * `form_disabled_to_edit_function` y src/common-vue/views/Abm.vue.
+         *
+         * @param {Object} model la unidad de medida.
+         * @returns {Boolean}
+         */
+        unidad_medida_es_del_sistema(model) {
+            return !!(model && model.id && !model.user_id)
+        },
+
+        /**
+         * Nota permanente debajo del "Nombre" de una unidad de medida del sistema.
+         *
+         * @param {Object} model la unidad de medida.
+         * @returns {String} el aviso, o '' si es propia o todavia no se guardo.
+         */
+        unidad_medida_nota_sistema(model) {
+            if (this.unidad_medida_es_del_sistema(model)) {
+                return 'Esta unidad viene con el sistema: no se puede cambiar ni eliminar.'
+            }
+            return ''
+        },
+
+        /**
+         * `v_if_function` del campo "Equivalencia": sólo en las unidades propias de una familia con
+         * conversión.
+         *
+         * @param {Object} prop Definicion declarativa del campo (va por firma comun, no se usa).
+         * @param {Object} model la unidad de medida.
+         * @returns {Boolean}
+         */
+        unidad_medida_muestra_equivalencia(prop, model) {
+            return !this.unidad_medida_es_del_sistema(model) && !(model && model.family === 'other')
+        },
+
+        /**
+         * Nota en vivo debajo del campo "Equivalencia".
+         *
+         * @param {Object} model la unidad de medida que se esta cargando.
+         * @returns {String}
+         */
+        unidad_medida_nota_equivalencia(model) {
+            return nota_de_equivalencia(model)
+        },
+
+        /**
+         * `select_grouping_function` de src/models/unidad_medida.js: agrupa por familia las opciones
+         * de los selects de unidad de medida.
+         *
+         * @param {Array} options Opciones planas [{ value, text }].
+         * @param {Array} models Unidades del store.
+         * @returns {Array} Opciones sueltas y grupos { label, options }.
+         */
+        agrupar_unidades_de_medida_por_familia(options, models) {
+            return agrupar_opciones_por_familia(options, models)
+        },
+
         /**
          * Opciones del select "Estado" de cada insumo de una ruta de receta.
          *
@@ -1463,6 +1544,30 @@ export default {
          */
         cumple_extension_de_la_prop(prop) {
             return !prop.if_has_extencion || !!this.hasExtencion(prop.if_has_extencion)
+        },
+        /**
+         * `v_if_function` de «Sólo dentro del horario laboral» (src/models/employee.js): con la extensión y sólo
+         * si el empleado puede hablarle al agente; si no puede, el horario no cambia nada.
+         *
+         * @param {object} prop Propiedad declarada en el modelo.
+         * @param {object} model Empleado del formulario.
+         * @returns {boolean}
+         */
+        mostrar_solo_horario_laboral_del_agente(prop, model) {
+            return this.cumple_extension_de_la_prop(prop) && Number(model.agent_chat_enabled) === 1
+        },
+        /**
+         * `nota_function` de «Sólo dentro del horario laboral»: avisa que con el negocio sin horarios cargados el
+         * interruptor no limita nada. Con `has_data` en null (no se sabe) no se afirma nada.
+         *
+         * @param {object} model Empleado del formulario.
+         * @returns {string} La nota, o vacío.
+         */
+        nota_horario_laboral_sin_horarios(model) {
+            if (Number(model.agent_chat_only_business_hours) !== 1 || this.$store.state.business_hours.has_data !== false) {
+                return ''
+            }
+            return 'Tu negocio todavía no tiene horarios cargados: hasta que los cargues en ABM > Horarios, el agente le responde a toda hora.'
         },
         /**
          * Editores de descripción por canal y nada más que con la API nueva: con la API anterior

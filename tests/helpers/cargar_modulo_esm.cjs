@@ -44,7 +44,8 @@ function cargar(ruta, mocks) {
 	const codigo = babel.transformSync(fuente, {
 		babelrc: false,
 		configFile: false,
-		plugins: ['@babel/plugin-transform-modules-commonjs'],
+		// El de import() deja ejecutar las fábricas de componentes asíncronos (`() => import('...')`) en el test.
+		plugins: ['@babel/plugin-proposal-dynamic-import', '@babel/plugin-transform-modules-commonjs'],
 	}).code
 	const exports = {}
 	if (!mocks) {

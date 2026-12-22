@@ -25,6 +25,8 @@ export default {
 			type: 'textarea',
 			only_show: true,
 			table_wrap_content: true,
+			// El motivo puede traer varios renglones (p. ej. una lista de precios por línea).
+			table_preserve_lines: true,
 		},
 		{
 			text: 'Intentado',

@@ -132,6 +132,33 @@ export default {
 			type: 'checkbox',
 			if_has_extencion: 'check_guardar_ventas_con_cliente',
 		},
+		/*
+			Quién le puede escribir al agente personal, y cuándo (misión agente-empleados-horario-laboral). No son
+			permisos a propósito: los empleados que ya existen siguen pudiendo (la columna nace en 1/0) y
+			`admin_access` no los saltea. El `value` es el que trae un empleado nuevo. `not_show`: van en el
+			formulario, no como columnas del listado.
+		*/
+		{
+			text: 'Puede hablarle al agente personal',
+			key: 'agent_chat_enabled',
+			type: 'checkbox',
+			value: 1,
+			not_show: true,
+			if_has_extencion: 'agentes_ia',
+			description: 'Si se apaga, el agente le contesta a este empleado que no tiene habilitado hablarle.',
+		},
+		{
+			text: 'Sólo dentro del horario laboral',
+			key: 'agent_chat_only_business_hours',
+			type: 'checkbox',
+			value: 0,
+			not_show: true,
+			if_has_extencion: 'agentes_ia',
+			// showProperty devuelve lo que diga la función sin mirar la extensión: la función la respeta.
+			v_if_function: 'mostrar_solo_horario_laboral_del_agente',
+			nota_function: 'nota_horario_laboral_sin_horarios',
+			description: 'Fuera del horario del negocio (ABM > Horarios), el agente le avisa que vuelva a escribir cuando esté abierto.',
+		},
 		{
 			text: 'Permisos',
 			key: 'permissions',

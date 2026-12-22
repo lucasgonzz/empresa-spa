@@ -1701,6 +1701,16 @@ export default {
 				}
 				options.push({value: item.id, text})
 			})
+			/*
+				Hook aditivo (misión unidades-medida-familias): si el modelo RELACIONADO declara
+				`select_grouping_function`, ese método global reparte las opciones en grupos. Se declara
+				en el modelo y no en la prop porque varios consumidores (masiva, filtros) rearman la prop.
+				Hoy sólo lo declara `unidad_medida`; para el resto la lista sale como siempre.
+			*/
+			let grouping_function = require('@/models/'+store).default.select_grouping_function
+			if (grouping_function && typeof this[grouping_function] == 'function') {
+				return this[grouping_function](options, models)
+			}
 			// if (model_name) {
 			// 	options.push({
 			// 		value: -10,

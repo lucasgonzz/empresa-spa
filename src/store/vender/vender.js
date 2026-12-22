@@ -26,6 +26,7 @@ import {
 import model_functions from '@/mixins/model_functions'
 import { ajustes_directos_por_precio_personalizado, descuentos_en_precios_efectivos } from '@/utils/descuentos_en_precios'
 import { armar_cobro_al_vender, tiene_datos_de_cobro } from '@/utils/cobro_al_vender'
+import { opcion_activa as cobros_por_entregar_activa } from '@/utils/cobros_por_entregar'
 
 /**
  * Obtiene una copia segura en JSON para evitar referencias reactivas.
@@ -692,6 +693,13 @@ export default {
 			const owner_id = usuario?.owner_id || usuario?.id || null
 			if (state.cobro_al_vender_owner_id && state.cobro_al_vender_owner_id != owner_id) {
 				return 'Volvé al comercio donde empezaste el cobro o quitá los importes cargados.'
+			}
+			// Con la opción «contar en la caja del día lo cobrado de las ventas pendientes de entrega» (misión
+			// soporte-t211-m85) el cobro al vender es de la cuenta corriente y no depende de ningún programa de
+			// puntos: se saltean los dos chequeos de puntos y quedan los demás (cliente, cuenta corriente,
+			// presupuesto, edición y comercio). Apagada, el comportamiento es el de siempre.
+			if (cobros_por_entregar_activa(business_owner(rootState))) {
+				return null
 			}
 			if (!puntos || puntos.disponible_client_id != state.client.id || puntos.disponible_owner_id != owner_id) {
 				return 'Volvé a consultar el programa de puntos o quitá los importes cargados.'

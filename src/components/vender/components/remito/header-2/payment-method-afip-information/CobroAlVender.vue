@@ -74,8 +74,28 @@
 </template>
 
 <script>
+import { opcion_activa as cobros_por_entregar_activa } from '@/utils/cobros_por_entregar'
+
 export default {
 	computed: {
+		/**
+		 * Opción del comercio «contar en la caja del día lo cobrado de las ventas pendientes de entrega»
+		 * (misión soporte-t211-m85): con ella el panel funciona sin programa de puntos.
+		 * El empleado toma la opción de su dueño (lo resuelve la util).
+		 */
+		cobros_por_entregar_prendida() {
+			return cobros_por_entregar_activa(this.$store.state.auth.user)
+		},
+		/**
+		 * Cliente de la venta para el que puede aparecer el panel: con la extensión de puntos o con la opción
+		 * de cobros por entregar. Es lo único que habilita el panel; la consulta al programa de puntos sigue
+		 * saliendo de `cliente_para_consultar`, sólo con la extensión.
+		 */
+		cliente_del_cobro() {
+			const venta = this.$store.state.vender
+			const admite_cobro = this.hasExtencion('puntos_clientes') || this.cobros_por_entregar_prendida
+			return admite_cobro && venta.client ? venta.client.id : null
+		},
 		cliente_para_consultar() {
 			const venta = this.$store.state.vender
 			return this.hasExtencion('puntos_clientes') && venta.client ? venta.client.id : null
@@ -88,7 +108,7 @@ export default {
 			return this.cliente_para_consultar ? this.dueno_para_consultar + ':' + this.cliente_para_consultar : null
 		},
 		habilitado() {
-			return Boolean(this.cliente_para_consultar
+			return Boolean(this.cliente_del_cobro
 				&& this.$store.getters['vender/puede_registrar_cobro_al_vender'])
 		},
 		hay_cobro() {

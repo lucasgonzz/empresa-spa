@@ -34,6 +34,19 @@
 
 						<div class="cont-input-price">
 							<b-form-input
+							v-if="ofrece_neto(items[data.index])"
+							placeholder="Neto personalizado"
+							title="Precio sin IVA: el sistema le suma el IVA y cobra el total con IVA"
+							@keyup.enter="add_varios_precios(items[data.index], true)"
+							@input="escribir_neto(items[data.index], $event)"
+							@change="personalizado_confirmado(items[data.index])"
+							type="number"
+							:data-testid="'venta-item-precio-'+id_de_renglon(items[data.index])"
+							:id="'price-vender-'+id_de_renglon(items[data.index])"
+							min="0"
+							:value="neto_del_input(items[data.index])"></b-form-input>
+							<b-form-input
+							v-else
 							placeholder="Personalizado"
 							@keyup.enter="add_varios_precios(items[data.index], true)"
 							@input="callSetTotal(false)"
@@ -115,6 +128,13 @@
 					title="Precio original, sin los descuentos ni los recargos de la venta">
 						(orig. {{ price(precio_original_del_renglon(items[data.index])) }})
 					</small>
+
+					<!-- Sin IVA / IVA / Con IVA del renglón (misión soporte-t251-m83): sólo con la opción del dueño y Factura A o presupuesto a responsable inscripto. -->
+					<desglose-iva-renglon
+					v-if="vista_neta.aplica"
+					:item="items[data.index]"
+					:desglose="desglose_del_renglon(items[data.index])"
+					:alicuota="alicuota_del_renglon_neto(items[data.index])"></desglose-iva-renglon>
 				</template>
 
 
@@ -322,9 +342,18 @@ import { enfocar_primera_entrada_de_articulos } from '@/components/vender/layout
 	si el renglon tiene variante. El porque esta en el archivo.
 */
 import { id_de_renglon_vender } from '@/utils/id_de_renglon_vender'
+/*
+	Precios unitarios sin IVA en Vender (misión soporte-t251-m83): cuándo aplica la vista neta, alícuota del
+	renglón, desglose y conversión neto -> final. Las reglas viven en el util para probarlas sin montar la tabla.
+*/
+import {
+	vista_neta_aplica, alicuota_del_renglon, alicuota_permite_edicion_neta, desglose_unitario, final_desde_neto, neto_para_el_input,
+} from '@/utils/precios_sin_iva_en_vender'
+import DesgloseIvaRenglon from '@/components/vender/components/remito/table-slots/DesgloseIvaRenglon'
 export default {
 	mixins: [cotizacion_por_articulo, vender, vender_set_total, previus_sales, check_stock, varios_precios],
 	components: {
+		DesgloseIvaRenglon,
 		PriceType: () => import('@/components/vender/components/remito/table-slots/PriceType'),
 		ItemAttachments: () => import('@/components/vender/components/remito/table-slots/ItemAttachments'),
 		TableThumbnailImages: () => import('@/common-vue/components/display/table/TableThumbnailImages'),
@@ -337,6 +366,50 @@ export default {
 		},
 	},
 	computed: {
+		/**
+		 * «Precios con IVA» de la venta, leído del store de Vender (el componente no hereda este dato de sus mixins).
+		 *
+		 * @returns {number|string|undefined} 1 si el precio lleva IVA, 0 si no.
+		 */
+		iva_aplicado_de_la_venta() {
+			return this.$store.state.vender.iva_aplicado
+		},
+		/**
+		 * «Sumar IVA a los artículos sin IVA» de la venta, leído del store de Vender.
+		 *
+		 * @returns {number|string|undefined}
+		 */
+		iva_en_articulos_sin_iva_de_la_venta() {
+			return this.$store.state.vender.iva_en_articulos_sin_iva
+		},
+		/**
+		 * Si la venta es un presupuesto (guardando uno nuevo o editando uno existente): getter único del store.
+		 *
+		 * @returns {boolean}
+		 */
+		en_modo_presupuesto_de_la_venta() {
+			return !!this.$store.getters['vender/en_modo_presupuesto']
+		},
+		/**
+		 * Si la vista de precios sin IVA aplica ahora (opción del dueño, Precios con IVA prendido y Factura A
+		 * o presupuesto a un responsable inscripto) y en qué modo. Es sólo lectura: nunca escribe en los renglones.
+		 *
+		 * @returns {{aplica: boolean, modo: (string|null), motivo: string}}
+		 */
+		vista_neta() {
+			const state = this.$store.state.vender
+			return vista_neta_aplica({
+				opcion: this.owner ? this.owner.vender_net_unit_prices : 0,
+				iva_aplicado: this.iva_aplicado_de_la_venta,
+				en_modo_presupuesto: this.en_modo_presupuesto_de_la_venta,
+				client: this.client,
+				iva_conditions: this.$store.state.iva_condition ? this.$store.state.iva_condition.models : [],
+				es_monotributista_del_negocio: this.es_monotributista_del_negocio(),
+				afip_information_id: state.afip_information_id,
+				afip_tipo_comprobante_id: state.afip_tipo_comprobante_id,
+				editando_venta_previa: this.editando_venta_previa,
+			})
+		},
 		// topMarginClass() {
 		// 	return this.$store.state.auth.user?.inputs_size?.slug === 'small' ? 'm-t-10' : 'm-t-70'
 		// },
@@ -519,6 +592,70 @@ export default {
 		},
 	},
 	methods: {
+		/**
+		 * Alícuota del renglón para la vista neta (la misma fuente que la emisión: item.iva / iva_id).
+		 *
+		 * @param {Object} item Renglón de Vender.
+		 * @returns {{tipo: string, porcentaje: (number|null), etiqueta: string}}
+		 */
+		alicuota_del_renglon_neto(item) {
+			return alicuota_del_renglon(item, this.$store.state.iva ? this.$store.state.iva.models : [], {
+				iva_en_articulos_sin_iva: this.iva_en_articulos_sin_iva_de_la_venta,
+				es_monotributista: this.es_monotributista_del_negocio(),
+				// Estado con el que el motor ajusta el personalizado (H4): sólo se ofrece neto si ese ajuste es neutro.
+				contexto_de_iva: {
+					iva_aplicado: this.iva_aplicado_de_la_venta,
+					iva_en_articulos_sin_iva: this.iva_en_articulos_sin_iva_de_la_venta,
+					es_monotributista: this.es_monotributista_del_negocio(),
+					from_pivot: this.from_pivot,
+					previus_sale: (this.$store.state.vender.previus_sales || {}).previus_sale,
+					budget: this.$store.state.vender.budget,
+				},
+			})
+		},
+		/**
+		 * Sin IVA / IVA / Con IVA del importe que la celda muestra (ya con descuentos, recargos, cuotas y moneda).
+		 *
+		 * @param {Object} item Renglón de Vender.
+		 * @returns {{neto: number, iva: number, final: number, etiqueta: string}|null} null si no hay alícuota válida.
+		 */
+		desglose_del_renglon(item) {
+			return desglose_unitario(item.calculated_price_vender || item.price_vender, this.alicuota_del_renglon_neto(item))
+		},
+		/**
+		 * Si el input de precio del renglón pasa a ser «Neto personalizado»: con la vista neta aplicando, una
+		 * alícuota válida y sin «Varios precios» (esas filas siguen en precio final).
+		 *
+		 * @param {Object} item Renglón de Vender.
+		 * @returns {boolean}
+		 */
+		ofrece_neto(item) {
+			return this.vista_neta.aplica && !tiene_varios_precios(item) && alicuota_permite_edicion_neta(this.alicuota_del_renglon_neto(item))
+		},
+		/**
+		 * Lo que muestra el input de neto: lo tipeado mientras sigue vigente, o el final escrito antes dividido la alícuota.
+		 *
+		 * @param {Object} item Renglón de Vender.
+		 * @returns {string}
+		 */
+		neto_del_input(item) {
+			return neto_para_el_input(item, this.alicuota_del_renglon_neto(item))
+		},
+		/**
+		 * Se tipeó un neto: se convierte UNA vez a precio final, desde lo tipeado, y se escribe en el mismo
+		 * campo de siempre (price_vender_personalizado). El resto del motor no se entera del neto.
+		 *
+		 * @param {Object} item Renglón de Vender.
+		 * @param {string} neto_tipeado Lo que escribió el vendedor.
+		 */
+		escribir_neto(item, neto_tipeado) {
+			const alicuota = this.alicuota_del_renglon_neto(item)
+			const final = final_desde_neto(neto_tipeado, alicuota)
+			// Buffer transitorio de la SPA (la API no lo lee): lo tipeado, el final que salió y la alícuota usada.
+			this.$set(item, 'neto_personalizado_tipeado', { tipeado: neto_tipeado, final: final, porcentaje: alicuota.porcentaje })
+			item.price_vender_personalizado = final
+			this.callSetTotal(false)
+		},
 		/**
 		 * Indica si el renglon es el articulo elegido por el negocio para que sus importes escritos en
 		 * Personalizado reciban el descuento del medio de pago (sólo para el texto del popover).

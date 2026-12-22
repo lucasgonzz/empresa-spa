@@ -185,6 +185,22 @@ export default {
 			no_usar_en_filtros: true,
 			not_use_in_global_search: true,
 		},
+		/*
+			Cobrado / saldo (ticket #211): «Cobrado $X · Saldo $Y» de la venta, calculado con
+			utils/cobros_por_entregar.js desde el débito de su cuenta corriente (o «Contado»). Arranca oculta, sólo en
+			el listado, sin filtro ni búsqueda, y NO está en los defaults de table_scopes.por_entregar: se elige desde
+			el botón de columnas, así no cambia la tabla de los comercios que no usan la opción.
+		*/
+		{
+			text: 'Cobrado / saldo',
+			key: 'cobrado_y_saldo',
+			function: 'get_sale_cobrado_y_saldo',
+			only_show: true,
+			not_show: true,
+			not_show_on_form: true,
+			no_usar_en_filtros: true,
+			not_use_in_global_search: true,
+		},
 		{
 			text: 'Cuotas',
 			key: 'cantidad_cuotas',
