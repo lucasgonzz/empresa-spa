@@ -7,6 +7,18 @@
 			class="text-left">
 				Fecha de entrega
 			</h4>
+			<!-- Ayuda de una línea: qué se ve con las fechas vacías. -->
+			<p
+			class="text-left text-muted m-b-10">
+				Sin fechas se ven todas las ventas por entregar: atrasadas, de hoy y futuras.
+			</p>
+			<!-- Error de rango inválido o de carga (texto claro, nunca el «Server Error» de Laravel). -->
+			<b-alert
+			variant="danger"
+			show
+			v-if="error_por_entregar != ''">
+				{{ error_por_entregar }}
+			</b-alert>
 		</b-col>
 		<b-col
 		class="align-end"
@@ -42,8 +54,15 @@
 			<div class="rango-fechas__acciones">
 				<b-button
 				variant="primary"
-				@click="get_sales">
+				@click="buscar">
 					Buscar
+				</b-button>
+				<!-- Sólo aparece con alguna fecha cargada: vuelve a la lista entera. -->
+				<b-button
+				variant="outline-secondary"
+				v-if="from_date != '' || to_date != ''"
+				@click="ver_todas">
+					Ver todas
 				</b-button>
 				<props-to-show
 				model_name="sale"
@@ -53,34 +72,63 @@
 	</b-row>
 </template>
 <script>
-import moment from 'moment'
+import { validar_rango } from '@/utils/rango_por_entregar'
 export default {
 	components: {
 		PropsToShow: () => import('@/common-vue/components/view/header/props-to-show/Index'),
 	},
-	data() {
-		return {
-			from_date: moment().format('YYYY-MM-DD'),
-			to_date: moment().add(7, 'days').format('YYYY-MM-DD'),
-		}
+	computed: {
+		/** Fecha Desde: lee y escribe el rango guardado en el store (se conserva al cambiar de pantalla). */
+		from_date: {
+			get() {
+				return this.$store.state.sale.por_entregar_desde
+			},
+			set(value) {
+				this.$store.commit('sale/set_rango_por_entregar', {
+					desde: value,
+					hasta: this.$store.state.sale.por_entregar_hasta,
+				})
+			},
+		},
+		/** Fecha Hasta: lee y escribe el rango guardado en el store. */
+		to_date: {
+			get() {
+				return this.$store.state.sale.por_entregar_hasta
+			},
+			set(value) {
+				this.$store.commit('sale/set_rango_por_entregar', {
+					desde: this.$store.state.sale.por_entregar_desde,
+					hasta: value,
+				})
+			},
+		},
+		/** Texto de error de rango o de carga ('' = ninguno). */
+		error_por_entregar() {
+			return this.$store.state.sale.error_por_entregar
+		},
 	},
-	created() {
-		this.get_sales()
-	},
+	// Este componente no pide al montarse: el único pedido inicial es el de ventas/Index.vue (así no compiten dos pedidos).
 	methods: {
-		get_sales() {
-			this.$store.commit('sale/setLoading', true)
-			this.$api.get('sale/por-entregar/'+this.from_date+'/'+this.to_date)
-			.then(res => {
-				this.$store.commit('sale/setLoading', false)
-				this.$store.commit('sale/setModels', res.data.models)
-			})
-			.catch(err => {
-				this.$store.commit('sale/setLoading', false)
-				console.log(err)
-			})
-		}
-	}
+		/**
+		 * Botón Buscar: valida el rango y, si es válido, pide por el store (mismo camino que la carga
+		 * inicial). Con un rango inválido sólo muestra el texto y no pide nada.
+		 */
+		buscar() {
+			// Se lee el rango directo del store (es de donde lo toma también `_getModels`).
+			let error = validar_rango(this.$store.state.sale.por_entregar_desde, this.$store.state.sale.por_entregar_hasta)
+			if (error) {
+				this.$store.commit('sale/set_error_por_entregar', error)
+				return
+			}
+			this.$store.commit('sale/set_error_por_entregar', '')
+			this.$store.dispatch('sale/getModels')
+		},
+		/** Botón «Ver todas»: vacía las dos fechas y pide de nuevo la lista entera. */
+		ver_todas() {
+			this.$store.commit('sale/set_rango_por_entregar', { desde: '', hasta: '' })
+			this.buscar()
+		},
+	},
 }
 </script>
 <style lang="sass" scoped>
