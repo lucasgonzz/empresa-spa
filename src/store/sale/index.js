@@ -4,6 +4,7 @@ import generals from '@/common-vue/mixins/generals'
 import ventas_sin_cobrar from '@/store/sale/ventas_sin_cobrar'
 import recordatorio_cobro from '@/store/sale/recordatorio_cobro'
 import consolidar_facturacion from '@/store/sale/consolidar_facturacion'
+import { RANGO_POR_DEFECTO, validar_rango, url_del_listado, mensaje_de_error_de_carga } from '@/utils/rango_por_entregar'
 
 /**
  * Indica si hay filtros de columnas activos, excluyendo búsqueda por N° de factura AFIP.
@@ -255,6 +256,15 @@ export default __base_store({
 		 * último. La regla es una sola: la última pedida gana.
 		 */
 		secuencia_de_carga: 0,
+		/**
+		 * Rango Desde / Hasta de Por Entregar > Ventas (AAAA-MM-DD). Vive acá, y no en el componente,
+		 * para que se conserve al ir a Hojas de ruta y volver y para que la carga inicial y Buscar
+		 * pidan por el mismo camino (`_getModels`). Los dos vacíos = todas las pendientes.
+		 */
+		por_entregar_desde: RANGO_POR_DEFECTO.desde,
+		por_entregar_hasta: RANGO_POR_DEFECTO.hasta,
+		/** Texto de error visible de Por Entregar > Ventas ('' = sin error). Lo muestra RangoFechas.vue. */
+		error_por_entregar: '',
 	},
 	getters: {
 		/**
@@ -317,6 +327,25 @@ export default __base_store({
 		 * También acompaña al módulo: `calendario_sujeto_a_permiso` es true solo en 'ventas', y los
 		 * totales de una búsqueda (`totales_de_busqueda`) se descartan al salir de Ventas.
 		 */
+		/**
+		 * Guarda el rango Desde / Hasta de Por Entregar. No pide nada: pide quien despache `getModels`.
+		 *
+		 * @param {Object} state Estado del módulo.
+		 * @param {{desde: string, hasta: string}} rango Fechas AAAA-MM-DD o ''.
+		 */
+		set_rango_por_entregar(state, rango) {
+			state.por_entregar_desde = rango.desde
+			state.por_entregar_hasta = rango.hasta
+		},
+		/**
+		 * Guarda (o limpia con '') el texto de error visible de Por Entregar > Ventas.
+		 *
+		 * @param {Object} state Estado del módulo.
+		 * @param {string} texto Mensaje para el usuario.
+		 */
+		set_error_por_entregar(state, texto) {
+			state.error_por_entregar = texto
+		},
 		set_modulo(state, value) {
 			state.modulo = value
 			// El candado de calendario por permiso es solo de Ventas (ver el state).
@@ -593,14 +622,27 @@ export default __base_store({
 				}
 			}
 
-			url += '/from-date/' + state.modulo
+			if (state.modulo == 'por_entregar') {
+				// Por Entregar tiene su propio rango (guardado en este store) y NO usa from_date ni
+				// until_date: este último lo deja escrito el calendario de Ventas y, si viajaba, la API
+				// lo tomaba como fecha de creación y recortaba el listado inicial (ticket #216).
+				let error_de_rango = validar_rango(state.por_entregar_desde, state.por_entregar_hasta)
+				if (error_de_rango) {
+					// Rango inválido: se muestra el texto y no se pide nada.
+					commit('set_error_por_entregar', error_de_rango)
+					return Promise.resolve()
+				}
+				url = url_del_listado(state.por_entregar_desde, state.por_entregar_hasta)
+			} else {
+				url += '/from-date/' + state.modulo
 
-			if (state.from_dates) {
-				url += '/' + state.from_date
-			}
+				if (state.from_dates) {
+					url += '/' + state.from_date
+				}
 
-			if (state.until_date != '') {
-				url += '/' + state.until_date
+				if (state.until_date != '') {
+					url += '/' + state.until_date
+				}
 			}
 
 			// Query string del modo paginado, SOLO con modulo 'ventas' (ver doc de arriba). Las
@@ -699,6 +741,10 @@ export default __base_store({
 					if (!modelos || Array.isArray(modelos)) {
 						// Camino viejo: array entero (API sin paginar, u otro módulo del store).
 						commit('setModels', modelos)
+						if (state.modulo == 'por_entregar') {
+							// Una carga buena limpia el error anterior de la pantalla.
+							commit('set_error_por_entregar', '')
+						}
 						commit('set_paginado_por_fecha', false)
 						commit('set_totales_del_dia', null)
 					} else {
@@ -726,6 +772,10 @@ export default __base_store({
 					console.log(err)
 					if (!es_respuesta_vigente()) {
 						return
+					}
+					if (state.modulo == 'por_entregar') {
+						// Los modelos que ya estaban quedan como estaban; se avisa con un texto claro.
+						commit('set_error_por_entregar', mensaje_de_error_de_carga(err))
 					}
 					apagar_indicadores()
 				})
