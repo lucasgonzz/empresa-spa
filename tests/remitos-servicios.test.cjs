@@ -260,3 +260,33 @@ test('CA8 el mixin generals define is_owner_con_remitos_v_if_function: dueño y 
 	assert.match(hallazgo[1], /this\.is_owner\b/, 'exige ser el dueño')
 	assert.match(hallazgo[1], /hasExtencion\(\s*['"]remitos_entregas['"]\s*\)/, 'exige la extensión remitos_entregas')
 })
+
+// ---------------------------------------------------------------- Estático de LineasDelRemito.vue (PLAN §7)
+
+test('LineasDelRemito.vue: encabezado «Artículo o servicio» sólo con servicios, etiqueta «Servicio» y todo this.<x> declarado', () => {
+	const codigo = fs.readFileSync(path.join(raiz, 'src', 'components', 'remitos', 'modal-venta', 'LineasDelRemito.vue'), 'utf8')
+	assert.match(codigo, /hay_servicios\s*\?\s*'Artículo o servicio'\s*:\s*'Artículo'/, 'el encabezado cambia sólo si hay servicios')
+	assert.match(codigo, /remito-lineas__etiqueta[^>]*>\s*Servicio\s*</, 'etiqueta «Servicio» en el nombre')
+	// Todo `this.<x>` del script tiene que estar declarado como prop, computed o método (aprendizaje m83).
+	const script = codigo.split('<script>')[1].split('</script>')[0]
+	const declarados = new Set()
+	const bloque = (nombre) => {
+		const inicio = script.indexOf('\t' + nombre + ': {')
+		if (inicio === -1) return
+		const resto = script.slice(inicio + nombre.length + 4)
+		const fin = resto.search(/\n\t\},?\n/)
+		const cuerpo = fin === -1 ? resto : resto.slice(0, fin)
+		const re = /^\t\t([a-z_][a-z_0-9]*)\s*(?:\(|:)/gim
+		let m
+		while ((m = re.exec(cuerpo)) !== null) declarados.add(m[1])
+	}
+	;['props', 'computed', 'methods', 'data'].forEach(bloque)
+	const usados = new Set()
+	const re_this = /this\.([a-z_][a-z_0-9]*)/gi
+	let m
+	while ((m = re_this.exec(script)) !== null) usados.add(m[1])
+	usados.forEach((nombre) => {
+		assert.ok(declarados.has(nombre) || nombre.startsWith('$'), 'this.' + nombre + ' no está declarado en el componente')
+	})
+	assert.ok(declarados.has('hay_servicios'), 'hay_servicios es un computed')
+})
