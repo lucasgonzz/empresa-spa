@@ -313,6 +313,26 @@ export default {
 		
 
 		{
+			group_title: 'Remitos y entregas',
+			if_has_extencion: 'remitos_entregas',
+		},
+		{
+			text: 'Remitir también los servicios de las ventas que se entregan por remitos',
+			key: 'delivery_notes_include_services',
+			type: 'checkbox',
+			value: 0,
+			if_has_extencion: 'remitos_entregas',
+			// Preferencia del comercio: vive en la fila del dueño; el guard de UserController::update() es la protección real.
+			v_if_function: 'is_owner_con_remitos_v_if_function',
+			descriptions:
+			[
+				'Los servicios de una venta que se entrega por remitos aparecen en Pendientes de remitir y en el formulario Remitir, con la cantidad pedida, para marcar cuánto se entrega en cada remito.',
+				'Remitir un servicio no mueve stock ni cambia la factura. El remito lo lista y la anulación lo devuelve a pendiente.',
+				'Apagada, Remitos queda como siempre.',
+			],
+		},
+
+		{
 			group_title: 'Modulo de VENDER',
 		},
 		{
