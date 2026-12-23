@@ -247,6 +247,16 @@ export default {
         },
 
         /**
+         * v_if_function de los ajustes del dueño dentro de «Remitos y entregas»: sólo el dueño y sólo
+         * si el comercio tiene la extensión `remitos_entregas`.
+         *
+         * @returns {boolean}
+         */
+        is_owner_con_remitos_v_if_function() {
+            return this.is_owner && !!this.hasExtencion('remitos_entregas')
+        },
+
+        /**
          * v_if_function del campo «Punto de venta para facturar» de los medios de pago: se muestra
          * sólo con la opción del negocio «Elegir el punto de venta según el medio de pago» prendida.
          *

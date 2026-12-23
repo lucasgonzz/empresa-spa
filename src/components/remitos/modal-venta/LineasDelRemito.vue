@@ -10,7 +10,7 @@
 		data-testid="remito-lineas">
 			<thead>
 				<tr>
-					<th>Artículo</th>
+					<th>{{ hay_servicios ? 'Artículo o servicio' : 'Artículo' }}</th>
 					<template v-if="es_de_venta">
 						<th class="remito-lineas__numero">Pedido</th>
 						<th class="remito-lineas__numero">Remitido</th>
@@ -27,7 +27,10 @@
 				:key="linea.clave"
 				:class="{ 'remito-lineas__fila--sin-pendiente': es_de_venta && linea.pending <= 0 }"
 				data-testid="remito-linea">
-					<td class="remito-lineas__nombre">{{ linea.name }}</td>
+					<td class="remito-lineas__nombre">
+						{{ linea.name }}
+						<small v-if="linea.es_servicio" class="remito-lineas__etiqueta">Servicio</small>
+					</td>
 					<template v-if="es_de_venta">
 						<td class="remito-lineas__numero" data-label="Pedido">{{ numero(linea.ordered) }}</td>
 						<td class="remito-lineas__numero" data-label="Remitido">{{ numero(linea.delivered) }}</td>
@@ -134,6 +137,14 @@ export default {
 			return this.modo == 'venta'
 		},
 		/**
+		 * @returns {Boolean} Si algún renglón es un servicio (cambia el encabezado de la primera columna).
+		 */
+		hay_servicios() {
+			return this.lineas.some(function(linea) {
+				return linea.es_servicio
+			})
+		},
+		/**
 		 * @returns {Boolean} Si se muestra la columna de lote: hace falta la extensión y algún artículo que use lotes.
 		 */
 		muestra_lotes() {
@@ -190,6 +201,11 @@ export default {
 
 	&__nombre
 		min-width: 140px
+
+	&__etiqueta
+		margin-left: 6px
+		color: var(--color-text-secondary)
+		font-weight: 600
 
 	&__numero
 		text-align: right

@@ -68,6 +68,17 @@ export function clave_de_renglon(article_id, article_variant_id) {
 }
 
 /**
+ * Identificador de un renglón de servicio dentro de la tabla. No se pisa con el de ningún artículo
+ * (esos son '<id>-<variante>').
+ *
+ * @param {Number} service_id
+ * @returns {String} Ej.: 'srv-77'.
+ */
+export function clave_de_servicio(service_id) {
+	return 'srv-' + service_id
+}
+
+/**
  * Genera el identificador que evita duplicar un remito si se aprieta dos veces "Emitir". Se genera
  * una vez por apertura del formulario. La API lo guarda en una columna de 60 caracteres.
  *
@@ -121,6 +132,30 @@ export function normalizar_renglones_de_venta(datos) {
 			usa_lotes: !!fila.usa_lotes,
 			price: fila.price === null || fila.price === undefined ? null : redondear(fila.price),
 			amount: pendiente > 0 ? String(pendiente) : '0',
+			lots: [],
+			lots_manual: false,
+			faltante_de_lotes: 0,
+		})
+	})
+	/* Servicios de la venta: sólo llegan si el dueño activó "remitir servicios"; sin la clave todo queda como antes. */
+	let servicios = datos && Array.isArray(datos.services) ? datos.services : []
+	servicios.forEach(function(fila) {
+		let pendiente_del_servicio = fila.pending !== undefined && fila.pending !== null
+			? redondear(fila.pending)
+			: calcular_pendiente(fila.ordered, fila.delivered)
+		renglones.push({
+			clave: clave_de_servicio(fila.service_id),
+			service_id: fila.service_id,
+			article_id: null,
+			article_variant_id: null,
+			es_servicio: true,
+			name: fila.service_name || fila.name || ('Servicio ' + fila.service_id),
+			ordered: redondear(fila.ordered),
+			delivered: redondear(fila.delivered),
+			pending: pendiente_del_servicio,
+			usa_lotes: false,
+			price: fila.price === null || fila.price === undefined ? null : redondear(fila.price),
+			amount: pendiente_del_servicio > 0 ? String(pendiente_del_servicio) : '0',
 			lots: [],
 			lots_manual: false,
 			faltante_de_lotes: 0,
@@ -195,6 +230,11 @@ export function armar_payload_remito(datos) {
 	;(datos.lineas || []).forEach(function(linea) {
 		let cantidad = cantidad_de_renglon(linea)
 		if (cantidad <= 0) {
+			return
+		}
+		/* Un servicio viaja sólo con su id y la cantidad: no tiene variante ni lotes. */
+		if (linea.es_servicio || linea.service_id) {
+			payload.items.push({ service_id: linea.service_id, amount: cantidad })
 			return
 		}
 		let item = { article_id: linea.article_id, amount: cantidad }
@@ -402,6 +442,18 @@ export function texto_de_exceso(nombre, pendiente, lleva) {
 }
 
 /**
+ * Aviso de exceso de un servicio (mismo texto que la API).
+ *
+ * @param {String} nombre Nombre del servicio.
+ * @param {Number} pendiente Lo que queda por remitir.
+ * @param {Number} lleva Lo que lleva el remito.
+ * @returns {String}
+ */
+export function texto_de_exceso_de_servicio(nombre, pendiente, lleva) {
+	return 'Del servicio ' + nombre + ' quedan ' + texto_de_numero(pendiente) + ' por remitir y el remito lleva ' + texto_de_numero(lleva)
+}
+
+/**
  * Aviso de lotes que no suman la cantidad del renglón.
  *
  * @param {String} nombre Nombre del artículo.
@@ -433,7 +485,9 @@ export function problemas_del_remito(lineas) {
 		}
 		con_cantidad++
 		if (typeof linea.pending == 'number' && cantidad > linea.pending) {
-			problemas.push(texto_de_exceso(linea.name, linea.pending, cantidad))
+			problemas.push(linea.es_servicio
+				? texto_de_exceso_de_servicio(linea.name, linea.pending, cantidad)
+				: texto_de_exceso(linea.name, linea.pending, cantidad))
 		}
 		let partes = linea.lots || []
 		if (linea.usa_lotes && partes.length) {
@@ -521,6 +575,15 @@ export function normalizar_ventas_pendientes(datos) {
 				article_id: fila.article_id,
 				name: fila.article_name || fila.name || (fila.article && fila.article.name) || ('Artículo ' + fila.article_id),
 				pending: redondear(fila.pending),
+			})
+		})
+		/* Servicios pendientes (sólo si la API los manda): se muestran junto a los artículos en "Qué falta". */
+		;(modelo.services || []).forEach(function(fila) {
+			renglones.push({
+				service_id: fila.service_id,
+				name: fila.service_name || fila.name || ('Servicio ' + fila.service_id),
+				pending: redondear(fila.pending),
+				es_servicio: true,
 			})
 		})
 		ventas.push({
