@@ -6,8 +6,8 @@
 
 		<!--
 			listado_paginado_por_defecto en false: esta vista ya trae sus propios modelos
-			scopeados (RangoFechas.vue pega directo a sale/por-entregar y este Index.vue arma
-			el modulo 'por_entregar' de sale/getModels). Sin la prop, runListadoPorDefecto
+			scopeados: el created() de este Index.vue arma el modulo 'por_entregar' y pide por
+			sale/getModels (RangoFechas.vue guarda el rango en el store y vuelve a pedir por ahi). Sin la prop, runListadoPorDefecto
 			del grupo 221 corre igual apenas monta -antes de que la respuesta scopeada
 			llegue- y deja el store con el listado general de ventas terminadas en vez del
 			de pendientes. Mismo defecto que ya tenian los modales de caja (ver
