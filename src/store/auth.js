@@ -164,15 +164,10 @@ export default {
 		setVersionBloqueada(state, value) {
 			state.version_bloqueada = value
 		},
-		/**
-		 * Oculta el ítem «Tu año» de la barra durante esta sesión (misión recap-anual-link, CA15):
-		 * lo llama `components/recap/AccesoRecap.vue` tras el clic. Pone `recap_anual` en null con
-		 * `Vue.set` (la clave puede no existir si la API es anterior) para que reaccionen todos los
-		 * lugares donde se dibuja. `setUser` conserva ese null si llega el mismo usuario sin la clave.
-		 *
-		 * @param {object} state
-		 * @returns {void}
-		 */
+		/*
+			Oculta el ítem «Tu año» de la barra en esta sesión (misión recap-anual-link, CA15). `Vue.set`
+			porque la clave puede no existir (API anterior); `setUser` conserva este null.
+		*/
 		hide_recap_anual(state) {
 			if (state.user) {
 				Vue.set(state.user, 'recap_anual', null)
