@@ -164,6 +164,20 @@ export default {
 		setVersionBloqueada(state, value) {
 			state.version_bloqueada = value
 		},
+		/**
+		 * Oculta el ítem «Tu año» de la barra durante esta sesión (misión recap-anual-link, CA15):
+		 * lo llama `components/recap/AccesoRecap.vue` tras el clic. Pone `recap_anual` en null con
+		 * `Vue.set` (la clave puede no existir si la API es anterior) para que reaccionen todos los
+		 * lugares donde se dibuja. `setUser` conserva ese null si llega el mismo usuario sin la clave.
+		 *
+		 * @param {object} state
+		 * @returns {void}
+		 */
+		hide_recap_anual(state) {
+			if (state.user) {
+				Vue.set(state.user, 'recap_anual', null)
+			}
+		},
 		setUser(state, user) {
 			/*
 				`es_acceso_maestro` (misión imagenes-catalogo-completo, 27/9/2026) lo arma la API
@@ -182,7 +196,7 @@ export default {
 				cartel de pago en plena prueba gratuita.
 			*/
 			if (user && state.user && user.id === state.user.id) {
-				['skip_offline_articles_sync', 'master_login_mode', 'es_acceso_maestro', 'es_sesion_soporte', 'asistente_personal_autorizado', 'soporte_agentes_privado', 'robotito_soporte_habilitado', 'prueba', 'primer_recorrido'].forEach(clave => {
+				['skip_offline_articles_sync', 'master_login_mode', 'es_acceso_maestro', 'es_sesion_soporte', 'asistente_personal_autorizado', 'soporte_agentes_privado', 'robotito_soporte_habilitado', 'prueba', 'primer_recorrido', 'recap_anual'].forEach(clave => {
 					if (typeof user[clave] === 'undefined' && typeof state.user[clave] !== 'undefined') user[clave] = state.user[clave]
 				})
 			}
