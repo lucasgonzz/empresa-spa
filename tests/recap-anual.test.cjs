@@ -99,8 +99,8 @@ test('el dueño con un recap sin ver ve el ítem', () => {
 test('sin recap_anual (ausente o null) no se dibuja nada', () => {
 	const sin_clave = dueno()
 	delete sin_clave.recap_anual
-	assert.equal(dibujo(ver_item(armar_store({ user: sin_clave }))), null, 'clave ausente (API vieja)')
-	assert.equal(dibujo(ver_item(armar_store({ user: dueno({ recap_anual: null }) }))), null, 'clave null')
+	assert.equal(dibujo(ver_item(armar_store({ user: sin_clave }))) === null, true, 'clave ausente (API vieja)')
+	assert.equal(dibujo(ver_item(armar_store({ user: dueno({ recap_anual: null }) }))) === null, true, 'clave null')
 })
 
 test('no se muestra en ninguna de las sesiones que no son del dueño', () => {
@@ -116,15 +116,15 @@ test('no se muestra en ninguna de las sesiones que no son del dueño', () => {
 		'demo por el store': [{ user: dueno() }, { es_demo: true }],
 	}
 	Object.keys(casos).forEach(nombre => {
-		assert.equal(dibujo(ver_item(armar_store(casos[nombre][0], casos[nombre][1]))), null, 'No debe verse: ' + nombre)
+		assert.equal(dibujo(ver_item(armar_store(casos[nombre][0], casos[nombre][1]))) === null, true, 'No debe verse: ' + nombre)
 	})
 })
 
 test('una url que no es http(s) o un año ausente no dibuja el ítem', () => {
 	;['javascript:alert(1)', 'data:text/html,hola', '//comerciocity.com/recap/x', '', 'ftp://x/recap'].forEach(url => {
-		assert.equal(dibujo(ver_item(armar_store({ user: dueno({ recap_anual: { year: 2026, url } }) }))), null, 'url ' + url)
+		assert.equal(dibujo(ver_item(armar_store({ user: dueno({ recap_anual: { year: 2026, url } }) }))) === null, true, 'url ' + url)
 	})
-	assert.equal(dibujo(ver_item(armar_store({ user: dueno({ recap_anual: { url: RECAP.url } }) }))), null, 'sin año')
+	assert.equal(dibujo(ver_item(armar_store({ user: dueno({ recap_anual: { url: RECAP.url } }) }))) === null, true, 'sin año')
 	assert.ok(dibujo(ver_item(armar_store({ user: dueno({ recap_anual: { year: 2026, url: 'http://localhost:8000/recap/x' } }) }))),
 		'http también vale (ambiente local)')
 })
@@ -162,8 +162,8 @@ test('el clic no frena la navegación y oculta el ítem de los dos lugares a los
 		mock.timers.tick(299)
 		assert.ok(dibujo(escritorio), 'A los 299 ms el enlace tiene que seguir en el DOM para poder navegar.')
 		mock.timers.tick(1)
-		assert.equal(dibujo(escritorio), null, 'Escritorio: tiene que desaparecer tras el clic.')
-		assert.equal(dibujo(telefono), null, 'Teléfono: lo mismo, es el mismo estado.')
+		assert.equal(dibujo(escritorio) === null, true, 'Escritorio: tiene que desaparecer tras el clic.')
+		assert.equal(dibujo(telefono) === null, true, 'Teléfono: lo mismo, es el mismo estado.')
 		assert.equal(store.state.auth.user.recap_anual, null)
 	} finally {
 		mock.timers.reset()
@@ -179,7 +179,7 @@ test('setUser del mismo usuario sin la clave no resucita el ítem; con la clave 
 		mock.timers.tick(300)
 		// Un reemplazo del usuario con el modelo pelado (foto de perfil, logo): sin `recap_anual`.
 		store.commit('auth/setUser', { id: 2, name: 'Fenix con foto', owner_id: null })
-		assert.equal(dibujo(vm), null, 'No tiene que volver con un setUser sin la clave.')
+		assert.equal(dibujo(vm) === null, true, 'No tiene que volver con un setUser sin la clave.')
 		// Otro usuario no hereda nada.
 		store.commit('auth/setUser', { id: 9, name: 'Otro', owner_id: null })
 		assert.equal(typeof store.state.auth.user.recap_anual, 'undefined')
