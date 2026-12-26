@@ -114,6 +114,8 @@ export default {
 	&__textos
 		display: flex
 		flex-direction: column
+		align-items: flex-start
+		text-align: left
 		min-width: 0
 		line-height: 1.15
 	&__titulo
