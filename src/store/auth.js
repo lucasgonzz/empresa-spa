@@ -164,6 +164,15 @@ export default {
 		setVersionBloqueada(state, value) {
 			state.version_bloqueada = value
 		},
+		/*
+			Oculta el ítem «Tu año» de la barra en esta sesión (misión recap-anual-link, CA15). `Vue.set`
+			porque la clave puede no existir (API anterior); `setUser` conserva este null.
+		*/
+		hide_recap_anual(state) {
+			if (state.user) {
+				Vue.set(state.user, 'recap_anual', null)
+			}
+		},
 		setUser(state, user) {
 			/*
 				`es_acceso_maestro` (misión imagenes-catalogo-completo, 27/9/2026) lo arma la API
@@ -182,7 +191,7 @@ export default {
 				cartel de pago en plena prueba gratuita.
 			*/
 			if (user && state.user && user.id === state.user.id) {
-				['skip_offline_articles_sync', 'master_login_mode', 'es_acceso_maestro', 'es_sesion_soporte', 'asistente_personal_autorizado', 'soporte_agentes_privado', 'robotito_soporte_habilitado', 'prueba', 'primer_recorrido'].forEach(clave => {
+				['skip_offline_articles_sync', 'master_login_mode', 'es_acceso_maestro', 'es_sesion_soporte', 'asistente_personal_autorizado', 'soporte_agentes_privado', 'robotito_soporte_habilitado', 'prueba', 'primer_recorrido', 'recap_anual'].forEach(clave => {
 					if (typeof user[clave] === 'undefined' && typeof state.user[clave] !== 'undefined') user[clave] = state.user[clave]
 				})
 			}

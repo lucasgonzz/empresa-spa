@@ -9,6 +9,7 @@
 			<template #default="tour">
 				<nav-vertical>
 					<template #nav_top>
+						<acceso-recap></acceso-recap>
 						<acceso-agentes></acceso-agentes>
 					</template>
 					<template #nav_tour>
@@ -22,6 +23,7 @@
 						@descartar="tour.descartar(tour.pendiente)"></aviso-robotito>
 					</template>
 					<template #nav_top_mobile>
+						<acceso-recap movil></acceso-recap>
 						<aviso-robotito
 						v-if="tour.pendiente"
 						:key="tour.pendiente.uuid"
@@ -53,6 +55,7 @@ export default {
 		RobotitoSoporte,
 		WelcomeVideo: () => import('@/components/prueba/WelcomeVideo'),
 		AvisoRobotito: () => import('@/components/robotito-soporte/Aviso'),
+		AccesoRecap: () => import('@/components/recap/AccesoRecap'),
 		AccesoAgentes: () => import('@/components/asistente-ia/Acceso'),
 		NavComponent: () => import('@/common-vue/components/nav/Index'),
 		NavVertical: () => import('@/common-vue/components/nav-vertical/Index'),
